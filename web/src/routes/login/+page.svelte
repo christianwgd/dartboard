@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Wordmark from '#lib/components/Wordmark.svelte';
 	import { goto } from '$app/navigation';
 	import { href } from '#lib/base.ts';
 	import { page } from '$app/state';
@@ -32,7 +33,7 @@
 </svelte:head>
 
 <main>
-	<h1>Dartboard</h1>
+	<h1><Wordmark height={72} /></h1>
 
 	<form onsubmit={submit} novalidate>
 		<label class="field">

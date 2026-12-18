@@ -3,10 +3,11 @@
 	import { session } from '#lib/session.svelte.ts';
 	import Avatar from './Avatar.svelte';
 	import ThemeSwitch from './ThemeSwitch.svelte';
+	import Wordmark from './Wordmark.svelte';
 </script>
 
 <header>
-	<a class="mark" href={href('/')}>Dartboard</a>
+	<a class="mark" href={href('/')}><Wordmark height={28} /></a>
 	<div class="end">
 		<ThemeSwitch />
 		{#if session.user}
