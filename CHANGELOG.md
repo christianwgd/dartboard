@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.0](https://github.com/christianwgd/dartboard/compare/v1.1.0...v1.2.0) (2026-12-18)
+
+
+### 🎯 Features
+
+* **web:** Show setup darts in yellow ([#68](https://github.com/christianwgd/dartboard/issues/68)) ([3899101](https://github.com/christianwgd/dartboard/commit/389910151d7205b8f4e49b9e48e832279bdb33a8))
+* **web:** Show the turn total next to the average ([#69](https://github.com/christianwgd/dartboard/issues/69)) ([60c8055](https://github.com/christianwgd/dartboard/commit/60c805581748358f91b6135db4cb195b1bf02de5))
+* **web:** Suggest checkouts the way good players throw them ([#66](https://github.com/christianwgd/dartboard/issues/66)) ([1f8fa57](https://github.com/christianwgd/dartboard/commit/1f8fa579a4e24079193d4fa1d9bad7efe21598a5))
+
 ## [1.1.0](https://github.com/christianwgd/dartboard/compare/v1.0.0...v1.1.0) (2026-12-18)
 
 
