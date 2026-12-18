@@ -1,0 +1,187 @@
+// Replayable match model. State is never stored: it is derived by replaying the ordered list of
+// committed turns (plus the darts of the turn in progress). Everything here is immutable.
+import {
+	applyTurn,
+	legStarter,
+	matchState,
+	MAX_DARTS,
+	type Dart,
+	type TurnResult,
+	type X01Config
+} from './x01.ts';
+
+/** A committed turn: either the darts thrown (1-3) or a quick-entry total. The seat is implied by order. */
+export type Turn =
+	{ darts: readonly Dart[]; total?: undefined } | { total: number; darts?: undefined };
+
+export interface Pending {
+	darts: readonly Dart[];
+}
+
+export const EMPTY_PENDING: Pending = { darts: [] };
+
+export interface SeatView {
+	/** Score left after committed turns. */
+	remaining: number;
+	/** Score left including the darts of a turn in progress (the same as `remaining` for other seats). */
+	liveRemaining: number;
+	/** Legs won in the current set (or in the match when no sets are played). */
+	legs: number;
+	sets: number;
+	/** Darts thrown in the current leg and the points scored with them. */
+	darts: number;
+	points: number;
+	/** 3-dart average of the current leg (0 before the first dart). */
+	average: number;
+}
+
+export interface MatchView {
+	config: X01Config;
+	seats: SeatView[];
+	/** 0-based number of the current leg over the whole match. */
+	legIndex: number;
+	/** Seat that threw first in the current leg. */
+	legStarter: number;
+	/** Seat whose turn it is (the winner once the match is over). */
+	currentSeat: number;
+	/** Darts still in hand for the current turn (3 - pending darts). */
+	dartsInHand: number;
+	pending: readonly Dart[];
+	/** Result of the pending darts so far, or null with no pending darts. */
+	pendingResult: TurnResult | null;
+	/** Seat that won the leg with the last committed turn, otherwise null. */
+	lastLegWinner: number | null;
+	/** Seat that won the match, or null while it is open. */
+	winner: number | null;
+	matchFinished: boolean;
+	turnCount: number;
+}
+
+export interface AddDartResult {
+	pending: Pending;
+	/** Why the turn ended: bust, checkout or three darts thrown; null while darts remain. */
+	ended: 'bust' | 'checkout' | 'darts' | null;
+	result: TurnResult;
+}
+
+/**
+ * Derive the whole match view from the committed turns and the darts in progress. A quick-entry
+ * total counts as three darts for the average, as the real dart count is unknown.
+ */
+export function replay(
+	config: X01Config,
+	seats: number,
+	turns: readonly Turn[],
+	pending: Pending = EMPTY_PENDING
+): MatchView {
+	const remaining = new Array<number>(seats).fill(config.start);
+	const darts = new Array<number>(seats).fill(0);
+	const winners: number[] = [];
+	let starter = legStarter(0, seats);
+	let seat = starter;
+	let lastLegWinner: number | null = null;
+	let decided: number | null = null;
+
+	for (const turn of turns) {
+		if (decided !== null) throw new Error('turn recorded after the match was decided');
+		const r =
+			turn.total !== undefined
+				? applyTurn(remaining[seat], config, { total: turn.total })
+				: applyTurn(remaining[seat], config, { darts: turn.darts });
+		darts[seat] += turn.total !== undefined ? MAX_DARTS : turn.darts.length;
+		remaining[seat] = r.remainingAfter;
+		lastLegWinner = null;
+		if (r.isCheckout) {
+			winners.push(seat);
+			lastLegWinner = seat;
+			if (matchState(config, seats, winners).winner !== null) {
+				decided = seat;
+				continue;
+			}
+			remaining.fill(config.start);
+			darts.fill(0);
+			starter = legStarter(winners.length, seats);
+			seat = starter;
+		} else {
+			seat = (seat + 1) % seats;
+		}
+	}
+
+	const state = matchState(config, seats, winners);
+	if (decided !== null) seat = decided;
+
+	let pendingResult: TurnResult | null = null;
+	if (pending.darts.length > 0) {
+		if (decided !== null) throw new Error('darts entered after the match was decided');
+		pendingResult = applyTurn(remaining[seat], config, { darts: pending.darts });
+	}
+
+	const seatViews: SeatView[] = remaining.map((left, i) => {
+		const points = config.start - left;
+		const average = darts[i] > 0 ? (points * 3) / darts[i] : 0;
+		return {
+			remaining: left,
+			liveRemaining: i === seat && pendingResult ? pendingResult.remainingAfter : left,
+			legs: state.legs[i],
+			sets: state.sets[i],
+			darts: darts[i],
+			points,
+			average
+		};
+	});
+
+	return {
+		config,
+		seats: seatViews,
+		legIndex: winners.length - (decided !== null ? 1 : 0),
+		legStarter: starter,
+		currentSeat: seat,
+		dartsInHand: decided !== null ? 0 : MAX_DARTS - pending.darts.length,
+		pending: pending.darts,
+		pendingResult,
+		lastLegWinner,
+		winner: state.winner,
+		matchFinished: state.winner !== null,
+		turnCount: turns.length
+	};
+}
+
+/**
+ * Add one dart to the turn in progress. When the turn ended (bust, checkout or the third dart) the
+ * caller commits `pending.darts` as a turn and starts a new empty pending.
+ */
+export function addDart(view: MatchView, dart: Dart): AddDartResult {
+	if (view.matchFinished) throw new Error('match is already finished');
+	if (view.pending.length >= MAX_DARTS) throw new Error('a turn has at most 3 darts');
+	const darts = [...view.pending, dart];
+	const remaining = view.seats[view.currentSeat].remaining;
+	const result = applyTurn(remaining, view.config, { darts });
+	const ended = result.isCheckout
+		? 'checkout'
+		: result.isBust
+			? 'bust'
+			: darts.length === MAX_DARTS
+				? 'darts'
+				: null;
+	return { pending: { darts }, ended, result };
+}
+
+/** Commit the pending darts as a turn (immutable append). */
+export function commit(turns: readonly Turn[], pending: Pending): Turn[] {
+	if (pending.darts.length === 0) throw new Error('no darts to commit');
+	return [...turns, { darts: pending.darts }];
+}
+
+/**
+ * Undo: drop the last dart of the turn in progress, otherwise the last committed turn. Works across
+ * turn and leg boundaries because state is replayed from the turns that remain.
+ */
+export function undo(
+	turns: readonly Turn[],
+	pending: Pending = EMPTY_PENDING
+): { turns: readonly Turn[]; pending: Pending } {
+	if (pending.darts.length > 0) {
+		return { turns, pending: { darts: pending.darts.slice(0, -1) } };
+	}
+	return { turns: turns.slice(0, -1), pending };
+}

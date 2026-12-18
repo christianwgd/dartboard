@@ -190,7 +190,8 @@ class PlayerTest(TestCase):
         url = reverse('player:league-create')
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
-        name = self.fake.word()
+        # Must differ from the league created in setUp, which also gets a random word.
+        name = f'{self.league.name} new'
         response = self.client.post(url, {'name': name})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse('player:league-list'))

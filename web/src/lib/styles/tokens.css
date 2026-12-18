@@ -1,0 +1,42 @@
+/* Design tokens: "pub slate" is the default, "day" is the light theme. */
+:root,
+[data-theme='pub'] {
+	--slate: #1b2420;
+	--slate-2: #26332d;
+	--chalk: #edebe4;
+	--brass: #c9a24b;
+	--flight: #e2563b;
+	--sisal: #7fb069;
+	--line: #3d4d44;
+	--muted: #a9b3ab;
+	color-scheme: dark;
+}
+
+[data-theme='day'] {
+	--slate: #f2f3ef;
+	--slate-2: #ffffff;
+	--chalk: #17201b;
+	--brass: #8a6a1e;
+	--flight: #c23b22;
+	--sisal: #3f7a3a;
+	--line: #c3cac2;
+	--muted: #4f5b54;
+	color-scheme: light;
+}
+
+:root {
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 24px;
+	--space-6: 40px;
+	--space-7: 64px;
+
+	--radius-key: 14px;
+	--radius-panel: 4px;
+	--radius-round: 999px;
+
+	--font-display: 'Bricolage Grotesque Variable', 'Avenir Next', system-ui, sans-serif;
+	--font-ui: 'Instrument Sans Variable', system-ui, -apple-system, sans-serif;
+}
