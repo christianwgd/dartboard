@@ -1,0 +1,184 @@
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--slate);
+	color: var(--chalk);
+	font-family: var(--font-ui);
+	font-size: 100%;
+	line-height: 1.5;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+	-webkit-tap-highlight-color: transparent;
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	background: var(--slate);
+	color: var(--chalk);
+}
+
+h1,
+h2,
+h3 {
+	margin: 0;
+	font-family: var(--font-display);
+	font-weight: 700;
+	line-height: 1;
+}
+
+p {
+	margin: 0;
+}
+
+button {
+	font: inherit;
+	color: inherit;
+}
+
+/* Scores and any figures that change in place keep a fixed width. */
+.score,
+.num {
+	font-family: var(--font-display);
+	font-variant-numeric: tabular-nums;
+	font-feature-settings: 'tnum';
+}
+
+:focus-visible {
+	outline: 3px solid var(--brass);
+	outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.001ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.001ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+a {
+	color: var(--brass);
+}
+
+/* Shared page frame and controls. */
+.page {
+	width: 100%;
+	max-width: 64rem;
+	margin: 0 auto;
+	padding: var(--space-6) var(--space-5) var(--space-6);
+}
+
+.page > h1 {
+	font-size: clamp(2.25rem, 5vw, 3.25rem);
+	letter-spacing: -0.02em;
+	margin-bottom: var(--space-5);
+}
+
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 56px;
+	padding: 0 var(--space-5);
+	border: 2px solid var(--line);
+	border-radius: var(--radius-key);
+	background: transparent;
+	color: var(--chalk);
+	font-size: 1.125rem;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.btn:active {
+	background: var(--slate-2);
+}
+
+.btn[disabled],
+.btn[aria-disabled='true'] {
+	cursor: not-allowed;
+	border-style: dashed;
+	color: var(--muted);
+}
+
+/* Flight red is reserved for the one main action on a screen. */
+.btn-main {
+	background: var(--flight);
+	border-color: var(--flight);
+	color: var(--slate);
+	font-weight: 700;
+}
+
+.btn-main:active {
+	background: var(--flight);
+	filter: brightness(0.9);
+}
+
+.btn-main[disabled] {
+	background: transparent;
+	border-color: var(--line);
+	color: var(--muted);
+}
+
+.field {
+	display: block;
+}
+
+.field > span {
+	display: block;
+	margin-bottom: var(--space-2);
+	font-size: 1.125rem;
+	font-weight: 600;
+}
+
+.field input {
+	display: block;
+	width: 100%;
+	min-height: 64px;
+	padding: 0 var(--space-4);
+	border: 2px solid var(--line);
+	border-radius: var(--radius-key);
+	background: var(--slate-2);
+	color: var(--chalk);
+	font: inherit;
+	font-size: 1.25rem;
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.field input:focus {
+	border-color: var(--brass);
+}
+
+.error {
+	padding: var(--space-3) var(--space-4);
+	border-left: 4px solid var(--flight);
+	background: var(--slate-2);
+	font-size: 1.125rem;
+	font-weight: 500;
+}
+
+.rows {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	border-top: 1px solid var(--line);
+}
+
+.rows > li {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	min-height: 72px;
+	padding: var(--space-3) var(--space-2);
+	border-bottom: 1px solid var(--line);
+	font-size: 1.25rem;
+}
