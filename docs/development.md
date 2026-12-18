@@ -20,7 +20,7 @@ ruff check .
 ## Frontend
 
 The new interface is a SvelteKit (Svelte 5, TypeScript) single-page app in `web/`. During the transition it
-is served under `/app/` while the old Django screens keep `/`. It needs Node 22 and pnpm (the version is
+is served under `/app/`, and `/` redirects there. The old Django screens stay under `/classic/` (players, leagues and old matches) until they are replaced. It needs Node 22 and pnpm (the version is
 pinned in `web/package.json`; `corepack enable` picks it up).
 
 ```bash

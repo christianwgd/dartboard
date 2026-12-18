@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import path, include, re_path
 from django.views.static import serve
 from django.utils.translation import gettext as _
+from django.views.generic import RedirectView
 
 
 # Admin Site Config
@@ -31,7 +32,9 @@ admin.sites.AdminSite.site_title = _('Dartboard administration')
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls')),
-    path('', views.index, name='home'),
+    # The new app is the default; the old screens stay under /classic/ until they are removed.
+    path('', RedirectView.as_view(url='/app/', permanent=False), name='root'),
+    path('classic/', views.index, name='home'),
     path('player/', include('player.urls')),
     path('match/', include('match.urls')),
     path("unicorn/", include("django_unicorn.urls")),

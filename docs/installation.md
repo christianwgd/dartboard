@@ -29,7 +29,11 @@ volumes:
 docker compose up -d
 ```
 
-Then open `http://<host>:8000` on your tablet and sign in.
+Then open `http://<host>:8000` on your tablet and sign in. On an iPad, use Share → Add to Home Screen to start
+Dartboard full screen like an app.
+
+Players and leagues are added in the admin (`/admin/`) or on the classic screens (`/classic/`) for now; every
+player needs a user account to sign in.
 
 ## Docker CLI
 
