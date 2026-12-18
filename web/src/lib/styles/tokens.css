@@ -3,6 +3,7 @@
 [data-theme='pub'] {
 	--slate: #1b2420;
 	--slate-2: #26332d;
+	--key: #26332d;
 	--chalk: #edebe4;
 	--brass: #c9a24b;
 	--flight: #e2563b;
@@ -15,6 +16,7 @@
 [data-theme='day'] {
 	--slate: #f2f3ef;
 	--slate-2: #ffffff;
+	--key: #e4e8e1;
 	--chalk: #17201b;
 	--brass: #8a6a1e;
 	--flight: #c23b22;

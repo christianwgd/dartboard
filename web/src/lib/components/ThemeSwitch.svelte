@@ -44,8 +44,9 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 56px;
-		height: 56px;
+		flex: none;
+		width: var(--btn, 56px);
+		height: var(--btn, 56px);
 		padding: 0;
 		border: 0;
 		background: none;

@@ -1,0 +1,527 @@
+// The scoring screen's state. Every input is applied locally first; the outbox carries it to the
+// server in the background. Rules come from the engine, queue logic from the outbox.
+import {
+	abortMatch,
+	createMatch,
+	getMatch,
+	postTurn,
+	undoLastTurn,
+	type MatchOut
+} from '#lib/api/matches.ts';
+import { checkoutRoute, type Route } from '#lib/engine/checkout.ts';
+import { replay, type MatchView, type Turn } from '#lib/engine/match.ts';
+import { applyTurn, isIn, type Dart, type X01Config } from '#lib/engine/x01.ts';
+import { demoMatch } from './demo.ts';
+import {
+	checkTotal,
+	dartFor,
+	enterDart,
+	MISS,
+	pressBackspace,
+	pressDigit,
+	toggleModifier,
+	type Modifier,
+	type TotalCheck
+} from './input.ts';
+import { applyQueue, matchStats, serverTurns, type LocalTurn, type SeatStats } from './model.ts';
+import { Outbox, type Op, type SendResult } from './outbox.ts';
+import { canUndo, restorePending, sendUndo, undoOnce } from './undo.ts';
+
+export type InputMode = 'board' | 'total';
+export type SyncState = 'saved' | 'saving' | 'offline';
+export type Flash =
+	| { kind: 'bust'; seat: number; remaining: number }
+	| { kind: 'leg'; seat: number; checkout: number }
+	| { kind: 'max'; seat: number };
+
+/** The score of one seat moved from `from` to `to`; drives the count. */
+export interface Change {
+	n: number;
+	seat: number;
+	from: number;
+	to: number;
+}
+
+/** A dart taken back: the chip of slot `slot` shrinks away. */
+export interface Ghost {
+	n: number;
+	slot: number;
+	dart: Dart;
+}
+
+const BUST_MS = 1000;
+const LEG_MS = 2400;
+const MAX_MS = 700;
+
+function store(): Storage | null {
+	try {
+		return typeof localStorage === 'undefined' ? null : localStorage;
+	} catch {
+		return null;
+	}
+}
+
+/** Points a turn scored (a bust scores nothing). */
+function turnTotal(turn: Turn, before: number, config: X01Config): number {
+	const r =
+		turn.total !== undefined
+			? applyTurn(before, config, { total: turn.total })
+			: applyTurn(before, config, { darts: turn.darts });
+	return before - r.remainingAfter;
+}
+
+function remember(key: string, value: string | null) {
+	try {
+		if (value === null) store()?.removeItem(key);
+		else store()?.setItem(key, value);
+	} catch {
+		// Not remembered; the match still works.
+	}
+}
+
+function recall(key: string): string | null {
+	try {
+		return store()?.getItem(key) ?? null;
+	} catch {
+		return null;
+	}
+}
+
+/** A failed call: no answer or a server error is retried later, anything else is final. */
+function failed(status: number | null, detail: string): SendResult<MatchOut> {
+	return status === null || status >= 500 || status === 401
+		? { status: 'offline' }
+		: { status: 'rejected', detail };
+}
+
+export class Scorer {
+	readonly matchId: number;
+	readonly demo: boolean;
+	#demoSeats: number;
+
+	status = $state<'loading' | 'ready' | 'failed'>('loading');
+	failure = $state('');
+	match = $state.raw<MatchOut | null>(null);
+	turns = $state.raw<LocalTurn[]>([]);
+	pending = $state.raw<Dart[]>([]);
+	mode = $state<InputMode>('board');
+	modifier = $state<Modifier>('single');
+	/** Index of the dart chip being corrected. */
+	selected = $state<number | null>(null);
+	digits = $state('');
+	flash = $state.raw<Flash | null>(null);
+	notice = $state('');
+	queued = $state(0);
+	phase = $state<'idle' | 'sending' | 'offline'>('idle');
+	/** True once the person has entered something, so nothing animates on first load. */
+	touched = $state(false);
+	change = $state.raw<Change | null>(null);
+	ghost = $state.raw<Ghost | null>(null);
+	#cueCount = 0;
+
+	#outbox: Outbox<MatchOut>;
+	#flashTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/** `demoSeats` above 0 allows the in-memory demo match with that many players when the API fails. */
+	constructor(matchId: number, demoSeats = 0) {
+		const demo = demoSeats > 0;
+		this.matchId = matchId;
+		this.demo = demo;
+		this.#demoSeats = demoSeats;
+		this.mode =
+			recall(`dartboard.mode.${matchId}`) === 'total' ||
+			(recall(`dartboard.mode.${matchId}`) === null && recall('dartboard.mode') === 'total')
+				? 'total'
+				: 'board';
+		this.#outbox = new Outbox<MatchOut>({
+			key: `dartboard.outbox.${matchId}`,
+			storage: demo ? null : undefined,
+			send: (op) => this.#send(op),
+			onConflict: (match, rest) => this.#conflict(match, rest),
+			onRejected: () =>
+				void this.#reload('One turn was not accepted by the server and was removed.')
+		});
+		this.#outbox.subscribe(() => {
+			this.queued = this.#outbox.size;
+			this.phase = this.#outbox.phase;
+		});
+		this.queued = this.#outbox.size;
+	}
+
+	// Derived state ---------------------------------------------------------------------------
+
+	config = $derived(this.match?.config ?? null);
+	seatCount = $derived(this.match?.players.length ?? 0);
+	committed = $derived(this.turns.map((t) => t.turn));
+
+	/** The match after the committed turns only. */
+	base = $derived.by<MatchView | null>(() => {
+		if (!this.config) return null;
+		return replay(this.config, this.seatCount, this.committed);
+	});
+
+	/** Including the darts of the turn in progress. */
+	view = $derived.by<MatchView | null>(() => {
+		if (!this.config || !this.base) return null;
+		if (this.pending.length === 0) return this.base;
+		try {
+			return replay(this.config, this.seatCount, this.committed, { darts: this.pending });
+		} catch {
+			return this.base;
+		}
+	});
+
+	stats = $derived.by<SeatStats[]>(() =>
+		this.config ? matchStats(this.config, this.seatCount, this.committed) : []
+	);
+
+	finished = $derived(Boolean(this.base?.matchFinished));
+	locked = $derived(this.finished || this.match?.status === 'aborted');
+
+	/** Undo works from anywhere, down to the first dart of the match. */
+	undoable = $derived(
+		this.status === 'ready' &&
+			this.match?.status !== 'aborted' &&
+			canUndo({ turns: this.turns, pending: this.pending })
+	);
+
+	/** Suggested finish for the darts still in hand, or null. */
+	route = $derived.by<Route | null>(() => {
+		const { view, config } = this;
+		if (!view || !config || this.locked) return null;
+		const left = view.seats[view.currentSeat].liveRemaining;
+		if (view.pendingResult?.isBust || !isIn(config, left)) return null;
+		return checkoutRoute(left, view.dartsInHand, config.outRule);
+	});
+
+	totalCheck = $derived.by<TotalCheck>(() => {
+		const { base, config } = this;
+		if (!base || !config) return { ok: false, message: null };
+		return checkTotal(this.digits, base.seats[base.currentSeat].remaining, config);
+	});
+
+	sync = $derived<SyncState>(
+		this.phase === 'offline'
+			? 'offline'
+			: this.queued > 0 || this.phase === 'sending'
+				? 'saving'
+				: 'saved'
+	);
+
+	// Loading ---------------------------------------------------------------------------------
+
+	async load(): Promise<void> {
+		this.status = 'loading';
+		let match: MatchOut;
+		const loaded = await getMatch(this.matchId);
+		if (loaded.ok) {
+			match = loaded.data;
+		} else if (this.demo) {
+			match = demoMatch(this.#demoSeats);
+		} else {
+			this.failure =
+				loaded.status === 404 ? 'This match does not exist.' : `${loaded.message} Try again.`;
+			this.status = 'failed';
+			return;
+		}
+		this.#adopt(match, this.#outbox.ops);
+		this.#restorePending();
+		this.status = 'ready';
+		void this.#outbox.flush();
+	}
+
+	#adopt(match: MatchOut, ops: readonly Op[]): number {
+		const merged = applyQueue(match, ops);
+		this.match = match;
+		this.turns = merged.turns;
+		if (merged.ops.length !== ops.length || merged.ops.some((op, i) => op !== ops[i])) {
+			this.#outbox.replace(merged.ops);
+		}
+		return merged.dropped;
+	}
+
+	#restorePending() {
+		this.pending = [];
+		const text = this.demo ? null : recall(`dartboard.pending.${this.matchId}`);
+		if (!text || !this.base || !this.config || this.locked) return;
+		try {
+			const saved = JSON.parse(text) as Dart[];
+			this.pending = restorePending(
+				saved,
+				this.base.seats[this.base.currentSeat].remaining,
+				this.config
+			);
+		} catch {
+			this.#savePending();
+		}
+	}
+
+	#savePending() {
+		if (this.demo) return;
+		remember(
+			`dartboard.pending.${this.matchId}`,
+			this.pending.length > 0 ? JSON.stringify(this.pending) : null
+		);
+	}
+
+	// Sync ------------------------------------------------------------------------------------
+
+	async #send(op: Op): Promise<SendResult<MatchOut>> {
+		if (this.demo) return { status: 'ok' };
+		try {
+			if (op.kind === 'turn') {
+				const { id, legIndex, seat, darts, total, clientTs } = op;
+				const reply = await postTurn(this.matchId, { id, legIndex, seat, darts, total, clientTs });
+				return reply.status === 'unavailable' ? { status: 'offline' } : reply;
+			}
+			return await sendUndo(op, {
+				lastTurnId: async () => {
+					const current = await getMatch(this.matchId);
+					if (!current.ok) return failed(current.status, current.message);
+					return { status: 'last', id: serverTurns(current.data).at(-1)?.id ?? null };
+				},
+				removeLast: async () => {
+					const undone = await undoLastTurn(this.matchId);
+					return undone.ok ? { status: 'ok' } : failed(undone.status, undone.message);
+				}
+			});
+		} catch {
+			return { status: 'offline' };
+		}
+	}
+
+	#conflict(match: MatchOut, rest: readonly Op[]): Op[] {
+		this.pending = [];
+		this.selected = null;
+		this.#savePending();
+		const before = this.turns.length;
+		const merged = applyQueue(match, rest);
+		this.match = match;
+		this.turns = merged.turns;
+		this.notice =
+			merged.dropped > 0 || merged.turns.length < before
+				? 'The scores changed on the server. Entries that no longer fit were removed.'
+				: 'The scores were updated from the server.';
+		return merged.ops;
+	}
+
+	async #reload(message: string) {
+		const loaded = await getMatch(this.matchId);
+		if (!loaded.ok) return; // Offline: the next conflict or reload will correct it.
+		this.#adopt(loaded.data, this.#outbox.ops);
+		this.notice = message;
+	}
+
+	flush() {
+		void this.#outbox.flush();
+	}
+
+	dispose() {
+		clearTimeout(this.#flashTimer);
+		this.#outbox.dispose();
+	}
+
+	// Input -----------------------------------------------------------------------------------
+
+	setMode(mode: InputMode) {
+		this.mode = mode;
+		this.digits = '';
+		this.selected = null;
+		this.modifier = 'single';
+		remember(`dartboard.mode.${this.matchId}`, mode);
+		remember('dartboard.mode', mode);
+	}
+
+	toggle(which: 'double' | 'treble') {
+		if (this.locked) return;
+		this.modifier = toggleModifier(this.modifier, which);
+	}
+
+	pressNumber(segment: number) {
+		const d = dartFor(segment, this.modifier);
+		if (d) this.#enter(d);
+	}
+
+	pressMiss() {
+		this.#enter(MISS);
+	}
+
+	selectChip(index: number) {
+		if (this.locked || index >= this.pending.length) return;
+		this.selected = this.selected === index ? null : index;
+	}
+
+	pressDigit(digit: number) {
+		if (this.locked) return;
+		this.#begin();
+		this.digits = pressDigit(this.digits, digit);
+	}
+
+	pressBackspace() {
+		this.digits = pressBackspace(this.digits);
+	}
+
+	enterTotal() {
+		const check = this.totalCheck;
+		if (this.locked || !check.ok) return;
+		this.digits = '';
+		this.#commit({ total: check.total });
+	}
+
+	/**
+	 * Takes back one dart, or a whole total, from any state: also in the middle of a bust or leg
+	 * moment and from the finished match. Only the start of the match has nothing left to undo.
+	 */
+	undo() {
+		if (this.status !== 'ready' || this.match?.status === 'aborted') return;
+		this.#begin();
+		this.selected = null;
+		this.digits = '';
+		const base = this.base;
+		const seatBefore = this.view?.currentSeat ?? 0;
+		const liveBefore = this.view?.seats[seatBefore].liveRemaining ?? 0;
+		const done = undoOnce({ turns: this.turns, pending: this.pending }, this.#outbox, () =>
+			crypto.randomUUID()
+		);
+		if (!done.removed) return;
+		if (done.queued) void this.#outbox.flush();
+		this.turns = [...done.turns];
+		this.pending = [...done.pending];
+		this.#savePending();
+		if (done.removed.kind === 'dart') {
+			this.ghost = {
+				n: ++this.#cueCount,
+				slot: this.pending.length,
+				dart: done.removed.dart
+			};
+		}
+		const view = this.view;
+		if (view && base) {
+			const seat = view.currentSeat;
+			const from = seat === seatBefore ? liveBefore : base.seats[seat].remaining;
+			this.change = { n: ++this.#cueCount, seat, from, to: view.seats[seat].liveRemaining };
+		}
+	}
+
+	#begin() {
+		this.touched = true;
+		this.flash = null;
+		this.ghost = null;
+		clearTimeout(this.#flashTimer);
+	}
+
+	#enter(d: Dart) {
+		const base = this.base;
+		if (this.locked || !base || !this.config) return;
+		this.#begin();
+		const seat = base.currentSeat;
+		const liveBefore = this.view?.seats[seat].liveRemaining ?? base.seats[seat].remaining;
+		const entered = enterDart(
+			this.pending,
+			d,
+			base.seats[seat].remaining,
+			this.config,
+			this.selected
+		);
+		this.selected = null;
+		this.modifier = 'single';
+		if (entered.ended) {
+			this.#commit({ darts: entered.darts }, liveBefore);
+		} else {
+			this.pending = entered.darts;
+			this.#savePending();
+			const liveAfter = this.view?.seats[seat].liveRemaining ?? liveBefore;
+			this.change = { n: ++this.#cueCount, seat, from: liveBefore, to: liveAfter };
+		}
+	}
+
+	#commit(input: { darts: Dart[] } | { total: number }, shown?: number) {
+		const base = this.base;
+		const config = this.config;
+		if (!base || !config) return;
+		this.#begin();
+		const seat = base.currentSeat;
+		const before = base.seats[seat].remaining;
+		const result = applyTurn(before, config, input);
+		const turn: Turn = 'darts' in input ? { darts: input.darts } : { total: input.total };
+		const id = crypto.randomUUID();
+		this.turns = [...this.turns, { id, turn }];
+		this.pending = [];
+		this.#savePending();
+		this.#outbox.enqueue({
+			kind: 'turn',
+			id,
+			legIndex: base.legIndex,
+			seat,
+			...input,
+			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a timestamp, not reactive state
+			clientTs: new Date().toISOString()
+		});
+		void this.#outbox.flush();
+
+		const after = this.base;
+		this.change =
+			result.isCheckout && after && !after.matchFinished
+				? null
+				: {
+						n: ++this.#cueCount,
+						seat,
+						from: shown ?? before,
+						to: result.remainingAfter
+					};
+		if (result.isBust) this.#show({ kind: 'bust', seat, remaining: before }, BUST_MS);
+		else if (result.isCheckout && after && !after.matchFinished) {
+			this.#show({ kind: 'leg', seat, checkout: before }, LEG_MS);
+		} else if (!result.isCheckout && turnTotal(turn, before, config) === 180) {
+			this.#show({ kind: 'max', seat }, MAX_MS);
+		}
+	}
+
+	#show(flash: Flash, ms: number) {
+		this.flash = flash;
+		this.#flashTimer = setTimeout(() => (this.flash = null), ms);
+	}
+
+	// Leaving ---------------------------------------------------------------------------------
+
+	/** Starts the same match again with the same players. Resolves to the new match. */
+	async rematch(): Promise<MatchOut | null> {
+		const match = this.match;
+		if (!match) return null;
+		if (this.demo) return demoMatch(this.#demoSeats);
+		const created = await createMatch({
+			mode: 'x01',
+			config: match.config,
+			playerIds: match.players.map((p) => p.playerId),
+			leagueId: match.league?.id ?? null
+		});
+		if (created.ok) return created.data;
+		this.notice = `The rematch could not be started. ${created.message}`;
+		return null;
+	}
+
+	async abort(): Promise<boolean> {
+		if (this.demo) return true;
+		await this.#outbox.flush();
+		if (this.#outbox.size > 0) {
+			this.notice = 'The match cannot be ended while scores are still waiting to be saved.';
+			return false;
+		}
+		const ended = await abortMatch(this.matchId);
+		if (ended.ok) {
+			this.match = ended.data;
+			return true;
+		}
+		this.notice = `The match could not be ended. ${ended.message}`;
+		return false;
+	}
+
+	resetDemo() {
+		this.#adopt(demoMatch(this.#demoSeats), []);
+		this.pending = [];
+		this.flash = null;
+		this.digits = '';
+		this.change = null;
+		this.ghost = null;
+	}
+}

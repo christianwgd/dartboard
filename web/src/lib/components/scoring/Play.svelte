@@ -1,0 +1,686 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { href } from '#lib/base.ts';
+	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
+	import { Scorer } from '#lib/scoring/scorer.svelte.ts';
+	import BoardPad from './BoardPad.svelte';
+	import Counter from './Counter.svelte';
+	import MatchSummary from './MatchSummary.svelte';
+	import Scoreboard from './Scoreboard.svelte';
+	import TotalPad from './TotalPad.svelte';
+	import TurnStrip from './TurnStrip.svelte';
+
+	let { id, demo = 0 }: { id: number; demo?: number } = $props();
+
+	// The screen is keyed by match id, so one scorer lives exactly as long as one match is shown.
+	// svelte-ignore state_referenced_locally
+	const scorer = new Scorer(id, demo);
+	let ending = $state(false);
+	// iOS Safari reports 100vh for the tallest the page can be, so sizes come from the real height.
+	let innerHeight = $state(0);
+
+	$effect(() => {
+		void scorer.load();
+		return () => scorer.dispose();
+	});
+
+	let match = $derived(scorer.match);
+	let flash = $derived(scorer.flash);
+
+	let description = $derived.by(() => {
+		if (!match) return '';
+		const c = match.config;
+		const parts = [`${c.start}`];
+		if (c.inRule === 'double') parts.push('double in');
+		parts.push(`${c.outRule} out`);
+		const goal =
+			c.setsToWin === null
+				? `first to ${c.legsToWin} ${c.legsToWin === 1 ? 'leg' : 'legs'}`
+				: `first to ${c.setsToWin} ${c.setsToWin === 1 ? 'set' : 'sets'}, ${c.legsToWin} ${c.legsToWin === 1 ? 'leg' : 'legs'} each`;
+		return [...parts, goal, ...(match.league ? [match.league.name] : [])].join(', ');
+	});
+
+	let syncText = $derived(
+		scorer.sync === 'offline'
+			? `Offline, ${scorer.queued} waiting`
+			: scorer.sync === 'saving'
+				? 'Saving'
+				: 'Saved'
+	);
+
+	async function rematch() {
+		const next = await scorer.rematch();
+		if (!next) return;
+		if (demo > 0) scorer.resetDemo();
+		else await goto(href(`/match/${next.id}`));
+	}
+
+	async function endMatch() {
+		if (await scorer.abort()) await goto(href('/'));
+		ending = false;
+	}
+</script>
+
+<svelte:window ononline={() => scorer.flush()} bind:innerHeight />
+<svelte:document
+	onvisibilitychange={() => document.visibilityState === 'visible' && scorer.flush()}
+/>
+
+<svelte:head>
+	<title>{match ? match.players.map((p) => p.displayName).join(' v ') : 'Match'} - Dartboard</title>
+</svelte:head>
+
+<div class="oche" style:--vh={innerHeight > 0 ? `${innerHeight / 100}px` : undefined}>
+	<header class="bar">
+		<a class="home" href={href('/')} aria-label="Home">
+			<svg
+				viewBox="0 0 24 24"
+				width="26"
+				height="26"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2.4"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+				focusable="false"
+			>
+				<path d="m15 5-7 7 7 7" />
+			</svg>
+			<span class="long">Home</span>
+		</a>
+		<p class="what">{description}</p>
+		<p class="sync" data-state={scorer.sync} role="status">
+			<span class="dot" aria-hidden="true"></span>
+			<span class="label">{syncText}</span>
+			{#if scorer.sync === 'offline'}<span class="badge num" aria-hidden="true">
+					{scorer.queued}
+				</span>{/if}
+		</p>
+		{#if scorer.status === 'ready' && !scorer.finished}
+			<div class="mode" role="group" aria-label="Input">
+				<button
+					type="button"
+					aria-pressed={scorer.mode === 'board'}
+					onclick={() => scorer.setMode('board')}
+				>
+					Board
+				</button>
+				<button
+					type="button"
+					aria-pressed={scorer.mode === 'total'}
+					onclick={() => scorer.setMode('total')}
+				>
+					Total
+				</button>
+			</div>
+		{/if}
+		<ThemeSwitch />
+		{#if scorer.status === 'ready' && !scorer.locked}
+			<button
+				class="btn leave"
+				type="button"
+				aria-expanded={ending}
+				onclick={() => (ending = !ending)}
+			>
+				<span class="long">End match</span><span class="short">End</span>
+			</button>
+		{/if}
+		{#if ending}
+			<div class="confirm" role="group" aria-label="End the match">
+				<p>End this match for good?</p>
+				<button class="btn" type="button" onclick={() => (ending = false)}>Keep playing</button>
+				<button class="btn" type="button" onclick={endMatch}>End for good</button>
+			</div>
+		{/if}
+	</header>
+
+	{#if scorer.status === 'ready' && scorer.view && scorer.base}
+		{#if scorer.finished}
+			<main class="done">
+				<MatchSummary {scorer} onrematch={rematch} ondone={() => goto(href('/'))} />
+			</main>
+		{:else}
+			<main class="left">
+				<Scoreboard {scorer}>
+					<TurnStrip {scorer} />
+				</Scoreboard>
+				{#if scorer.match?.status === 'aborted'}
+					<p class="notice" role="status">This match was ended.</p>
+				{/if}
+				{#if flash}
+					<div class="flash {flash.kind}" role="status" aria-live="assertive">
+						{#if flash.kind === 'bust'}
+							<p class="word score">Bust</p>
+							<p class="sub">
+								{match?.players[flash.seat].displayName} stays on {flash.remaining}.
+								{match?.players[scorer.view.currentSeat].displayName} is up.
+							</p>
+						{:else if flash.kind === 'leg'}
+							<p class="word name score">{match?.players[flash.seat].displayName}</p>
+							<p class="sub">
+								wins the leg
+								<span class="tally score">
+									{scorer.view.seats[flash.seat].legs}
+									{#if scorer.view.seats[flash.seat].legs > 0}of {match?.config.legsToWin}{/if}
+								</span>
+							</p>
+							<p class="sub co">
+								Checkout
+								<span class="score"><Counter value={0} from={flash.checkout} ms={600} /></span>
+							</p>
+						{:else}
+							<p class="word score">180</p>
+							<p class="sub">{match?.players[flash.seat].displayName}</p>
+						{/if}
+					</div>
+				{/if}
+			</main>
+			<section class="right" aria-label="Input">
+				{#if scorer.mode === 'board'}
+					<BoardPad {scorer} />
+				{:else}
+					<TotalPad {scorer} />
+				{/if}
+			</section>
+		{/if}
+		{#if scorer.notice}
+			<div class="toast" role="status">
+				<p>{scorer.notice}</p>
+				<button class="btn" type="button" onclick={() => (scorer.notice = '')}>OK</button>
+			</div>
+		{/if}
+	{:else if scorer.status === 'failed'}
+		<main class="state">
+			<h1>{scorer.failure}</h1>
+			<div class="row">
+				<button class="btn" type="button" onclick={() => scorer.load()}>Try again</button>
+				<a class="btn" href={href('/')}>Home</a>
+			</div>
+		</main>
+	{/if}
+</div>
+
+<style>
+	/* Sizes follow the window: widths in px or vw, heights in --vh (1% of the real height). The
+	   board takes the space the keypad leaves. Roomy tablet values first, then compact (phones and
+	   short windows), then the side-by-side layout for landscape. */
+	.oche {
+		--vh: 1vh;
+		--bw: 100vw;
+		--k: 56px;
+		--gap: 8px;
+		--bar-h: 56px;
+		--btn: 52px;
+		--icon: 26px;
+		--pad-l: var(--space-4);
+		--pad-r: var(--space-3);
+		--bar-w: 8px;
+		--name-fs: clamp(1.375rem, min(calc(var(--vh) * 5), calc(var(--bw) / 12)), 2.75rem);
+		--small-fs: clamp(0.8125rem, calc(var(--vh) * 1.8), 1.125rem);
+		--facts-fs: clamp(1.125rem, calc(var(--vh) * 3), 2rem);
+		--row-h: clamp(44px, calc(var(--vh) * 7.5), 80px);
+		--row-h-crowd: clamp(34px, calc(var(--vh) * 5), 52px);
+		--row-fs: clamp(1.0625rem, calc(var(--vh) * 2.4), 1.5rem);
+		--left-fs: clamp(1.5rem, calc(var(--vh) * 5), 3.5rem);
+		--left-fs-crowd: clamp(1.25rem, calc(var(--vh) * 3.6), 2.25rem);
+		--chip-h: clamp(44px, calc(var(--vh) * 6.5), 60px);
+		--chip-w: clamp(64px, calc(var(--bw) / 9), 96px);
+		--chip-fs: clamp(1.25rem, calc(var(--vh) * 2.6), 1.75rem);
+		--key-fs: clamp(1.5rem, calc(var(--vh) * 3.4), 2.25rem);
+		--act-fs: clamp(0.9375rem, calc(var(--vh) * 1.8), 1.1875rem);
+		--value-fs: clamp(2.5rem, calc(var(--vh) * 7), 5rem);
+		--pad-min: 360px;
+		--pad-h: clamp(var(--pad-min), calc(var(--vh) * 42), 560px);
+		--pad-w: clamp(344px, 42vw, 560px);
+
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: calc(var(--bar-h) + env(safe-area-inset-top, 0px)) minmax(0, 1fr) var(
+				--pad-h
+			);
+		padding-bottom: env(safe-area-inset-bottom);
+		overflow: hidden;
+		background: var(--slate);
+		color: var(--chalk);
+	}
+
+	/* Phones and short windows: smaller controls, but keys stay at 44px or more. */
+	@media (max-width: 480px), (max-height: 500px) {
+		.oche {
+			--k: 44px;
+			--gap: 6px;
+			--bar-h: 48px;
+			--btn: 44px;
+			--icon: 20px;
+			--pad-l: 10px;
+			--pad-r: 8px;
+			--bar-w: 6px;
+			--name-fs: clamp(1.125rem, min(calc(var(--vh) * 3.6), calc(var(--bw) / 11)), 1.75rem);
+			--small-fs: clamp(0.75rem, calc(var(--vh) * 1.9), 0.9375rem);
+			--facts-fs: clamp(1rem, calc(var(--vh) * 3), 1.375rem);
+			--row-h: clamp(30px, calc(var(--vh) * 6.5), 52px);
+			--row-h-crowd: clamp(26px, calc(var(--vh) * 4.4), 36px);
+			--row-fs: clamp(0.9375rem, calc(var(--vh) * 2.4), 1.25rem);
+			--left-fs: clamp(1.25rem, calc(var(--vh) * 4.4), 2rem);
+			--left-fs-crowd: clamp(1.0625rem, calc(var(--vh) * 3.4), 1.5rem);
+			--chip-h: clamp(36px, calc(var(--vh) * 6), 48px);
+			--chip-w: clamp(52px, calc(var(--bw) / 7), 80px);
+			--chip-fs: clamp(1rem, calc(var(--vh) * 2.6), 1.375rem);
+			--key-fs: clamp(1.25rem, calc(var(--vh) * 3.4), 1.75rem);
+			--act-fs: clamp(0.75rem, calc(var(--vh) * 1.8), 1rem);
+			--value-fs: clamp(1.75rem, calc(var(--vh) * 6), 3rem);
+			--pad-min: 268px;
+			--pad-h: clamp(var(--pad-min), calc(var(--vh) * 40), 560px);
+			--pad-w: clamp(280px, 42vw, 560px);
+		}
+	}
+
+	/* Very small screens: the facts line gives way to the score. */
+	@media (max-width: 480px) and (max-height: 640px), (max-height: 420px) {
+		.oche {
+			--facts: none;
+		}
+	}
+
+	/* Landscape: the keypad stands on the right. */
+	@media (min-aspect-ratio: 5/4) {
+		.oche {
+			--bw: calc(100vw - var(--pad-w));
+			grid-template-columns: minmax(0, 1fr) var(--pad-w);
+			grid-template-rows: calc(var(--bar-h) + env(safe-area-inset-top, 0px)) minmax(0, 1fr);
+		}
+	}
+
+	.bar {
+		grid-column: 1 / -1;
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-width: 0;
+		padding: env(safe-area-inset-top) var(--space-2) 0;
+		border-bottom: 1px solid var(--line);
+	}
+
+	.home {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		min-width: var(--btn);
+		min-height: var(--btn);
+		padding: 0 var(--space-2);
+		color: var(--chalk);
+		font-size: 1.125rem;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.what {
+		display: none;
+		flex: 1 1 0;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--muted);
+		font-size: 1.0625rem;
+	}
+
+	.sync {
+		display: inline-flex;
+		flex: 1 1 auto;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-2);
+		min-width: 0;
+		color: var(--muted);
+		font-size: 1rem;
+		white-space: nowrap;
+	}
+
+	.label {
+		display: none;
+	}
+
+	.badge {
+		font-weight: 700;
+		color: var(--chalk);
+	}
+
+	.dot {
+		flex: none;
+		width: 10px;
+		height: 10px;
+		border: 2px solid var(--muted);
+		border-radius: 50%;
+	}
+
+	.sync[data-state='saved'] .dot {
+		background: var(--sisal);
+		border-color: var(--sisal);
+	}
+
+	.sync[data-state='offline'] {
+		color: var(--chalk);
+		font-weight: 600;
+	}
+
+	.sync[data-state='offline'] .dot {
+		border-color: var(--brass);
+		border-style: dashed;
+	}
+
+	.mode {
+		display: flex;
+		flex: none;
+		border: 2px solid var(--line);
+		border-radius: var(--radius-key);
+		overflow: hidden;
+	}
+
+	.mode button {
+		min-width: 56px;
+		min-height: calc(var(--btn) - 4px);
+		padding: 0 var(--space-3);
+		border: 0;
+		background: transparent;
+		font-size: 1rem;
+		font-weight: 600;
+		cursor: pointer;
+		touch-action: manipulation;
+	}
+
+	.mode button[aria-pressed='true'] {
+		background: var(--chalk);
+		color: var(--slate);
+	}
+
+	.leave {
+		flex: none;
+		min-height: var(--btn);
+		padding: 0 var(--space-3);
+		border-color: transparent;
+		color: var(--muted);
+		font-size: 1rem;
+	}
+
+	.short {
+		display: inline;
+	}
+
+	.long {
+		display: none;
+	}
+
+	@media (min-width: 520px) {
+		.long {
+			display: inline;
+		}
+
+		.short {
+			display: none;
+		}
+
+		.label {
+			display: inline;
+		}
+
+		.badge {
+			display: none;
+		}
+
+		.mode button {
+			min-width: 76px;
+			font-size: 1.0625rem;
+		}
+	}
+
+	@media (min-width: 960px) {
+		.what {
+			display: block;
+		}
+
+		.sync {
+			flex: none;
+		}
+
+		.mode button {
+			min-width: 88px;
+			font-size: 1.125rem;
+		}
+	}
+
+	/* The question to end the match opens under the bar, over the board only. */
+	.confirm {
+		position: absolute;
+		top: 100%;
+		right: var(--space-2);
+		z-index: 3;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+		max-width: calc(100vw - 16px);
+		padding: var(--space-3);
+		border: 2px solid var(--line);
+		border-top: 0;
+		background: var(--slate-2);
+		font-size: 1.0625rem;
+	}
+
+	.confirm .btn {
+		min-height: 48px;
+		padding: 0 var(--space-4);
+		font-size: 1rem;
+	}
+
+	.left {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		min-width: 0;
+		padding-top: var(--space-1);
+	}
+
+	.left > :global(.board) {
+		flex: 1 1 0;
+	}
+
+	.right {
+		min-height: 0;
+		min-width: 0;
+		padding: var(--space-2) var(--space-2) var(--space-2);
+	}
+
+	@media (min-aspect-ratio: 5/4) {
+		.right {
+			padding: var(--space-2) var(--space-3) var(--space-2) var(--space-1);
+		}
+	}
+
+	.done {
+		grid-column: 1 / -1;
+		grid-row: 2 / -1;
+		min-height: 0;
+		overflow-y: auto;
+		overflow-x: hidden;
+	}
+
+	.notice {
+		padding: var(--space-2) var(--pad-r) var(--space-2) var(--pad-l);
+		border-top: 1px solid var(--line);
+		font-size: 1rem;
+	}
+
+	/* Bust, leg won and 180 cover the scoreboard, never the keypad, and let touches through. */
+	.flash {
+		position: absolute;
+		top: var(--space-1);
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		min-width: 0;
+		padding: var(--space-3) var(--pad-r) var(--space-3) var(--pad-l);
+		overflow: hidden;
+		pointer-events: none;
+	}
+
+	.word {
+		font-size: clamp(3rem, min(calc(var(--vh) * 20), calc(var(--bw) / 2.5)), 12rem);
+		font-weight: 800;
+		line-height: 0.95;
+		letter-spacing: -0.03em;
+	}
+
+	.word.name {
+		font-size: clamp(2rem, min(calc(var(--vh) * 11), calc(var(--bw) / 7)), 7rem);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.tally {
+		margin-left: var(--space-2);
+		font-weight: 800;
+	}
+
+	.sub {
+		margin-top: var(--space-2);
+		font-size: clamp(1rem, min(calc(var(--vh) * 3.4), calc(var(--bw) / 14)), 2rem);
+		font-weight: 600;
+		overflow-wrap: break-word;
+	}
+
+	.sub.co {
+		margin-top: var(--space-1);
+	}
+
+	.bust {
+		background: var(--slate);
+		border-left: var(--bar-w) solid var(--flight);
+	}
+
+	.bust .word {
+		color: var(--flight);
+		animation: shake 300ms ease-in-out;
+	}
+
+	@keyframes shake {
+		0%,
+		100% {
+			transform: none;
+		}
+		20% {
+			transform: translate3d(-4%, 0, 0);
+		}
+		40% {
+			transform: translate3d(4%, 0, 0);
+		}
+		60% {
+			transform: translate3d(-3%, 0, 0);
+		}
+		80% {
+			transform: translate3d(2%, 0, 0);
+		}
+	}
+
+	.leg {
+		background: var(--brass);
+		color: var(--slate);
+		animation: sweep 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+
+	@keyframes sweep {
+		from {
+			clip-path: inset(0 100% 0 0);
+		}
+		to {
+			clip-path: inset(0 0 0 0);
+		}
+	}
+
+	/* 180: a brief brass moment; any input skips it. */
+	.max {
+		align-items: center;
+		background: var(--slate);
+		border-left: var(--bar-w) solid var(--brass);
+		text-align: center;
+	}
+
+	.max .word {
+		color: var(--brass);
+		font-size: clamp(4rem, min(calc(var(--vh) * 26), calc(var(--bw) / 2.2)), 16rem);
+		animation: slam 260ms ease-out;
+	}
+
+	@keyframes slam {
+		from {
+			opacity: 0;
+			transform: scale(0.9);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+
+	.toast {
+		position: absolute;
+		right: var(--space-2);
+		bottom: var(--space-2);
+		left: var(--space-2);
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		max-width: 44rem;
+		padding: var(--space-2) var(--space-3);
+		border-left: 6px solid var(--brass);
+		background: var(--slate-2);
+		font-size: 1rem;
+	}
+
+	.toast .btn {
+		min-height: 44px;
+		padding: 0 var(--space-4);
+	}
+
+	.state {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-5);
+		max-width: 38rem;
+		padding: var(--space-6) var(--space-4);
+	}
+
+	.state h1 {
+		font-size: 2rem;
+	}
+
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.bust .word,
+		.max .word,
+		.leg {
+			animation: none;
+		}
+	}
+</style>
