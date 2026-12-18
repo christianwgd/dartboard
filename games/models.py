@@ -203,3 +203,41 @@ class Dart(models.Model):
     segment = models.PositiveSmallIntegerField(_('Segment'))
     multiplier = models.PositiveSmallIntegerField(_('Multiplier'))
     points = models.PositiveSmallIntegerField(_('Points'), default=0, editable=False)
+
+
+class LegStat(models.Model):
+    """
+    What one player did in one finished leg. Written when the leg ends and rebuilt from the turns
+    (``manage.py rebuild_legstats``); all statistics are aggregates over these rows.
+    """
+
+    class Meta:
+        verbose_name = _('Leg statistic')
+        verbose_name_plural = _('Leg statistics')
+        constraints = [models.UniqueConstraint(fields=['leg', 'player'], name='games_legstat_unique_player')]
+        indexes = [
+            models.Index(fields=['player', 'ended_at'], name='games_legstat_player_ended_idx'),
+            models.Index(fields=['match', 'player'], name='games_legstat_match_player_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.leg} - {self.player}'
+
+    leg = models.ForeignKey(Leg, verbose_name=_('Leg'), on_delete=models.CASCADE, related_name='stats')
+    match = models.ForeignKey(Match, verbose_name=_('Match'), on_delete=models.CASCADE, related_name='leg_stats')
+    player = models.ForeignKey(Player, verbose_name=_('Player'), on_delete=models.CASCADE, related_name='leg_stats')
+    ended_at = models.DateTimeField(_('Ended'))
+    won = models.BooleanField(_('Won'), default=False)
+    legacy = models.BooleanField(_('Imported from old match'), default=False)
+    darts = models.PositiveSmallIntegerField(_('Darts thrown'), default=0)
+    points = models.PositiveSmallIntegerField(_('Points scored'), default=0)
+    first9_points = models.PositiveSmallIntegerField(_('First 9 points'), default=0)
+    first9_darts = models.PositiveSmallIntegerField(_('First 9 darts'), default=0)
+    c180 = models.PositiveSmallIntegerField(_('180s'), default=0)
+    c140 = models.PositiveSmallIntegerField(_('140+ turns'), default=0)
+    c100 = models.PositiveSmallIntegerField(_('100+ turns'), default=0)
+    highest_turn = models.PositiveSmallIntegerField(_('Highest turn'), default=0)
+    busts = models.PositiveSmallIntegerField(_('Busts'), default=0)
+    checkout = models.PositiveSmallIntegerField(_('Checkout'), null=True, blank=True)
+    double_darts = models.PositiveSmallIntegerField(_('Darts at a double'), default=0)
+    double_hits = models.PositiveSmallIntegerField(_('Doubles hit'), default=0)

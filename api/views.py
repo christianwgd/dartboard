@@ -5,19 +5,20 @@ from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import CsrfViewMiddleware, get_token
 from django.shortcuts import get_object_or_404
-from ninja import NinjaAPI, Status
+from ninja import NinjaAPI, Query, Status
 from ninja.security import django_auth
 
 import dartboard
 from api.schemas import (
-    CsrfOut, ErrorOut, LeagueOut, LoginIn, MatchConflictOut, MatchCreateIn, MatchOut, MatchSummaryOut, MeOut,
-    PlayerOut, PlayerPatchIn, TurnIn,
+    CsrfOut, ErrorOut, HeadToHeadOut, HeadToHeadSideOut,
+    LeagueOut, LoginIn, MatchConflictOut, MatchCreateIn, MatchOut,
+    MatchSummaryOut, MeOut, PlayerOut, PlayerPatchIn, PlayerStatsOut, StatsFilter, TrendPointOut, TurnIn,
 )
 from api.serializers import (
     avatar_urls, display_name, detail_queryset, league_out, match_out, match_summaries_out, me_out, player_out,
     summary_queryset,
 )
-from games import services, x01
+from games import services, stats, x01
 from games.models import Match
 from player.models import League, Player
 
@@ -238,3 +239,68 @@ def abort_match(request, match_id: int):
     except services.ServiceError as error:
         return _service_error(error)
     return Status(200, _match_response(match_id))
+
+
+# Statistics
+
+def _stats_player(player_id):
+    return get_object_or_404(Player, pk=player_id)
+
+
+@api.get(
+    '/stats/players/{player_id}', response={200: PlayerStatsOut, 401: ErrorOut, 404: ErrorOut},
+    tags=['stats'], operation_id='stats_player',
+)
+def player_stats(request, player_id: int, filters: Query[StatsFilter]):
+    """Totals over finished matches, plus the last 20 matches. `from` and `to` bound the time a leg ended."""
+    _stats_player(player_id)
+    totals = stats.player_totals(player_id, filters.leagueId, filters.from_, filters.to)
+    recent = [
+        {
+            'matchId': r['match_id'], 'playedAt': r['played_at'], 'avg': r['avg'], 'won': r['won'],
+            'legsWon': r['legs_won'], 'opponentIds': r['opponent_ids'], 'scoreOnly': r['score_only'],
+        }
+        for r in totals['recent']
+    ]
+    return Status(200, PlayerStatsOut(
+        playerId=player_id, matchesPlayed=totals['matches_played'], matchesWon=totals['matches_won'],
+        legsPlayed=totals['legs_played'], legsWon=totals['legs_won'], avg=totals['avg'],
+        first9Avg=totals['first9_avg'], checkoutPct=totals['checkout_pct'],
+        highestCheckout=totals['highest_checkout'], bestLeg=totals['best_leg'], count180=totals['count180'],
+        count140=totals['count140'], count100=totals['count100'], highestTurn=totals['highest_turn'],
+        busts=totals['busts'], darts=totals['darts'], scoreOnlyLegs=totals['score_only_legs'], recent=recent,
+    ))
+
+
+@api.get(
+    '/stats/players/{player_id}/trend',
+    response={200: list[TrendPointOut], 401: ErrorOut, 404: ErrorOut},
+    tags=['stats'], operation_id='stats_player_trend',
+)
+def player_trend(
+    request, player_id: int, filters: Query[StatsFilter],
+    metric: Literal['avg', 'first9', 'checkoutPct'] = 'avg', bucket: Literal['match', 'week', 'month'] = 'match',
+):
+    """One point per match, week or month, oldest first (at most the latest 200). `n` is the legs behind it."""
+    _stats_player(player_id)
+    points = stats.trend(player_id, metric, bucket, filters.leagueId, filters.from_, filters.to)
+    return Status(200, [TrendPointOut(**p) for p in points])
+
+
+@api.get(
+    '/stats/head-to-head', response={200: HeadToHeadOut, 400: ErrorOut, 401: ErrorOut, 404: ErrorOut},
+    tags=['stats'], operation_id='stats_head_to_head',
+)
+def head_to_head(request, a: int, b: int):
+    """Finished matches both players threw in: matches and legs won by each, and each one's average there."""
+    if a == b:
+        return Status(400, ErrorOut(detail='Pick two different players.'))
+    if Player.objects.filter(pk__in=(a, b)).count() != 2:
+        return Status(404, ErrorOut(detail='Not Found'))
+    result = stats.head_to_head(a, b)
+
+    def side(r):
+        return HeadToHeadSideOut(
+            playerId=r['player_id'], matchesWon=r['matches_won'], legsWon=r['legs_won'], avg=r['avg'],
+        )
+    return Status(200, HeadToHeadOut(matches=result['matches'], a=side(result['a']), b=side(result['b'])))

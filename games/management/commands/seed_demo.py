@@ -8,7 +8,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from games import x01
+from games import legstats, x01
 from games.models import Dart, Leg, Match, MatchPlayer, Turn
 from player.models import League, Player
 
@@ -168,6 +168,7 @@ class Command(BaseCommand):
                     legs_won[seat] += 1
                     leg.winner, leg.ended_at, leg.darts_total = player, clock, darts_total
                     leg.save()
+                    legstats.write_leg(leg)
                     break
                 seat = (seat + 1) % len(seats)
             leg_index += 1

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
-from games import x01
+from games import legstats, x01
 from games.models import Dart, Leg, Match, MatchPlayer, Turn
 from player.models import League, Player
 
@@ -211,6 +211,7 @@ def record_turn(match_id, data):
 
 def _close_leg(match, seats, legs, leg):
     leg.save(update_fields=['darts_total', 'winner', 'ended_at'])
+    legstats.write_leg(leg)
     sets_before = sum(mp.sets_won for mp in seats.values())
     state = _sync_score(match, seats, legs)
     if state.winner is not None:
@@ -244,6 +245,7 @@ def undo_last_turn(match_id):
     leg.winner, leg.ended_at = None, None
     leg.save(update_fields=['darts_total', 'winner', 'ended_at'])
     turn.delete()
+    legstats.remove_leg(leg.pk)
     if match.status == Match.Status.DONE:
         match.status, match.winner, match.finished_at = Match.Status.LIVE, None, None
         match.save(update_fields=['status', 'winner', 'finished_at'])

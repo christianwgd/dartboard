@@ -64,6 +64,7 @@ nav:
       - Installation: installation.md
       - Configuration: configuration.md
       - Game rules: rules.md
+      - Statistics: statistics.md
       - Reverse proxy & HTTPS: reverse-proxy.md
       - Backup & upgrades: operations.md
   - Development:
