@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import Literal, Optional
+
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import CsrfViewMiddleware, get_token
@@ -7,9 +10,15 @@ from ninja.security import django_auth
 
 import dartboard
 from api.schemas import (
-    CsrfOut, ErrorOut, LeagueOut, LoginIn, MeOut, PlayerOut, PlayerPatchIn,
+    CsrfOut, ErrorOut, LeagueOut, LoginIn, MatchConflictOut, MatchCreateIn, MatchOut, MatchSummaryOut, MeOut,
+    PlayerOut, PlayerPatchIn, TurnIn,
 )
-from api.serializers import league_out, me_out, player_out
+from api.serializers import (
+    avatar_urls, display_name, detail_queryset, league_out, match_out, match_summaries_out, me_out, player_out,
+    summary_queryset,
+)
+from games import services, x01
+from games.models import Match
 from player.models import League, Player
 
 api = NinjaAPI(
@@ -87,10 +96,10 @@ def update_my_player(request, payload: PlayerPatchIn):
 
 @api.get('/players', response={200: list[PlayerOut], 401: ErrorOut}, tags=['players'], operation_id='players_list')
 def list_players(request):
-    players = Player.objects.select_related('user')
-    return Status(200, [
-        player_out(p) for p in sorted(players, key=lambda p: (str(p).casefold(), p.pk))
-    ])
+    players = list(Player.objects.select_related('user'))
+    urls = avatar_urls(p.user for p in players)
+    players.sort(key=lambda p: (display_name(p).casefold(), p.pk))
+    return Status(200, [player_out(p, urls) for p in players])
 
 
 @api.get(
@@ -117,3 +126,115 @@ def list_leagues(request):
 def get_league(request, league_id: int):
     league = get_object_or_404(League.objects.prefetch_related('players', 'managers'), pk=league_id)
     return Status(200, league_out(league, _current_player(request.user)))
+
+
+# Matches
+
+MATCH_LIST_LIMIT_MAX = 100
+
+
+def _service_error(error):
+    """Response for a failed service call; conflicts carry the current match so a client can resync."""
+    if isinstance(error, services.ConflictError):
+        match = detail_queryset().get(pk=error.match_id)
+        return Status(409, MatchConflictOut(detail=error.detail, match=match_out(match)))
+    return Status(error.status, ErrorOut(detail=error.detail))
+
+
+def _match_response(match_id):
+    return match_out(detail_queryset().get(pk=match_id))
+
+
+@api.post(
+    '/matches', response={201: MatchOut, 400: ErrorOut, 401: ErrorOut, 403: ErrorOut},
+    tags=['matches'], operation_id='matches_create',
+)
+def create_match(request, payload: MatchCreateIn):
+    config = x01.X01Config(
+        start=payload.config.start, in_rule=payload.config.inRule, out_rule=payload.config.outRule,
+        legs_to_win=payload.config.legsToWin, sets_to_win=payload.config.setsToWin,
+    )
+    try:
+        match = services.create_match(request.user, config, payload.playerIds, payload.leagueId)
+    except services.ServiceError as error:
+        return _service_error(error)
+    return Status(201, _match_response(match.pk))
+
+
+@api.get(
+    '/matches', response={200: list[MatchSummaryOut], 401: ErrorOut}, tags=['matches'],
+    operation_id='matches_list',
+)
+def list_matches(  # noqa: PLR0913
+    request, status: Optional[Literal['live', 'done', 'aborted']] = None, playerId: Optional[int] = None,
+    leagueId: Optional[int] = None, limit: int = 20, before: Optional[datetime] = None,
+):
+    """Newest first. `before` pages backwards: pass the `createdAt` of the last match you have."""
+    matches = Match.objects.all()
+    if status:
+        matches = matches.filter(status=status)
+    if playerId is not None:
+        matches = matches.filter(players__player_id=playerId)
+    if leagueId is not None:
+        matches = matches.filter(league_id=leagueId)
+    if before is not None:
+        matches = matches.filter(created_at__lt=before)
+    limit = max(1, min(limit, MATCH_LIST_LIMIT_MAX))
+    matches = list(summary_queryset(matches).order_by('-created_at', '-pk')[:limit])
+    return Status(200, match_summaries_out(matches))
+
+
+@api.get(
+    '/matches/{match_id}', response={200: MatchOut, 401: ErrorOut, 404: ErrorOut}, tags=['matches'],
+    operation_id='matches_detail',
+)
+def get_match(request, match_id: int):
+    return Status(200, match_out(get_object_or_404(detail_queryset(), pk=match_id)))
+
+
+@api.post(
+    '/matches/{match_id}/turns',
+    response={
+        200: MatchOut, 201: MatchOut, 401: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: MatchConflictOut,
+        422: ErrorOut,
+    },
+    tags=['matches'], operation_id='matches_turn_record',
+)
+def record_turn(request, match_id: int, payload: TurnIn):
+    """Record a turn. Safe to retry: the same `id` again answers 200 with the current match."""
+    data = services.TurnInput(
+        id=payload.id, leg_index=payload.legIndex, seat=payload.seat,
+        darts=None if payload.darts is None else [(d.segment, d.multiplier) for d in payload.darts],
+        total=payload.total, client_ts=payload.clientTs,
+    )
+    try:
+        _, created = services.record_turn(match_id, data)
+    except services.ServiceError as error:
+        return _service_error(error)
+    return Status(201 if created else 200, _match_response(match_id))
+
+
+@api.delete(
+    '/matches/{match_id}/turns/last',
+    response={200: MatchOut, 401: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: MatchConflictOut},
+    tags=['matches'], operation_id='matches_turn_undo',
+)
+def undo_last_turn(request, match_id: int):
+    try:
+        services.undo_last_turn(match_id)
+    except services.ServiceError as error:
+        return _service_error(error)
+    return Status(200, _match_response(match_id))
+
+
+@api.post(
+    '/matches/{match_id}/abort',
+    response={200: MatchOut, 401: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: MatchConflictOut},
+    tags=['matches'], operation_id='matches_abort',
+)
+def abort_match(request, match_id: int):
+    try:
+        services.abort_match(match_id)
+    except services.ServiceError as error:
+        return _service_error(error)
+    return Status(200, _match_response(match_id))

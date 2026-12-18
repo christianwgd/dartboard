@@ -1,4 +1,6 @@
-from typing import Optional
+import uuid
+from datetime import datetime
+from typing import Literal, Optional
 
 from ninja import Schema
 from pydantic import Field
@@ -43,3 +45,90 @@ class LeagueOut(Schema):
     playerIds: list[int]
     managerIds: list[int]
     isManager: bool
+
+
+class MatchConfig(Schema):
+    start: int = Field(..., ge=101, le=1001)
+    inRule: Literal['straight', 'double']
+    outRule: Literal['straight', 'double', 'master']
+    legsToWin: int = Field(..., ge=1, le=11)
+    setsToWin: Optional[int] = Field(..., ge=1, le=7)
+
+
+class Dart(Schema):
+    # Ranges are checked by the X01 rules so the error is a plain `detail` message.
+    segment: int
+    multiplier: int
+
+
+class MatchLeagueOut(Schema):
+    id: int
+    name: str
+
+
+class MatchPlayerOut(Schema):
+    seat: int
+    playerId: int
+    displayName: str
+    avatarUrl: Optional[str] = None
+    legsWon: int
+    setsWon: int
+
+
+class TurnOut(Schema):
+    id: uuid.UUID
+    seat: int
+    ord: int
+    total: int
+    remainingAfter: int
+    isBust: bool
+    isCheckout: bool
+    dartsUsed: int
+    darts: list[Dart]
+
+
+class LegOut(Schema):
+    id: int
+    index: int
+    setNo: Optional[int] = None
+    ord: int
+    starterSeat: int
+    winnerSeat: Optional[int] = None
+    turns: list[TurnOut]
+
+
+class MatchSummaryOut(Schema):
+    id: int
+    mode: Literal['x01']
+    config: MatchConfig
+    status: Literal['live', 'done', 'aborted']
+    league: Optional[MatchLeagueOut] = None
+    createdAt: datetime
+    finishedAt: Optional[datetime] = None
+    winnerPlayerId: Optional[int] = None
+    players: list[MatchPlayerOut]
+
+
+class MatchOut(MatchSummaryOut):
+    legs: list[LegOut]
+
+
+class MatchConflictOut(Schema):
+    detail: str
+    match: MatchOut
+
+
+class MatchCreateIn(Schema):
+    mode: Literal['x01']
+    config: MatchConfig
+    playerIds: list[int] = Field(..., min_length=1, max_length=8)
+    leagueId: Optional[int] = None
+
+
+class TurnIn(Schema):
+    id: uuid.UUID
+    legIndex: int
+    seat: int
+    darts: Optional[list[Dart]] = Field(None, min_length=1, max_length=3)
+    total: Optional[int] = None
+    clientTs: Optional[datetime] = None

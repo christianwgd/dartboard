@@ -1,20 +1,39 @@
 from avatar.models import Avatar
+from django.db.models import Prefetch
 
-from api.schemas import LeagueOut, MeOut, PlayerOut
+from api.schemas import (
+    Dart, LeagueOut, LegOut, MatchConfig, MatchLeagueOut, MatchOut, MatchPlayerOut, MatchSummaryOut, MeOut,
+    PlayerOut, TurnOut,
+)
+from games import x01
+from games.models import Leg, Match, MatchPlayer, Turn
 
 
-def avatar_url(user):
-    """URL of the uploaded avatar (no Gravatar fallback), or None."""
-    avatar = Avatar.objects.filter(user=user, primary=True).first()
-    return avatar.avatar_url(80) if avatar else None
+def avatar_urls(users):
+    """Avatar URLs (uploaded only, no Gravatar fallback) by user id, from a single query."""
+    ids = {u.pk for u in users}
+    if not ids:
+        return {}
+    return {
+        a.user_id: a.avatar_url(80)
+        for a in Avatar.objects.filter(user_id__in=ids, primary=True)
+    }
 
 
-def player_out(player):
+def display_name(player):
+    """Nickname, else first name, else username."""
+    user = player.user
+    return player.nickname or user.first_name or user.get_username()
+
+
+def player_out(player, urls=None):
+    if urls is None:
+        urls = avatar_urls([player.user])
     return PlayerOut(
         id=player.pk,
         nickname=player.nickname,
-        displayName=str(player),
-        avatarUrl=avatar_url(player.user),
+        displayName=display_name(player),
+        avatarUrl=urls.get(player.user_id),
     )
 
 
@@ -40,3 +59,79 @@ def league_out(league, current_player):
         managerIds=sorted(p.pk for p in managers),
         isManager=current_player is not None and any(m.pk == current_player.pk for m in managers),
     )
+
+
+# Matches
+
+def summary_queryset(queryset=None):
+    queryset = Match.objects.all() if queryset is None else queryset
+    return queryset.select_related('league').prefetch_related(
+        Prefetch('players', MatchPlayer.objects.select_related('player__user').order_by('seat')),
+    )
+
+
+def detail_queryset(queryset=None):
+    return summary_queryset(queryset).prefetch_related(
+        Prefetch('legs', Leg.objects.order_by('pk').prefetch_related(
+            Prefetch('turns', Turn.objects.order_by('ord').prefetch_related('darts')),
+        )),
+    )
+
+
+def config_out(config_data):
+    config = x01.X01Config.from_dict(config_data or {})
+    return MatchConfig(
+        start=config.start, inRule=config.in_rule, outRule=config.out_rule,
+        legsToWin=config.legs_to_win, setsToWin=config.sets_to_win,
+    )
+
+
+def _summary_fields(match, urls):
+    league = match.league
+    return {
+        'id': match.pk,
+        'mode': match.mode,
+        'config': config_out(match.config),
+        'status': match.status,
+        'league': MatchLeagueOut(id=league.pk, name=league.name) if league else None,
+        'createdAt': match.created_at,
+        'finishedAt': match.finished_at,
+        'winnerPlayerId': match.winner_id,
+        'players': [
+            MatchPlayerOut(
+                seat=mp.seat, playerId=mp.player_id, displayName=display_name(mp.player),
+                avatarUrl=urls.get(mp.player.user_id), legsWon=mp.legs_won, setsWon=mp.sets_won,
+            )
+            for mp in match.players.all()
+        ],
+    }
+
+
+def _match_urls(matches):
+    return avatar_urls(mp.player.user for m in matches for mp in m.players.all())
+
+
+def match_summaries_out(matches):
+    """Summaries for a list of matches loaded with ``summary_queryset``; one avatar query in total."""
+    urls = _match_urls(matches)
+    return [MatchSummaryOut(**_summary_fields(m, urls)) for m in matches]
+
+
+def match_out(match):
+    """Full match; ``match`` must come from ``detail_queryset`` so nothing is queried per leg or turn."""
+    winners = {mp.player_id: mp.seat for mp in match.players.all()}
+    legs = []
+    for index, leg in enumerate(match.legs.all()):
+        turns = [
+            TurnOut(
+                id=t.pk, seat=t.seat, ord=t.ord, total=t.total, remainingAfter=t.remaining_after,
+                isBust=t.is_bust, isCheckout=t.is_checkout, dartsUsed=t.darts_used,
+                darts=[Dart(segment=d.segment, multiplier=d.multiplier) for d in t.darts.all()],
+            )
+            for t in leg.turns.all()
+        ]
+        legs.append(LegOut(
+            id=leg.pk, index=index, setNo=leg.set_no, ord=leg.ord, starterSeat=leg.starter_seat,
+            winnerSeat=winners.get(leg.winner_id), turns=turns,
+        ))
+    return MatchOut(**_summary_fields(match, _match_urls([match])), legs=legs)

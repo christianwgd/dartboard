@@ -4,8 +4,8 @@ Dartboard has a JSON API under `/api/v1/`. The new web app is its main client, a
 way the scoreboard talks to the server. It is built with [Django Ninja](https://django-ninja.dev/);
 requests and responses are typed with Pydantic schemas.
 
-The first version covers signing in, the current user, players and leagues. Matches follow in a
-later release.
+The API covers signing in, the current user, players, leagues and matches (creating them and
+recording turns from the scoreboard).
 
 ## Authentication
 
@@ -41,6 +41,61 @@ Sessions last 90 days. Set `DJANGO_SESSION_DAYS` to change that (see [Configurat
 | `PATCH /me/player` | Change your own nickname |
 | `GET /players`, `GET /players/{id}` | Players, ordered by display name |
 | `GET /leagues`, `GET /leagues/{id}` | Leagues with player ids, manager ids and whether you manage them |
+| `POST /matches` | Start a match (quick play, or in a league) |
+| `GET /matches`, `GET /matches/{id}` | Match list (summaries) and a full match with legs, turns and darts |
+| `POST /matches/{id}/turns` | Record a turn (idempotent) |
+| `DELETE /matches/{id}/turns/last` | Undo the last turn |
+| `POST /matches/{id}/abort` | Abort a live match |
+
+Player display names are the nickname, else the first name, else the username.
+
+## Matches
+
+A match has a `config` (`start` 101 to 1001, `inRule` and `outRule`, `legsToWin` 1 to 11, `setsToWin`
+1 to 7 or `null` for no sets), players in throwing order (`playerIds`, 1 to 8, distinct; the position is
+the seat) and optionally a `leagueId`. Without a league it is a quick-play match. With one, every player
+must be a member of that league, otherwise the answer is `400`.
+
+`POST /matches` answers `201` with the match and its first, open leg (index 0, starter seat 0). A full
+match (`GET /matches/{id}`) lists `legs` in order (`index` counts across the whole match) and each leg its
+`turns`. With sets, `setNo` is set and the leg `ord` restarts in every set. `legsWon` of a player counts the
+legs of the current set (of the match when there are no sets); `setsWon` the sets.
+
+`GET /matches` returns summaries (the match without `legs`), newest first. Filters: `status`
+(`live`, `done`, `aborted`), `playerId`, `leagueId`, `limit` (default 20, at most 100) and `before` (an ISO
+datetime; pass the `createdAt` of the last match you have to load the next page).
+
+### Recording turns
+
+`POST /matches/{id}/turns` takes `{id, legIndex, seat, darts | total, clientTs?}`. Send either `darts`
+(1 to 3 `{segment, multiplier}`; a miss is 0/0, the bull 25 with multiplier 1 or 2) or a `total`.
+The server applies the X01 rules: remaining score, bust (a bust stores `total` 0 and keeps the remaining
+score), checkout, and for darts the number of darts thrown at a double (empty for totals and with
+straight-out). A checkout closes the leg, updates the legs and sets won, and either opens the next leg
+(the starter rotates every leg) or finishes the match (`status` `done`, `winnerPlayerId`, `finishedAt`).
+
+Seats throw in order, starting with the leg's `starterSeat`.
+
+### Offline-safe submission
+
+The scoreboard may be offline or lose the response, so a turn can be sent more than once:
+
+- `id` is a UUID the client generates for each turn. Sending the same `id` again changes nothing and
+  answers `200` with the current match (a new turn answers `201`). Queue turns and resend them until you
+  get a `200` or `201`.
+- `legIndex` and `seat` say where the client thinks the turn belongs. If the match is not live, that leg
+  is not the open one, or it is not that seat's turn, the answer is `409` with
+  `{"detail": "...", "match": {...}}`. The match in the body is the current server state: replace the local
+  state with it, and show the user that queued turns that no longer fit were dropped. Do not retry a `409`.
+- Invalid darts or totals answer `422` with `{"detail": "..."}`. Do not retry those either.
+- Turns are applied one at a time per match (the match is locked while it is updated), so two devices
+  writing to one match cannot interleave.
+
+`DELETE /matches/{id}/turns/last` removes the last turn of the match and answers `200` with the match. It
+reopens a leg that was closed by that turn, reopens a finished match and removes the empty leg that was opened
+after a checkout; legs, sets, darts thrown and the winner are restored exactly. `409` when there is no turn
+(or the match was aborted). `POST /matches/{id}/abort` ends a live match (`status` `aborted`); `409` for
+matches that are not live.
 
 ## Interactive docs
 
