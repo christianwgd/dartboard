@@ -13,7 +13,6 @@ import os
 import sys
 from pathlib import Path
 
-from django.conf.global_settings import STORAGES
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 from django.urls import reverse_lazy
 
@@ -21,13 +20,56 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_APP_PATH = os.path.dirname(os.path.abspath(__file__))
 PROJECT_APP = os.path.basename(PROJECT_APP_PATH)
 
-# Settings for tests, override in production with localsettings!
-DEBUG = True
-SECRET_KEY = 'django-insecure-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'  # noqa: S105
+
+def env_bool(name, default=False):
+    return os.environ.get(name, str(default)).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def env_list(name, default=''):
+    return [item.strip() for item in os.environ.get(name, default).split(',') if item.strip()]
+
+
+# Directory for all persistent data (database, uploaded media, generated secret key).
+# In the Docker image this is /data, which should be mounted as a volume.
+DATA_DIR = Path(os.environ.get('DARTBOARD_DATA_DIR', BASE_DIR))
+
+
+def load_secret_key():
+    """Use DJANGO_SECRET_KEY if set, otherwise generate one once and persist it in DATA_DIR."""
+    key = os.environ.get('DJANGO_SECRET_KEY')
+    if key:
+        return key
+    if not env_bool('DARTBOARD_PERSIST_SECRET_KEY'):
+        return 'django-insecure-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'  # dev/test default
+    key_file = DATA_DIR / '.secret_key'
+    if not key_file.exists():
+        from django.core.management.utils import get_random_secret_key  # noqa: PLC0415
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        key_file.write_text(get_random_secret_key())
+        key_file.chmod(0o600)
+    return key_file.read_text().strip()
+
+
+# Defaults are suitable for development and tests. The Docker image sets
+# production values via environment variables (see docs/configuration.md).
+DEBUG = env_bool('DJANGO_DEBUG', default=True)
+SECRET_KEY = load_secret_key()
+ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]')
+CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': os.path.join(BASE_DIR, 'dartboard.db'),
+        'NAME': os.environ.get('DARTBOARD_DB_PATH', str(DATA_DIR / 'dartboard.db')),
+        'OPTIONS': {
+            # WAL + IMMEDIATE transactions keep SQLite fast and lock-free for a small, write-heavy app.
+            'transaction_mode': 'IMMEDIATE',
+            'init_command': (
+                'PRAGMA journal_mode=WAL;'
+                'PRAGMA synchronous=NORMAL;'
+                'PRAGMA busy_timeout=5000;'
+            ),
+        },
     }
 }
 
@@ -52,6 +94,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -90,8 +133,38 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.0/howto/static-files/
-STATIC_ROOT = os.path.join(BASE_DIR, 'static')
+STATIC_ROOT = os.environ.get('DJANGO_STATIC_ROOT', os.path.join(BASE_DIR, 'static'))
 STATIC_URL = 'static/'
+MEDIA_ROOT = os.environ.get('DJANGO_MEDIA_ROOT', str(DATA_DIR / 'media'))
+MEDIA_URL = 'media/'
+# Serve uploaded media (avatars) from Django itself. Fine for a single-board home setup;
+# disable when a reverse proxy serves MEDIA_ROOT directly.
+SERVE_MEDIA = env_bool('DARTBOARD_SERVE_MEDIA', default=True)
+
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage' if DEBUG
+            else 'dartboard.storage.StaticFilesStorage'
+        ),
+    },
+}
+
+# Hashed static files never change, so let browsers (the old iPad!) cache them for a year.
+WHITENOISE_MAX_AGE = 0 if DEBUG else 31536000
+
+# Behind a TLS-terminating reverse proxy (Traefik, Caddy, nginx, ...)
+if env_bool('DJANGO_BEHIND_PROXY'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    USE_X_FORWARDED_HOST = True
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'root': {'handlers': ['console'], 'level': os.environ.get('DJANGO_LOG_LEVEL', 'INFO')},
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.0/ref/settings/#default-auto-field
@@ -106,7 +179,6 @@ LOGIN_REDIRECT_URL = reverse_lazy('home')
 AVATAR_GRAVATAR_DEFAULT = 'identicon'
 AVATAR_CLEANUP_DELETED = True
 AVATAR_THUMB_FORMAT = "PNG"
-DEFAULT_FILE_STORAGE = STORAGES
 
 ##################
 # LOCAL SETTINGS #

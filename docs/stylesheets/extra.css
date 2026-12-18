@@ -1,0 +1,15 @@
+:root {
+  --md-primary-fg-color: #0f5132;
+  --md-primary-fg-color--light: #198754;
+  --md-primary-fg-color--dark: #0a3622;
+  --md-accent-fg-color: #dc3545;
+}
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #14532d;
+  --md-default-bg-color: #0f1412;
+}
+.md-header__button.md-logo img { height: 1.8rem; }
+.hero { text-align: center; padding: 1.5rem 0 1rem; }
+.hero img { width: 140px; }
+.hero h1 { margin: .6rem 0 .2rem; font-weight: 800; letter-spacing: -.02em; }
+.hero p { font-size: 1.1rem; opacity: .8; }

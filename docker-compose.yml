@@ -1,0 +1,20 @@
+services:
+  dartboard:
+    image: ghcr.io/christianwgd/dartboard:latest
+    container_name: dartboard
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - dartboard-data:/data
+    environment:
+      TZ: Europe/Berlin
+      # Created on first start if it does not exist yet
+      DJANGO_SUPERUSER_USERNAME: admin
+      DJANGO_SUPERUSER_PASSWORD: change-me
+      # Required when accessed via a hostname / reverse proxy, e.g. https://darts.example.com
+      # DJANGO_CSRF_TRUSTED_ORIGINS: https://darts.example.com
+      # DJANGO_BEHIND_PROXY: "true"
+
+volumes:
+  dartboard-data:

@@ -1,0 +1,21 @@
+# Local preview built from the working tree:
+#   docker compose -f compose.local.yml up -d --build
+# Admin credentials are read from .env.local (gitignored).
+services:
+  dartboard:
+    build: .
+    image: dartboard:local
+    container_name: dartboard-local
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:8000:8000"
+    volumes:
+      - dartboard-local-data:/data
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      TZ: Europe/Berlin
+
+volumes:
+  dartboard-local-data:
