@@ -37,6 +37,8 @@ export interface MatchSummary {
 	createdAt: string;
 	finishedAt: string | null;
 	winnerPlayerId: number | null;
+	/** The user who started the match, or null for imported ones. */
+	createdById?: number | null;
 	players: MatchPlayer[];
 }
 
@@ -231,6 +233,29 @@ export function abortMatch(
 		() => client.POST('/api/v1/matches/{id}/abort', { params: { path: { id: matchId } } }),
 		'Could not end the match.'
 	);
+}
+
+/** Deletes a match with all its turns. Only its starter and staff may. Null on success, else the problem. */
+export async function deleteMatch(
+	matchId: string | number,
+	client: LooseClient = defaultClient
+): Promise<string | null> {
+	try {
+		const { error, response } = await client.DELETE('/api/v1/matches/{match_id}', {
+			params: { path: { match_id: matchId } }
+		});
+		return response.ok ? null : errorText(error, 'Could not delete the match.');
+	} catch {
+		return 'No connection. Try again when you are online.';
+	}
+}
+
+/** Whether the signed-in user may delete the match; the server checks again. */
+export function canDeleteMatch(
+	match: Pick<MatchSummary, 'createdById'>,
+	user: { id: number; isStaff: boolean } | null
+): boolean {
+	return user !== null && (user.isStaff || match.createdById === user.id);
 }
 
 export type { Api };

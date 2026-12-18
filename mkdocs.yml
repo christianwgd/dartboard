@@ -63,6 +63,7 @@ nav:
   - Getting started:
       - Installation: installation.md
       - Configuration: configuration.md
+      - Players and leagues: players.md
       - Game rules: rules.md
       - Statistics: statistics.md
       - Reverse proxy & HTTPS: reverse-proxy.md

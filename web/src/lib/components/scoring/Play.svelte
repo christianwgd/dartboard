@@ -5,6 +5,7 @@
 	import { Scorer } from '#lib/scoring/scorer.svelte.ts';
 	import BoardPad from './BoardPad.svelte';
 	import Counter from './Counter.svelte';
+	import DeleteMatch from './DeleteMatch.svelte';
 	import MatchSummary from './MatchSummary.svelte';
 	import Scoreboard from './Scoreboard.svelte';
 	import TotalPad from './TotalPad.svelte';
@@ -26,6 +27,7 @@
 
 	let match = $derived(scorer.match);
 	let flash = $derived(scorer.flash);
+	let aborted = $derived(scorer.match?.status === 'aborted');
 
 	let description = $derived.by(() => {
 		if (!match) return '';
@@ -97,7 +99,7 @@
 					{scorer.queued}
 				</span>{/if}
 		</p>
-		{#if scorer.status === 'ready' && !scorer.finished}
+		{#if scorer.status === 'ready' && !scorer.finished && !aborted}
 			<div class="mode" role="group" aria-label="Input">
 				<button
 					type="button"
@@ -145,9 +147,6 @@
 				<Scoreboard {scorer}>
 					<TurnStrip {scorer} />
 				</Scoreboard>
-				{#if scorer.match?.status === 'aborted'}
-					<p class="notice" role="status">This match was ended.</p>
-				{/if}
 				{#if flash}
 					<div class="flash {flash.kind}" role="status" aria-live="assertive">
 						{#if flash.kind === 'bust'}
@@ -176,8 +175,14 @@
 					</div>
 				{/if}
 			</main>
-			<section class="right" aria-label="Input">
-				{#if scorer.mode === 'board'}
+			<section class="right" aria-label={aborted ? 'Match ended' : 'Input'}>
+				{#if aborted}
+					<div class="ended">
+						<p role="status">This match was ended early. It does not count in the statistics.</p>
+						<a class="btn" href={href('/')}>Home</a>
+						<DeleteMatch {scorer} />
+					</div>
+				{:else if scorer.mode === 'board'}
 					<BoardPad {scorer} />
 				{:else}
 					<TotalPad {scorer} />
@@ -514,10 +519,16 @@
 		overflow-x: hidden;
 	}
 
-	.notice {
-		padding: var(--space-2) var(--pad-r) var(--space-2) var(--pad-l);
-		border-top: 1px solid var(--line);
-		font-size: 1rem;
+	.ended {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: center;
+		gap: var(--space-4);
+		max-width: 28rem;
+		height: 100%;
+		padding: var(--space-3);
+		font-size: 1.125rem;
 	}
 
 	/* Bust, leg won and 180 cover the scoreboard, never the keypad, and let touches through. */

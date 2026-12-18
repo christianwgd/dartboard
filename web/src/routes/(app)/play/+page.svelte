@@ -4,6 +4,7 @@
 	import { api } from '#lib/api/default.ts';
 	import { createMatch } from '#lib/api/matches.ts';
 	import { href } from '#lib/base.ts';
+	import AddPlayerForm from '#lib/components/AddPlayerForm.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
@@ -34,6 +35,7 @@
 	let starting = $state(false);
 	let startError = $state<string | null>(null);
 	let moreRules = $state(false);
+	let adding = $state(false);
 
 	const meId = $derived(session.user?.player?.id);
 	const leagues = $derived(session.leagues ?? []);
@@ -251,6 +253,13 @@
 		announcement = 'Throwing order shuffled';
 	}
 
+	// A player added here is picked straight away, last in the throwing order.
+	function added(player: Player) {
+		players = [...(players ?? []), player];
+		setup.order = toggle(setup.order, player.id);
+		adding = false;
+	}
+
 	async function start() {
 		if (lacking || starting) return;
 		starting = true;
@@ -279,7 +288,7 @@
 
 	{#if players && players.length === 0}
 		<Notice title="No players yet">
-			A match needs at least one player. Players are added by an admin for now.
+			A match needs at least one player. Add players on the Players tab.
 		</Notice>
 	{:else if loadFailed}
 		<Notice title="Could not load players">
@@ -321,6 +330,20 @@
 						</li>
 					{/each}
 				</ul>
+
+				{#if adding}
+					<div class="add">
+						<AddPlayerForm
+							canSignIn={session.user?.isStaff ?? false}
+							onadded={added}
+							oncancel={() => (adding = false)}
+						/>
+					</div>
+				{:else}
+					<button type="button" class="btn add-btn" onclick={() => (adding = true)}>
+						Add player
+					</button>
+				{/if}
 
 				{#if setup.order.length > 1}
 					<div class="order-head">
@@ -654,6 +677,11 @@
 
 	h3 {
 		font-size: 1.25rem;
+	}
+
+	.add,
+	.add-btn {
+		margin-top: var(--space-4);
 	}
 
 	.btn.small {

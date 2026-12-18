@@ -2,7 +2,10 @@
 	import { goto } from '$app/navigation';
 	import { href } from '#lib/base.ts';
 	import { onMount } from 'svelte';
+	import { changePassword, removeAvatar, updatePlayer, uploadAvatar } from '#lib/api/people.ts';
+	import AvatarEditor from '#lib/components/AvatarEditor.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import { passwordChangeProblem } from '#lib/people.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { themeState } from '#lib/theme.svelte.ts';
 	import type { Preference } from '#lib/theme.ts';
@@ -13,10 +16,22 @@
 		{ id: 'light', label: 'Day' }
 	];
 
+	const playerId = $derived(session.user?.player?.id ?? null);
+
+	let firstName = $state(session.user?.firstName ?? '');
+	let lastName = $state(session.user?.lastName ?? '');
 	let nickname = $state(session.user?.player?.nickname ?? '');
 	let saving = $state(false);
 	let saved = $state(false);
 	let error = $state<string | null>(null);
+
+	let current = $state('');
+	let next = $state('');
+	let repeat = $state('');
+	let changing = $state(false);
+	let changed = $state(false);
+	let passwordError = $state<string | null>(null);
+
 	let version = $state<string | null>(null);
 
 	onMount(() => {
@@ -28,17 +43,62 @@
 			.catch(() => {});
 	});
 
-	async function saveNickname(event: SubmitEvent) {
+	async function saveDetails(event: SubmitEvent) {
 		event.preventDefault();
-		if (saving) return;
-		saving = true;
+		if (saving || playerId === null) return;
 		saved = false;
-		error = await session.setNickname(nickname);
-		saving = false;
-		if (!error) {
-			saved = true;
-			nickname = session.user?.player?.nickname ?? '';
+		if (!firstName.trim()) {
+			error = 'Please enter a name.';
+			return;
 		}
+		saving = true;
+		error = null;
+		const result = await updatePlayer(playerId, { firstName, lastName, nickname });
+		saving = false;
+		if (!result.ok) {
+			error = result.message;
+			return;
+		}
+		saved = true;
+		await session.load();
+		firstName = result.data.firstName;
+		lastName = result.data.lastName;
+		nickname = result.data.nickname ?? '';
+	}
+
+	async function upload(file: File): Promise<string | null> {
+		if (playerId === null) return null;
+		const result = await uploadAvatar(playerId, file);
+		if (!result.ok) return result.message;
+		await session.load();
+		return null;
+	}
+
+	async function removePicture(): Promise<string | null> {
+		if (playerId === null) return null;
+		const result = await removeAvatar(playerId);
+		if (!result.ok) return result.message;
+		await session.load();
+		return null;
+	}
+
+	async function savePassword(event: SubmitEvent) {
+		event.preventDefault();
+		if (changing) return;
+		changed = false;
+		passwordError = passwordChangeProblem(current, next, repeat);
+		if (passwordError) return;
+		changing = true;
+		const result = await changePassword(current, next);
+		changing = false;
+		if (!result.ok) {
+			passwordError = result.message;
+			return;
+		}
+		current = '';
+		next = '';
+		repeat = '';
+		changed = true;
 	}
 
 	async function signOut() {
@@ -63,12 +123,32 @@
 			</div>
 		</div>
 
-		<section aria-labelledby="nickname-title">
-			<h2 id="nickname-title">Nickname</h2>
-			{#if session.user.player}
-				<form onsubmit={saveNickname}>
+		{#if session.user.player}
+			<section aria-labelledby="details-title">
+				<h2 id="details-title">Your details</h2>
+				<form onsubmit={saveDetails} novalidate>
 					<label class="field">
-						<span>The name other players see</span>
+						<span>First name</span>
+						<input
+							type="text"
+							maxlength="150"
+							autocomplete="given-name"
+							bind:value={firstName}
+							oninput={() => (saved = false)}
+						/>
+					</label>
+					<label class="field">
+						<span>Last name</span>
+						<input
+							type="text"
+							maxlength="150"
+							autocomplete="family-name"
+							bind:value={lastName}
+							oninput={() => (saved = false)}
+						/>
+					</label>
+					<label class="field">
+						<span>Nickname (the name other players see)</span>
 						<input
 							type="text"
 							maxlength="50"
@@ -79,18 +159,54 @@
 						/>
 					</label>
 					<button class="btn" type="submit" disabled={saving}>
-						{saving ? 'Saving...' : 'Save nickname'}
+						{saving ? 'Saving...' : 'Save'}
 					</button>
 				</form>
 				<div role="status">
-					{#if saved}<p class="ok">Nickname saved.</p>{/if}
+					{#if saved}<p class="ok">Saved.</p>{/if}
 					{#if error}<p class="error">{error}</p>{/if}
 				</div>
-			{:else}
-				<p class="hint">
-					This account has no player yet, so there is no nickname to change. An admin can link one.
-				</p>
-			{/if}
+			</section>
+
+			<section aria-labelledby="picture-title">
+				<h2 id="picture-title">Picture</h2>
+				<AvatarEditor
+					name={session.displayName}
+					url={session.user.player.avatarUrl}
+					onupload={upload}
+					onremove={removePicture}
+				/>
+			</section>
+		{/if}
+
+		<section aria-labelledby="password-title">
+			<h2 id="password-title">Password</h2>
+			<form onsubmit={savePassword} novalidate>
+				<label class="field">
+					<span>Current password</span>
+					<input type="password" autocomplete="current-password" bind:value={current} />
+				</label>
+				<label class="field">
+					<span>New password</span>
+					<input type="password" autocomplete="new-password" bind:value={next} />
+				</label>
+				<label class="field">
+					<span>New password again</span>
+					<input
+						type="password"
+						autocomplete="new-password"
+						enterkeyhint="done"
+						bind:value={repeat}
+					/>
+				</label>
+				<button class="btn" type="submit" disabled={changing}>
+					{changing ? 'Saving...' : 'Change password'}
+				</button>
+			</form>
+			<div role="status">
+				{#if changed}<p class="ok">Password changed.</p>{/if}
+				{#if passwordError}<p class="error">{passwordError}</p>{/if}
+			</div>
 		</section>
 
 		<section aria-labelledby="theme-title">
@@ -112,6 +228,19 @@
 				Auto follows the light or dark setting of this device. Pub is the dark slate. Day is light,
 				for bright rooms.
 			</p>
+		</section>
+
+		<section aria-labelledby="more-title">
+			<h2 id="more-title">Leagues and admin</h2>
+			<p class="hint">
+				Leagues are optional: they keep standings for a group. Quick play works without one.
+			</p>
+			<div class="links">
+				<a class="btn" href={href('/leagues/new')}>Create a league</a>
+				{#if session.user.isStaff}
+					<a class="btn" href="/admin/" data-sveltekit-reload>Open the admin</a>
+				{/if}
+			</div>
 		</section>
 
 		<section>
@@ -191,6 +320,13 @@
 		color: var(--brass);
 		font-weight: 800;
 		box-shadow: inset 0 -4px 0 var(--brass);
+	}
+
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		margin-top: var(--space-4);
 	}
 
 	.version {
