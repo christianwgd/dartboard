@@ -3,9 +3,9 @@ name: Web
 on:
   push:
     branches: [main]
-    paths: [web/**, .github/workflows/web.yml]
+    paths: [web/**, shared/openapi.json, .github/workflows/web.yml]
   pull_request:
-    paths: [web/**, .github/workflows/web.yml]
+    paths: [web/**, shared/openapi.json, .github/workflows/web.yml]
 
 permissions:
   contents: read
@@ -31,6 +31,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - run: pnpm check:api
       - run: pnpm lint
       - run: pnpm check
       - run: pnpm test

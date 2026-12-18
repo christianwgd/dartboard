@@ -30,12 +30,29 @@ pnpm dev          # http://localhost:5173/app/
 ```
 
 `pnpm dev` proxies `/api`, `/healthz`, `/admin`, `/accounts`, `/static` and `/media` to Django on
-`http://localhost:8000`, so run `python manage.py runserver` next to it.
+`http://localhost:8000`, so run `python manage.py runserver` next to it. Set `DARTBOARD_API` to proxy to
+another Django, for example `DARTBOARD_API=http://localhost:8015 pnpm dev`.
+
+### Signing in locally
+
+The app signs in against the Django API, so you need a user in the database that `runserver` (or the
+container) uses:
+
+```bash
+python manage.py createsuperuser     # once, then sign in at http://localhost:5173/app/login
+```
+
+For the Docker preview, set `DJANGO_SUPERUSER_USERNAME` and `DJANGO_SUPERUSER_PASSWORD` (for example in
+`.env.local`); the container creates the user on first start. The session cookie and the CSRF cookie are
+set through the dev proxy, so `localhost:5173` and `localhost:8000` do not need extra configuration.
+A user only gets a player (and a nickname) after an admin links one in the admin site.
 
 ```bash
 pnpm lint         # prettier + eslint
 pnpm check        # svelte-check
 pnpm test         # vitest
+pnpm api:gen      # regenerate src/lib/api/schema.d.ts from ../shared/openapi.json
+pnpm check:api    # fails when that file is stale (CI runs it)
 pnpm build        # static build into web/build
 ```
 
