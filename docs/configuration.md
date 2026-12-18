@@ -22,6 +22,14 @@ are chosen so that the container works without any of them.
 | `GUNICORN_WORKERS` | `2` | Number of worker processes (each with 4 threads). |
 | `TZ` | `UTC` | Container time zone. |
 
+## Appearance
+
+The app follows the light or dark setting of the device by default. The sun, moon and
+half-filled circle button in the top bar (or the Colours setting on the Profile page)
+switches between Auto, Pub (dark) and Day (light). The choice is stored in the browser under
+the same key the Django admin uses, so the admin and the app always look the same on one
+device.
+
 ## Database
 
 Dartboard uses SQLite in WAL mode. For a darts app with a handful of concurrent players this

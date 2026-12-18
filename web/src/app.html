@@ -6,11 +6,28 @@
 		<meta name="theme-color" content="#1b2420" />
 		<link rel="icon" href="data:," />
 		<script>
-			// Set the stored theme before first paint so it never flashes.
-			try {
-				var t = localStorage.getItem('dartboard.theme');
-				if (t === 'day' || t === 'pub') document.documentElement.dataset.theme = t;
-			} catch (e) {}
+			// Pick the theme before first paint so it never flashes. Same key and values as Django's admin.
+			(function () {
+				var d = document.documentElement;
+				try {
+					var p = localStorage.getItem('theme');
+					if (p === null) {
+						var old = localStorage.getItem('dartboard.theme');
+						p = old === 'day' ? 'light' : old === 'pub' ? 'dark' : 'auto';
+					}
+					var dark =
+						p === 'dark' ||
+						(p !== 'light' &&
+							window.matchMedia &&
+							window.matchMedia('(prefers-color-scheme: dark)').matches);
+					if (p === 'auto' && !window.matchMedia) dark = true;
+				} catch (e) {
+					dark = true;
+				}
+				d.dataset.theme = dark ? 'pub' : 'day';
+				var m = document.querySelector('meta[name="theme-color"]');
+				if (m) m.setAttribute('content', dark ? '#1b2420' : '#f2f3ef');
+			})();
 		</script>
 		%sveltekit.head%
 	</head>

@@ -2,16 +2,20 @@
 	import { href } from '#lib/base.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import Avatar from './Avatar.svelte';
+	import ThemeSwitch from './ThemeSwitch.svelte';
 </script>
 
 <header>
 	<a class="mark" href={href('/')}>Dartboard</a>
-	{#if session.user}
-		<a class="me" href={href('/profile')} aria-label="Profile of {session.displayName}">
-			<span class="name">{session.displayName}</span>
-			<Avatar name={session.displayName} url={session.user.player?.avatarUrl} size={40} />
-		</a>
-	{/if}
+	<div class="end">
+		<ThemeSwitch />
+		{#if session.user}
+			<a class="me" href={href('/profile')} aria-label="Profile of {session.displayName}">
+				<span class="name">{session.displayName}</span>
+				<Avatar name={session.displayName} url={session.user.player?.avatarUrl} size={40} />
+			</a>
+		{/if}
+	</div>
 </header>
 
 <style>
@@ -22,6 +26,11 @@
 		min-height: 64px;
 		padding: env(safe-area-inset-top) var(--space-5) 0;
 		border-bottom: 1px solid var(--line);
+	}
+
+	.end {
+		display: flex;
+		align-items: center;
 	}
 
 	.mark {
