@@ -45,6 +45,61 @@
         "title": "ErrorOut",
         "type": "object"
       },
+      "HeadToHeadOut": {
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/HeadToHeadSideOut"
+          },
+          "b": {
+            "$ref": "#/components/schemas/HeadToHeadSideOut"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matches",
+          "a",
+          "b"
+        ],
+        "title": "HeadToHeadOut",
+        "type": "object"
+      },
+      "HeadToHeadSideOut": {
+        "properties": {
+          "avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg"
+          },
+          "legsWon": {
+            "title": "Legswon",
+            "type": "integer"
+          },
+          "matchesWon": {
+            "title": "Matcheswon",
+            "type": "integer"
+          },
+          "playerId": {
+            "title": "Playerid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "playerId",
+          "matchesWon",
+          "legsWon"
+        ],
+        "title": "HeadToHeadSideOut",
+        "type": "object"
+      },
       "LeagueOut": {
         "properties": {
           "id": {
@@ -600,6 +655,255 @@
           }
         },
         "title": "PlayerPatchIn",
+        "type": "object"
+      },
+      "PlayerStatsOut": {
+        "properties": {
+          "avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg"
+          },
+          "bestLeg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bestleg"
+          },
+          "busts": {
+            "title": "Busts",
+            "type": "integer"
+          },
+          "checkoutPct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkoutpct"
+          },
+          "count100": {
+            "title": "Count100",
+            "type": "integer"
+          },
+          "count140": {
+            "title": "Count140",
+            "type": "integer"
+          },
+          "count180": {
+            "title": "Count180",
+            "type": "integer"
+          },
+          "darts": {
+            "title": "Darts",
+            "type": "integer"
+          },
+          "first9Avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First9Avg"
+          },
+          "highestCheckout": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highestcheckout"
+          },
+          "highestTurn": {
+            "title": "Highestturn",
+            "type": "integer"
+          },
+          "legsPlayed": {
+            "title": "Legsplayed",
+            "type": "integer"
+          },
+          "legsWon": {
+            "title": "Legswon",
+            "type": "integer"
+          },
+          "matchesPlayed": {
+            "title": "Matchesplayed",
+            "type": "integer"
+          },
+          "matchesWon": {
+            "title": "Matcheswon",
+            "type": "integer"
+          },
+          "playerId": {
+            "title": "Playerid",
+            "type": "integer"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/RecentMatchOut"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "scoreOnlyLegs": {
+            "title": "Scoreonlylegs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "playerId",
+          "matchesPlayed",
+          "matchesWon",
+          "legsPlayed",
+          "legsWon",
+          "count180",
+          "count140",
+          "count100",
+          "highestTurn",
+          "busts",
+          "darts",
+          "scoreOnlyLegs",
+          "recent"
+        ],
+        "title": "PlayerStatsOut",
+        "type": "object"
+      },
+      "RecentMatchOut": {
+        "properties": {
+          "avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg"
+          },
+          "legsWon": {
+            "title": "Legswon",
+            "type": "integer"
+          },
+          "matchId": {
+            "title": "Matchid",
+            "type": "integer"
+          },
+          "opponentIds": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Opponentids",
+            "type": "array"
+          },
+          "playedAt": {
+            "format": "date-time",
+            "title": "Playedat",
+            "type": "string"
+          },
+          "scoreOnly": {
+            "title": "Scoreonly",
+            "type": "boolean"
+          },
+          "won": {
+            "title": "Won",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "matchId",
+          "playedAt",
+          "won",
+          "legsWon",
+          "opponentIds",
+          "scoreOnly"
+        ],
+        "title": "RecentMatchOut",
+        "type": "object"
+      },
+      "StatsFilter": {
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "leagueId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leagueid"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "title": "StatsFilter",
+        "type": "object"
+      },
+      "TrendPointOut": {
+        "properties": {
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "t": {
+            "format": "date-time",
+            "title": "T",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "t",
+          "value",
+          "n"
+        ],
+        "title": "TrendPointOut",
         "type": "object"
       },
       "TurnIn": {
@@ -1657,6 +1961,333 @@
         "summary": "Get Player",
         "tags": [
           "players"
+        ]
+      }
+    },
+    "/api/v1/stats/head-to-head": {
+      "get": {
+        "description": "Finished matches both players threw in: matches and legs won by each, and each one's average there.",
+        "operationId": "stats_head_to_head",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "a",
+            "required": true,
+            "schema": {
+              "title": "A",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "b",
+            "required": true,
+            "schema": {
+              "title": "B",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeadToHeadOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Head To Head",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/api/v1/stats/players/{player_id}": {
+      "get": {
+        "description": "Totals over finished matches, plus the last 20 matches. `from` and `to` bound the time a leg ended.",
+        "operationId": "stats_player",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "title": "Player Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "leagueId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Leagueid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerStatsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Player Stats",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/api/v1/stats/players/{player_id}/trend": {
+      "get": {
+        "description": "One point per match, week or month, oldest first (at most the latest 200). `n` is the legs behind it.",
+        "operationId": "stats_player_trend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "title": "Player Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "leagueId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Leagueid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "metric",
+            "required": false,
+            "schema": {
+              "default": "avg",
+              "enum": [
+                "avg",
+                "first9",
+                "checkoutPct"
+              ],
+              "title": "Metric",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bucket",
+            "required": false,
+            "schema": {
+              "default": "match",
+              "enum": [
+                "match",
+                "week",
+                "month"
+              ],
+              "title": "Bucket",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TrendPointOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Player Trend",
+        "tags": [
+          "stats"
         ]
       }
     }

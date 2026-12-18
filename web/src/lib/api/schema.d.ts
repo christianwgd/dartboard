@@ -247,6 +247,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/head-to-head": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Head To Head
+         * @description Finished matches both players threw in: matches and legs won by each, and each one's average there.
+         */
+        get: operations["stats_head_to_head"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/players/{player_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Player Stats
+         * @description Totals over finished matches, plus the last 20 matches. `from` and `to` bound the time a leg ended.
+         */
+        get: operations["stats_player"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/players/{player_id}/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Player Trend
+         * @description One point per match, week or month, oldest first (at most the latest 200). `n` is the legs behind it.
+         */
+        get: operations["stats_player_trend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -267,6 +327,24 @@ export interface components {
         ErrorOut: {
             /** Detail */
             detail: string;
+        };
+        /** HeadToHeadOut */
+        HeadToHeadOut: {
+            a: components["schemas"]["HeadToHeadSideOut"];
+            b: components["schemas"]["HeadToHeadSideOut"];
+            /** Matches */
+            matches: number;
+        };
+        /** HeadToHeadSideOut */
+        HeadToHeadSideOut: {
+            /** Avg */
+            avg?: number | null;
+            /** Legswon */
+            legsWon: number;
+            /** Matcheswon */
+            matchesWon: number;
+            /** Playerid */
+            playerId: number;
         };
         /** LeagueOut */
         LeagueOut: {
@@ -452,6 +530,86 @@ export interface components {
         PlayerPatchIn: {
             /** Nickname */
             nickname?: string | null;
+        };
+        /** PlayerStatsOut */
+        PlayerStatsOut: {
+            /** Avg */
+            avg?: number | null;
+            /** Bestleg */
+            bestLeg?: number | null;
+            /** Busts */
+            busts: number;
+            /** Checkoutpct */
+            checkoutPct?: number | null;
+            /** Count100 */
+            count100: number;
+            /** Count140 */
+            count140: number;
+            /** Count180 */
+            count180: number;
+            /** Darts */
+            darts: number;
+            /** First9Avg */
+            first9Avg?: number | null;
+            /** Highestcheckout */
+            highestCheckout?: number | null;
+            /** Highestturn */
+            highestTurn: number;
+            /** Legsplayed */
+            legsPlayed: number;
+            /** Legswon */
+            legsWon: number;
+            /** Matchesplayed */
+            matchesPlayed: number;
+            /** Matcheswon */
+            matchesWon: number;
+            /** Playerid */
+            playerId: number;
+            /** Recent */
+            recent: components["schemas"]["RecentMatchOut"][];
+            /** Scoreonlylegs */
+            scoreOnlyLegs: number;
+        };
+        /** RecentMatchOut */
+        RecentMatchOut: {
+            /** Avg */
+            avg?: number | null;
+            /** Legswon */
+            legsWon: number;
+            /** Matchid */
+            matchId: number;
+            /** Opponentids */
+            opponentIds: number[];
+            /**
+             * Playedat
+             * Format: date-time
+             */
+            playedAt: string;
+            /** Scoreonly */
+            scoreOnly: boolean;
+            /** Won */
+            won: boolean;
+        };
+        /** StatsFilter */
+        StatsFilter: {
+            /** From */
+            from?: string | null;
+            /** Leagueid */
+            leagueId?: number | null;
+            /** To */
+            to?: string | null;
+        };
+        /** TrendPointOut */
+        TrendPointOut: {
+            /** N */
+            n: number;
+            /**
+             * T
+             * Format: date-time
+             */
+            t: string;
+            /** Value */
+            value: number;
         };
         /** TurnIn */
         TurnIn: {
@@ -1120,6 +1278,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlayerOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    stats_head_to_head: {
+        parameters: {
+            query: {
+                a: number;
+                b: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeadToHeadOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    stats_player: {
+        parameters: {
+            query?: {
+                leagueId?: number | null;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerStatsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    stats_player_trend: {
+        parameters: {
+            query?: {
+                leagueId?: number | null;
+                from?: string | null;
+                to?: string | null;
+                metric?: "avg" | "first9" | "checkoutPct";
+                bucket?: "match" | "week" | "month";
+            };
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrendPointOut"][];
                 };
             };
             /** @description Unauthorized */

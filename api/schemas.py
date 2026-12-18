@@ -132,3 +132,59 @@ class TurnIn(Schema):
     darts: Optional[list[Dart]] = Field(None, min_length=1, max_length=3)
     total: Optional[int] = None
     clientTs: Optional[datetime] = None
+
+
+class StatsFilter(Schema):
+    leagueId: Optional[int] = None
+    from_: Optional[datetime] = Field(None, alias='from')
+    to: Optional[datetime] = None
+
+
+class RecentMatchOut(Schema):
+    matchId: int
+    playedAt: datetime
+    avg: Optional[float] = None
+    won: bool
+    legsWon: int
+    opponentIds: list[int]
+    scoreOnly: bool
+
+
+class PlayerStatsOut(Schema):
+    playerId: int
+    matchesPlayed: int
+    matchesWon: int
+    legsPlayed: int
+    legsWon: int
+    avg: Optional[float] = None
+    first9Avg: Optional[float] = None
+    checkoutPct: Optional[float] = None
+    highestCheckout: Optional[int] = None
+    bestLeg: Optional[int] = None
+    count180: int
+    count140: int
+    count100: int
+    highestTurn: int
+    busts: int
+    darts: int
+    scoreOnlyLegs: int
+    recent: list[RecentMatchOut]
+
+
+class TrendPointOut(Schema):
+    t: datetime
+    value: float
+    n: int
+
+
+class HeadToHeadSideOut(Schema):
+    playerId: int
+    matchesWon: int
+    legsWon: int
+    avg: Optional[float] = None
+
+
+class HeadToHeadOut(Schema):
+    matches: int
+    a: HeadToHeadSideOut
+    b: HeadToHeadSideOut

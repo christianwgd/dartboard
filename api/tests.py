@@ -12,6 +12,7 @@ from faker import Faker
 from api.management.commands.export_openapi import DEFAULT_PATH, render_schema
 
 from games.models import Dart, Leg, Match, MatchPlayer, Turn
+from games.testing import WIN_501_SEAT0, move_to, quick_match
 from player.models import League, Player
 
 User = auth.get_user_model()
@@ -795,3 +796,123 @@ class DisplayNameTest(ApiTestCase):
         other.user.save()
         names = [p['displayName'] for p in self.client.get(f'{BASE}/matches/{response.json()["id"]}').json()['players']]
         self.assertEqual(names, ['Zed', 'Olli'])
+
+
+class StatsApiTest(ApiTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.other = self.make_player(nickname='Bee')
+        self.third = self.make_player(nickname='Cee')
+
+    def play(self, count=1, players=None, **kwargs):
+        players = players or [self.player, self.other]
+        return [quick_match(players, WIN_501_SEAT0, **kwargs) for _ in range(count)]
+
+    def get(self, path, expect=200, **params):
+        response = self.client.get(f'{BASE}{path}', params)
+        self.assertEqual(response.status_code, expect, response.content)
+        return response.json()
+
+    def test_player_stats(self):
+        matches = self.play(2)
+        data = self.get(f'/stats/players/{self.player.pk}')
+        self.assertEqual({k: data[k] for k in (
+            'playerId', 'matchesPlayed', 'matchesWon', 'legsPlayed', 'legsWon', 'avg', 'first9Avg', 'checkoutPct',
+            'highestCheckout', 'bestLeg', 'count180', 'count140', 'count100', 'highestTurn', 'busts', 'darts',
+            'scoreOnlyLegs',
+        )}, {
+            'playerId': self.player.pk, 'matchesPlayed': 2, 'matchesWon': 2, 'legsPlayed': 2, 'legsWon': 2,
+            'avg': 167.0, 'first9Avg': 167.0, 'checkoutPct': 100.0, 'highestCheckout': 141, 'bestLeg': 9,
+            'count180': 4, 'count140': 6, 'count100': 6, 'highestTurn': 180, 'busts': 0, 'darts': 18,
+            'scoreOnlyLegs': 0,
+        })
+        self.assertEqual([r['matchId'] for r in data['recent']], [m.pk for m in reversed(matches)])
+        first = data['recent'][0]
+        self.assertEqual(
+            (first['avg'], first['won'], first['legsWon'], first['opponentIds'], first['scoreOnly']),
+            (167.0, True, 1, [self.other.pk], False),
+        )
+        self.assertIn('playedAt', first)
+        loser = self.get(f'/stats/players/{self.other.pk}')
+        self.assertEqual((loser['matchesWon'], loser['checkoutPct'], loser['bestLeg']), (0, None, None))
+
+    def test_filters(self):
+        old, new = self.play(2)
+        now = timezone.now()
+        move_to(old, now - timedelta(days=100))
+        move_to(new, now - timedelta(days=2))
+        path = f'/stats/players/{self.player.pk}'
+        self.assertEqual(self.get(path, **{'from': (now - timedelta(days=30)).isoformat()})['matchesPlayed'], 1)
+        self.assertEqual(self.get(path, to=(now - timedelta(days=30)).isoformat())['matchesPlayed'], 1)
+        league = League.objects.create(name='Pub')
+        league.players.add(self.player, self.other)
+        self.play(league_id=league.pk)
+        self.assertEqual(self.get(path, leagueId=league.pk)['matchesPlayed'], 1)
+        self.assertEqual(self.get(path)['matchesPlayed'], 3)
+        self.get(path, expect=422, leagueId='x')
+
+    def test_player_stats_errors(self):
+        self.get('/stats/players/999999', expect=404)
+        self.get('/stats/players/999999/trend', expect=404)
+        self.client.logout()
+        self.get(f'/stats/players/{self.player.pk}', expect=401)
+        self.get(f'/stats/players/{self.player.pk}/trend', expect=401)
+        self.get(f'/stats/head-to-head?a={self.player.pk}&b={self.other.pk}', expect=401)
+
+    def test_trend(self):
+        matches = self.play(3)
+        now = timezone.now().replace(hour=12)
+        for i, match in enumerate(matches):
+            move_to(match, now - timedelta(days=60 * (2 - i)))
+        path = f'/stats/players/{self.player.pk}/trend'
+        points = self.get(path)
+        self.assertEqual([(p['value'], p['n']) for p in points], [(167.0, 1)] * 3)
+        self.assertEqual(sorted(p['t'] for p in points), [p['t'] for p in points])
+        self.assertEqual(len(self.get(path, bucket='month')), 3)
+        self.assertEqual(sum(p['n'] for p in self.get(path, bucket='week')), 3)
+        self.assertEqual(self.get(path, metric='checkoutPct')[0]['value'], 100.0)
+        self.assertEqual(self.get(path, metric='first9')[0]['value'], 167.0)
+        self.assertEqual(self.get(f'/stats/players/{self.other.pk}/trend', metric='checkoutPct'), [])
+        self.assertEqual(self.get(f'/stats/players/{self.third.pk}/trend'), [])
+        self.get(path, expect=422, metric='median')
+        self.get(path, expect=422, bucket='year')
+
+    def test_head_to_head(self):
+        self.play(2)
+        quick_match([self.other, self.player], WIN_501_SEAT0)
+        self.play(players=[self.player, self.third])
+        data = self.get('/stats/head-to-head', a=self.player.pk, b=self.other.pk)
+        self.assertEqual(data['matches'], 3)
+        self.assertEqual(
+            (data['a']['playerId'], data['a']['matchesWon'], data['a']['legsWon']), (self.player.pk, 2, 2),
+        )
+        self.assertEqual((data['b']['matchesWon'], data['b']['legsWon']), (1, 1))
+        self.assertEqual(data['b']['avg'], round(3 * (105 + 105 + 501) / 21, 2))
+        self.assertEqual(self.get('/stats/head-to-head', a=self.third.pk, b=self.other.pk)['matches'], 0)
+        self.get('/stats/head-to-head', expect=422)
+        self.assertEqual(
+            self.get('/stats/head-to-head', expect=400, a=self.player.pk, b=self.player.pk),
+            {'detail': 'Pick two different players.'},
+        )
+        self.get('/stats/head-to-head', expect=404, a=self.player.pk, b=999999)
+
+    def count_queries(self, path, **params):
+        with CaptureQueriesContext(connection) as ctx:
+            self.get(path, **params)
+        return len(ctx)
+
+    def test_query_counts_do_not_grow_with_the_data(self):
+        endpoints = [
+            (f'/stats/players/{self.player.pk}', {}),
+            (f'/stats/players/{self.player.pk}/trend', {'bucket': 'match'}),
+            (f'/stats/players/{self.player.pk}/trend', {'bucket': 'week', 'metric': 'first9'}),
+            ('/stats/head-to-head', {'a': self.player.pk, 'b': self.other.pk}),
+        ]
+        self.play(2)
+        before = [self.count_queries(path, **params) for path, params in endpoints]
+        self.play(8, players=[self.player, self.third])
+        self.play(8)
+        after = [self.count_queries(path, **params) for path, params in endpoints]
+        self.assertEqual(before, after)
+        self.assertLessEqual(max(after), 8)

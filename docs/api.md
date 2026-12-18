@@ -4,8 +4,8 @@ Dartboard has a JSON API under `/api/v1/`. The new web app is its main client, a
 way the scoreboard talks to the server. It is built with [Django Ninja](https://django-ninja.dev/);
 requests and responses are typed with Pydantic schemas.
 
-The API covers signing in, the current user, players, leagues and matches (creating them and
-recording turns from the scoreboard).
+The API covers signing in, the current user, players, leagues, matches (creating them and
+recording turns from the scoreboard) and statistics.
 
 ## Authentication
 
@@ -46,6 +46,9 @@ Sessions last 90 days. Set `DJANGO_SESSION_DAYS` to change that (see [Configurat
 | `POST /matches/{id}/turns` | Record a turn (idempotent) |
 | `DELETE /matches/{id}/turns/last` | Undo the last turn |
 | `POST /matches/{id}/abort` | Abort a live match |
+| `GET /stats/players/{id}` | A player's totals and last 20 matches |
+| `GET /stats/players/{id}/trend` | A player's average, first-9 average or checkout % over time |
+| `GET /stats/head-to-head` | Two players against each other |
 
 Player display names are the nickname, else the first name, else the username.
 
@@ -96,6 +99,32 @@ reopens a leg that was closed by that turn, reopens a finished match and removes
 after a checkout; legs, sets, darts thrown and the winner are restored exactly. `409` when there is no turn
 (or the match was aborted). `POST /matches/{id}/abort` ends a live match (`status` `aborted`); `409` for
 matches that are not live.
+
+## Statistics
+
+All numbers are defined on the [Statistics](statistics.md) page. They cover finished matches only (live and
+aborted matches are left out) and are aggregates over one stored row per player and finished leg
+(`LegStat`), so the answers are fast and the number of database queries does not grow with the number of matches.
+
+`GET /stats/players/{id}` takes optional filters: `leagueId`, and `from` / `to` (ISO datetimes; a leg counts when it
+ended inside the period). It answers `matchesPlayed`, `matchesWon`, `legsPlayed`, `legsWon`, `avg` (3-dart
+average), `first9Avg`, `checkoutPct`, `highestCheckout`, `bestLeg` (fewest darts), `count180`, `count140`,
+`count100`, `highestTurn`, `busts`, `darts`, `scoreOnlyLegs` (legs from before per-dart entry) and `recent`: the
+last 20 matches with `matchId`, `playedAt`, the player's `avg`, `won`, `legsWon`, `opponentIds` and `scoreOnly`.
+A number that cannot be computed yet (no darts, no double thrown) is `null`.
+
+`GET /stats/players/{id}/trend?metric=avg|first9|checkoutPct&bucket=match|week|month` (plus the same filters)
+returns `[{t, value, n}]`, oldest first and at most the latest 200 points. `t` is the end of the match, or the
+start of the week (Monday) or month; `n` is the number of legs behind the point. Points without a value (for
+example a month with no double thrown at in `checkoutPct`) are left out.
+
+`GET /stats/head-to-head?a=&b=` looks at finished matches both players took part in and returns `matches` and,
+for each side (`a`, `b`), `matchesWon`, `legsWon` and `avg` (measured in those matches only). The same player
+twice answers `400`.
+
+The rows are kept up to date while you play: a checkout writes them, undoing it removes them. If they are ever
+suspect, `python manage.py rebuild_legstats` recreates all of them from the stored turns (it is safe to run again,
+and it also runs once as a data migration for matches that already exist).
 
 ## Interactive docs
 
