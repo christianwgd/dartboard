@@ -23,6 +23,12 @@ features ship. Each item is one pull request.
   exported by a management command and committed; `openapi-typescript` + `openapi-fetch` generate the typed client,
   and CI fails if either is stale.
 
+### Quick play first, leagues optional
+- Most groups just want to play each other. **Quick play** is the default: pick players, pick the game, throw.
+- **Leagues are opt-in** for groups that want standings. A match belongs to a league only when one is chosen in
+  match setup; the Leagues tab only appears once a league exists.
+- Statistics always cover every match a player threw, with an optional league filter.
+
 ### Data model (v2)
 - `Match` (mode, JSON config: start score, in/out rule, legs and sets to win; status; league; winner `SET_NULL`)
   with `MatchPlayer` seats, so matches can have 1 to 8 players. `Leg` stores its starting seat.
@@ -77,14 +83,14 @@ features ship. Each item is one pull request.
 8. `feat(brand): Give the app its own logo and icons`.
 9. `feat(web): Sign in and find your way around` — app shell, login, home.
 10. `feat(api): Record turns safely from the scoreboard` — match, turn, undo and batch sync endpoints, 409 on conflicts.
-11. `feat(web): Set up a match` — players in throw order, game, legs, finish rule.
+11. `feat(web): Set up a match` — players in throw order, game, legs, finish rule; quick play by default, league optional.
 12. `feat(web): Score a match on the iPad` — scoreboard, keypad, undo, bust, checkout hints, outbox.
 
 ### Milestone 2 — Statistics
 13. `feat(stats): Compute player statistics` — `LegStat`, aggregates, endpoints.
 14. `feat(web): Show each player's statistics and trends` — profile, uPlot charts loaded on demand.
 15. `feat(web): Review finished matches` — history and match summary.
-16. `feat(web): Show league standings`.
+16. `feat(web): Show league standings` — only for groups that use leagues.
 
 ### Milestone 3 — Make it outstanding
 - Installable app with an offline shell (PWA); WebKit end-to-end suite and bundle-size gate in CI.
