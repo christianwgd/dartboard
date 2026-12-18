@@ -53,9 +53,9 @@ class Match(models.Model):
         settings.AUTH_USER_MODEL, verbose_name=_('Created by'), on_delete=models.SET_NULL,
         null=True, blank=True, related_name='created_games',
     )
-    legacy_match = models.OneToOneField(
-        'match.Match', verbose_name=_('Old match'), on_delete=models.SET_NULL,
-        null=True, blank=True, related_name='new_match',
+    legacy_id = models.PositiveIntegerField(
+        _('Old match number'), null=True, blank=True, unique=True, editable=False,
+        help_text=_('Set on matches that were imported from version 1.0.0.'),
     )
 
 

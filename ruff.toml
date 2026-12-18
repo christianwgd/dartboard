@@ -17,10 +17,10 @@ lint.ignore = [
     "RUF012", # Mutable class attributes should be annotated with `typing.ClassVar`
 ]
 
-# Ignore `E501` (line length) in all `__init__.py`  and migration files
+# Ignore `E501` (line length) in all `__init__.py` and migration files (and N806: data migrations name models)
 [lint.per-file-ignores]
 "__init__.py" = ["E501"]
-"**/migrations/*.py" = ["E501"]
+"**/migrations/*.py" = ["E501", "N806"]
 "api/views.py" = ["N803"]  # camelCase query parameters are the JSON contract
 "api/schemas.py" = ["N815"]  # camelCase field names are the JSON contract
 "tests.py" = ["S101"]

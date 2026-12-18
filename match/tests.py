@@ -1,382 +1,272 @@
-import pytest
-from django.conf import settings
-from django.test import TestCase
-from django.contrib import auth
-from django.urls import reverse
-from django.utils import formats, timezone
-from django.utils.translation import gettext as _
-from faker import Faker
+"""
+Upgrade tests for the old match tables, driven through the migration executor.
 
-from match.forms import MatchForm
-from match.models import Match, Leg, Turn
-from player.models import League, Player
+They start from the database of version 1.0.0 (``match`` 0008, ``player`` 0007, no ``games`` tables), fill it with
+old matches through the historical models, and walk it up to the latest migrations.
+"""
+# ruff: noqa: N806
+from django.contrib.auth import get_user_model
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TransactionTestCase
+
+V1_STATE = [
+    ('match', '0008_remove_match_best_of_match_first_to'),
+    ('player', '0007_alter_league_options_alter_player_options_and_more'),
+    ('games', None),  # version 1.0.0 had no games tables
+]
+OLD_TABLES = {'match_match', 'match_leg', 'match_turn'}
 
 
-User = auth.get_user_model()
+def _executor():
+    return MigrationExecutor(connection)
 
 
-class MatchTest(TestCase):
+def _latest():
+    return _executor().loader.graph.leaf_nodes()
+
+
+def _apps_at(targets):
+    return _executor().loader.project_state(targets).apps
+
+
+class UpgradeTestBase(TransactionTestCase):
 
     def setUp(self):
-        self.fake = Faker('de_DE')
-        self.league = League.objects.create(
-            name=self.fake.word(),
-        )
-        for _i in range(3):
-            user = User.objects.create(
-                username=self.fake.user_name(),
-                first_name=self.fake.first_name(),
-                last_name=self.fake.last_name(),
-                email=self.fake.email()
-            )
-            player = Player.objects.create(
-                user=user
-            )
-            self.league.players.add(player)
-        self.league.managers.add(Player.objects.first())
-        self.match = Match.objects.create(
-            player1=Player.objects.first(),
-            player2=Player.objects.last(),
-            league=self.league,
-            score_player1=275,
-            score_player2=301,
-            typus='301'
-        )
-        self.leg = Leg.objects.create(
-            match=self.match
-        )
-        self.turn = Turn.objects.create(
-            leg=self.leg,
-            player=self.match.player1,
-            throw1=1,
-            throw2=20,
-            throw3=5,
-        )
+        super().setUp()
+        _executor().migrate(V1_STATE)
+        self.old = _apps_at(V1_STATE[:2])
 
-    # Model Tests
-    def test_match_str(self):
-        tmstmp = formats.date_format(
-            timezone.localtime(self.match.timestamp),
-            'SHORT_DATETIME_FORMAT'
-        )
-        self.assertEqual(
-            str(self.match),
-            f'{self.match.typus}: {self.match.player1} - {self.match.player2} ({tmstmp})'
-        )
+    def tearDown(self):
+        # Leave the shared test database fully migrated for whatever runs next.
+        _executor().migrate(_latest())
+        super().tearDown()
 
-    def test_leg_str(self):
-        self.assertEqual(
-            str(self.leg),
-            f'{self.leg.match} Leg {self.leg.ord}'
-        )
+    def tables(self):
+        return set(connection.introspection.table_names())
 
-    def test_turn_str(self):
-        self.assertEqual(
-            str(self.turn),
-            f'{self.turn.leg} {self.turn.player}'
-        )
+    # Building old data through the historical models ---------------------------------------------------------
 
-    # Form Tests
-    def test_match_form_valid(self):
-        player1 = Player.objects.first()
-        player2 = Player.objects.last()
-        form_data = {
-            'league': self.league,
-            'first_to': 3,
-            'typus': '501',
-            'out': 'DO',
-            'player1': player1,
-            'player2': player2
-        }
-        form = MatchForm(form_data)
-        self.assertTrue(form.is_valid())
+    def make_players(self, *names):
+        User = self.old.get_model(*get_user_model()._meta.label.split('.'))
+        Player = self.old.get_model('player', 'Player')
+        return [Player.objects.create(user=User.objects.create(username=name)) for name in names]
 
-    def test_match_form_invalid_same_players(self):
-        player1 = Player.objects.first()
-        player2 = player1
-        form_data = {
-            'league': self.league,
-            'first_to': 3,
-            'typus': '501',
-            'out': 'DO',
-            'player1': player1,
-            'player2': player2
-        }
-        form = MatchForm(form_data)
-        self.assertFalse(form.is_valid())
-        self.assertEqual(len(form.errors), 1)
-        self.assertIn(
-            _('Player 2 cannot be the same as player 1'),
-            form.errors['player2']
-        )
-
-    def test_match_form_invalid_empty(self):
-        form_data = {}
-        form = MatchForm(form_data)
-        self.assertFalse(form.is_valid())
-        self.assertEqual(len(form.errors), 6)
-
-    # View Tests
-    def test_match_create_view_no_auth(self):
-        url = reverse('match:create')
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, f"{reverse('login')}?next={url}")
-
-    def test_match_create_view(self):
-        user = User.objects.first()
-        self.client.force_login(user)
-        url = reverse('match:create')
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context['unfinished']), 1)
-        player1 = Player.objects.first()
-        player2 = Player.objects.last()
-        form_data = {
-            'league': self.league.id,
-            'first_to': 3,
-            'typus': '501',
-            'out': 'DO',
-            'player1': player1.id,
-            'player2': player2.id
-        }
-        response = self.client.post(url, form_data)
-        self.assertEqual(response.status_code, 302)
-        new_match = Match.objects.latest('timestamp')
-        self.assertEqual(response.url, reverse('match:board', kwargs={'pk': new_match.id}))
-
-    def test_match_board_view_no_auth(self):
-        url = reverse('match:board', kwargs={'pk': self.match.id})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, f"{reverse('login')}?next={url}")
-
-    def test_match_board_view(self):
-        user = User.objects.first()
-        self.client.force_login(user)
-        url = reverse('match:board', kwargs={'pk': self.match.id})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['match'], self.match)
-        self.assertEqual(response.context['multipliers'], [1, 2, 3])
-        self.assertEqual(response.context['fields'], range(1, 21))
-        self.assertEqual(response.context['p1_latest_score'], 26)
-        self.assertEqual(response.context['p1_old_score'], 301)
-        self.assertEqual(response.context['active'], 'player1')
-
-    def test_match_summary_view_no_auth(self):
-        url = reverse('match:summary', kwargs={'pk': self.match.id})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, f"{reverse('login')}?next={url}")
-
-    def test_match_summary_view(self):
-        user = User.objects.first()
-        self.client.force_login(user)
-        url = reverse('match:summary', kwargs={'pk': self.match.id})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['match'], self.match)
-        # Check staticstics...
-
-    def test_match_delete_view_no_auth(self):
-        url = reverse('match:delete', kwargs={'match_id': self.match.id})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, f"{reverse('login')}?next={url}")
-
-    def test_match_delete_view(self):
+    def old_match(self, league, typus, out, first_to, players, winner, legs):  # noqa: PLR0913
+        """``legs`` is a list of ``(winner, [(player, total), ...])``; totals are split over three throws."""
+        Match, Leg, Turn = (self.old.get_model('match', n) for n in ('Match', 'Leg', 'Turn'))
+        p1, p2 = players
         match = Match.objects.create(
-            player1=Player.objects.first(),
-            player2=Player.objects.last(),
-            league=self.league,
-            score_player1=475,
+            typus=typus, out=out, first_to=first_to, player1=p1, player2=p2, league=league, winner=winner,
         )
-        user = User.objects.first()
-        self.client.force_login(user)
-        match_id = match.id
-        url = reverse('match:delete', kwargs={'match_id': match_id})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, reverse('match:create'))
-        with pytest.raises(Match.DoesNotExist):
-            Match.objects.get(pk=match_id)
+        for leg_no, (leg_winner, turns) in enumerate(legs, start=1):
+            leg = Leg.objects.create(match=match, ord=leg_no, winner=leg_winner)
+            for turn_no, (player, total) in enumerate(turns, start=1):
+                first = min(total, 60)
+                second = min(total - first, 60)
+                Turn.objects.create(
+                    leg=leg, player=player, ord=turn_no,
+                    throw1=first, throw2=second, throw3=total - first - second,
+                )
+        return match
 
-    def test_get_checkout_view_no_auth(self):
-        url = reverse('match:checkout', kwargs={'remaining': 119})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, f"{reverse('login')}?next={url}")
+    def old_data(self):
+        """Finished, unfinished and odd matches, with and without a league member being around."""
+        League = self.old.get_model('player', 'League')
+        a, b, c = self.make_players('alice', 'bob', 'carol')
+        self.a, self.b, self.c = a, b, c
+        self.league = League.objects.create(name='Pub')
+        win_a = [(a, 180), (b, 60), (a, 180), (b, 60), (a, 141)]
+        win_b = [(b, 180), (a, 26), (b, 180), (a, 26), (b, 141)]
+        self.m1 = self.old_match(self.league, '501', 'DO', 2, (a, b), a, [(a, win_a), (b, win_b), (a, win_a)])
+        bust = [(b, 100), (c, 60), (b, 100), (c, 60), (b, 140), (c, 60), (b, 101)]
+        self.m2 = self.old_match(self.league, '301', 'SO', 1, (b, c), b, [(b, bust)])
+        # A deleted opponent (player2 is NULL).
+        self.m3 = self.old_match(self.league, '501', 'DO', 1, (a, None), a, [(a, [
+            (a, 180), (None, 60), (a, 180), (None, 60), (a, 141),
+        ])])
+        # Unfinished: nobody won yet.
+        self.m4 = self.old_match(self.league, '301', 'DO', 3, (a, c), None, [(None, [(a, 45), (c, 100)])])
+        # A match without any leg, and a second league.
+        other = League.objects.create(name='Garage')
+        self.m5 = self.old_match(other, '701', 'DO', 1, (b, c), None, [])
+        return [self.m1, self.m2, self.m3, self.m4, self.m5]
 
-    def test_get_checkout_view(self):
-        checkout_url = getattr(settings, 'CHECKOUT_URL', None)
-        if checkout_url is not None:
-            user = User.objects.first()
-            self.client.force_login(user)
-            url = reverse('match:checkout', kwargs={'remaining': 119})
-            response = self.client.get(url)
-            self.assertEqual(response.status_code, 200)
-            self.assertJSONEqual(
-                response.content,
-                '{"darts":'
-                '    ['
-                '       {"field": 19, "region": "Triple"}, '
-                '       {"field": 12, "region": "Triple"}, '
-                '       {"field": 13, "region": "Double"}'
-                '   ]'
-                '}'
-            )
 
-    def test_save_turn_view_no_auth(self):
-        url = reverse('match:save_turn', kwargs={'match_id': self.match.id})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, f"{reverse('login')}?next={url}")
+class UpgradeFromV1Tests(UpgradeTestBase):
 
-    def test_save_turn_view_no_player(self):
-        user = User.objects.first()
-        self.client.force_login(user)
-        url = reverse('match:save_turn', kwargs={'match_id': self.match.id})
-        response = self.client.post(url)
-        self.assertEqual(response.status_code, 200)
-        self.assertJSONEqual(
-            response.content,
-            {"success": False, "reason": "No player provided"}
+    def upgrade(self):
+        _executor().migrate(_latest())
+        # The real models now match the final state.
+        from games import models  # noqa: PLC0415
+        return models
+
+    def test_everything_arrives_and_old_tables_are_gone(self):
+        matches = self.old_data()
+        old_turn = self.old.get_model('match', 'Turn')
+        old_counts = (
+            len(matches), self.old.get_model('match', 'Leg').objects.count(), old_turn.objects.count(),
+            sum(t.throw1 + t.throw2 + t.throw3 for t in old_turn.objects.all()),
         )
+        assert old_counts[:3] == (5, 6, 29)
+        assert OLD_TABLES <= self.tables()
 
-    def test_save_turn_view_player_not_exists(self):
-        user = User.objects.first()
-        self.client.force_login(user)
-        url = reverse('match:save_turn', kwargs={'match_id': self.match.id})
-        response = self.client.post(
-            url,
-            'player=9',
-            content_type="application/x-www-form-urlencoded"
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertJSONEqual(
-            response.content,
-            {"success": False, "reason": "Player does not exist"}
-        )
+        models = self.upgrade()
 
-    def test_save_turn_view_player_not_in_match(self):
-        user = User.objects.create(
-            username=self.fake.user_name(),
-            first_name=self.fake.first_name(),
-            last_name=self.fake.last_name(),
-            email=self.fake.email()
-        )
-        player_not_in_match = Player.objects.create(
-            user=user
-        )
-        user = User.objects.first()
-        self.client.force_login(user)
-        url = reverse('match:save_turn', kwargs={'match_id': self.match.id})
-        response = self.client.post(
-            url,
-            f'player={player_not_in_match.id}',
-            content_type="application/x-www-form-urlencoded"
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertJSONEqual(
-            response.content,
-            {"success": False, "reason": "Player is not in match"}
-        )
+        assert models.Match.objects.count() == old_counts[0]
+        assert models.Leg.objects.count() == old_counts[1]
+        assert models.Turn.objects.count() == old_counts[2]
+        assert sum(models.Turn.objects.values_list('total', flat=True)) == old_counts[3]
+        assert set(models.Match.objects.values_list('legacy_id', flat=True)) == {m.pk for m in matches}
+        assert not (OLD_TABLES & self.tables())
+        assert 'games_match' in self.tables()
 
-    def test_save_turn_view_success(self):
-        user = User.objects.first()
-        self.client.force_login(user)
-        old_score = self.match.score_player2
-        url = reverse('match:save_turn', kwargs={'match_id': self.match.id})
-        response = self.client.post(
-            url,
-            f'player={self.match.player2.id}&throw1={1}&throw2={5}&throw3={20}&won=false',
-            content_type="application/x-www-form-urlencoded"
-        )
-        self.assertEqual(response.status_code, 200)
-        self.match.refresh_from_db()
-        self.assertEqual(self.match.score_player2, old_score-26)
-        new_turn = Turn.objects.latest('ord')
-        self.assertEqual(new_turn.leg, self.turn.leg)
-        self.assertEqual(new_turn.player, self.match.player2)
-        self.assertEqual(new_turn.ord, self.turn.ord + 1)
-        self.assertEqual(new_turn.throw1, 1)
-        self.assertEqual(new_turn.throw2, 5)
-        self.assertEqual(new_turn.throw3, 20)
-        self.assertJSONEqual(
-            response.content,
-            {
-                "next_player": 1, "old_score": old_score,
-                "success": True, "throw_score": 26, "match_finished": False,
-            }
-        )
+    def test_status_config_seats_and_legs(self):
+        self.old_data()
+        models = self.upgrade()
+        statuses = {m.legacy_id: m.status for m in models.Match.objects.all()}
+        assert statuses == {
+            self.m1.pk: 'done', self.m2.pk: 'done', self.m3.pk: 'done', self.m4.pk: 'aborted', self.m5.pk: 'aborted',
+        }
+        m1 = models.Match.objects.get(legacy_id=self.m1.pk)
+        assert m1.config == {
+            'start': 501, 'in_rule': 'straight', 'out_rule': 'double', 'legs_to_win': 2, 'sets_to_win': None,
+        }
+        assert m1.league.name == 'Pub'
+        assert m1.winner.user.username == 'alice'
+        assert m1.created_at == self.m1.timestamp
+        assert [(p.seat, p.player.user.username, p.legs_won) for p in m1.players.all()] == [
+            (0, 'alice', 2), (1, 'bob', 1),
+        ]
+        assert [(leg.ord, leg.starter_seat) for leg in m1.legs.all()] == [(1, 0), (2, 1), (3, 0)]
+        m2 = models.Match.objects.get(legacy_id=self.m2.pk)
+        assert (m2.config['start'], m2.config['out_rule']) == (301, 'straight')
+        assert models.Match.objects.get(legacy_id=self.m5.pk).league.name == 'Garage'
 
-    def test_save_turn_view_won(self):
-        user = User.objects.first()
-        self.client.force_login(user)
+    def test_replay_fills_remaining_bust_and_checkout(self):
+        self.old_data()
+        models = self.upgrade()
+        leg = models.Leg.objects.get(match__legacy_id=self.m2.pk)
+        turns = list(leg.turns.order_by('ord'))
+        assert [t.remaining_after for t in turns] == [201, 241, 101, 181, 101, 121, 0]
+        assert [t.is_bust for t in turns] == [False, False, False, False, True, False, False]
+        assert [t.is_checkout for t in turns] == [False] * 6 + [True]
+        assert [t.seat for t in turns] == [0, 1, 0, 1, 0, 1, 0]
+        assert all(t.legacy for t in turns)
 
-        self.assertEqual(self.match.score_player1, 275)
-        self.assertEqual(self.match.score_player2, 301)
+    def test_deleted_player_gets_an_unusable_placeholder(self):
+        self.old_data()
+        models = self.upgrade()
+        m3 = models.Match.objects.get(legacy_id=self.m3.pk)
+        seat = m3.players.get(seat=1)
+        assert seat.player.user.username == 'deleted-player'
+        assert not seat.player.user.has_usable_password()
+        assert m3.legs.get().turns.filter(seat=1).count() == 2
 
-        url = reverse('match:save_turn', kwargs={'match_id': self.match.id})
+    def test_unfinished_match(self):
+        self.old_data()
+        models = self.upgrade()
+        m4 = models.Match.objects.get(legacy_id=self.m4.pk)
+        assert m4.winner is None
+        leg = m4.legs.get()
+        assert leg.winner is None
+        assert [t.remaining_after for t in leg.turns.order_by('ord')] == [256, 201]
 
-        response = self.client.post(
-            url,
-            f'player={self.match.player2.id}&throw1={1}&throw2={60}&throw3={60}&won=false',
-            content_type="application/x-www-form-urlencoded"
-        )
-        self.assertEqual(response.status_code, 200)
-        self.match.refresh_from_db()
-        self.assertEqual(self.match.score_player2, 180)
+    def test_odd_rows_are_kept_not_refused(self):
+        """An impossible 179, a wrong leg winner and a turn above 180 must neither fail nor be dropped."""
+        League = self.old.get_model('player', 'League')
+        a, b = self.make_players('alice', 'bob')
+        league = League.objects.create(name='Pub')
+        self.old_match(league, '501', 'DO', 1, (a, b), b, [(b, [(a, 179), (b, 60)])])
+        self.old_match(league, '501', 'DO', 1, (a, b), a, [(a, [(a, 200), (b, 20)])])
+        with self.assertLogs('games.legacy', level='WARNING') as logs:
+            models = self.upgrade()
+        assert models.Match.objects.count() == 2
+        assert models.Turn.objects.count() == 4
+        assert any('differs from stored winner' in m for m in logs.output)
+        assert any('stored as 180' in m for m in logs.output)
+        assert sorted(models.Turn.objects.values_list('total', flat=True)) == [20, 60, 179, 180]
 
-        response = self.client.post(
-            url,
-            f'player={self.match.player1.id}&throw1={25}&throw2={50}&throw3={50}&won=false',
-            content_type="application/x-www-form-urlencoded"
-        )
-        self.assertEqual(response.status_code, 200)
-        self.match.refresh_from_db()
-        self.assertEqual(self.match.score_player1, 150)
+    def test_empty_database(self):
+        assert not self.old.get_model('match', 'Match').objects.exists()
+        models = self.upgrade()
+        assert not models.Match.objects.exists()
+        assert not (OLD_TABLES & self.tables())
 
-        response = self.client.post(
-            url,
-            f'player={self.match.player2.id}&throw1={60}&throw2={40}&throw3={20}&won=false',
-            content_type="application/x-www-form-urlencoded"
-        )
-        self.assertEqual(response.status_code, 200)
-        self.match.refresh_from_db()
-        self.assertEqual(self.match.score_player2, 60)
+    def test_upgrade_is_idempotent(self):
+        self.old_data()
+        models = self.upgrade()
+        before = models.Match.objects.count()
+        _executor().migrate(_latest())
+        assert models.Match.objects.count() == before
 
-        response = self.client.post(
-            url,
-            f'player={self.match.player1.id}&throw1={50}&throw2={50}&throw3={50}&won=true',
-            content_type="application/x-www-form-urlencoded"
-        )
-        self.assertEqual(response.status_code, 200)
-        self.match.refresh_from_db()
-        self.assertEqual(self.match.score_player1, 301)
-        self.assertEqual(self.match.score_player2, 301)
+    def test_going_back_restores_empty_old_tables(self):
+        self.old_data()
+        self.upgrade()
+        _executor().migrate(V1_STATE)
+        assert OLD_TABLES <= self.tables()
+        assert 'games_match' not in self.tables()
 
-        self.leg.refresh_from_db()
-        self.assertEqual(self.leg.winner, self.match.player1)
-        new_turn = Turn.objects.latest('ord')
-        self.assertEqual(new_turn.leg, self.turn.leg)
-        self.assertEqual(new_turn.player, self.match.player1)
-        self.assertEqual(self.leg.turns.count(), 5)
-        self.assertEqual(new_turn.ord, 5)
-        self.assertEqual(new_turn.throw1, 50)
-        self.assertEqual(new_turn.throw2, 50)
-        self.assertEqual(new_turn.throw3, 50)
-        self.assertJSONEqual(
-            response.content,
-            {
-                "next_player": 2, "old_score": 0,
-                "success": True, "throw_score": 0, "match_finished": False,
-            }
-        )
 
-    def test_save_turn_view_bust(self):
-        pass
+class RefusalTests(UpgradeTestBase):
+    """When the copy is not complete the migration must stop and leave the old tables alone."""
 
-    def test_save_turn_end_game(self):
-        pass
+    COPIED = [('games', '0005_legacy_id')]
+    DROP = [('match', '0009_drop_old_match_tables')]
+
+    def tearDown(self):
+        # The data is deliberately broken, so it could not be migrated on; start the next test from clean tables.
+        apps = _apps_at(self.COPIED + V1_STATE[:2])
+        apps.get_model('games', 'Match').objects.all().delete()
+        apps.get_model('match', 'Match').objects.all().delete()
+        super().tearDown()
+
+    def counts(self):
+        cur = connection.cursor()
+        result = {}
+        for table in sorted(OLD_TABLES):
+            cur.execute(f'SELECT COUNT(*) FROM {table}')  # noqa: S608
+            result[table] = cur.fetchone()[0]
+        return result
+
+    def tamper_and_refuse(self, tamper):
+        self.old_data()
+        before = self.counts()
+        assert before == {'match_leg': 6, 'match_match': 5, 'match_turn': 29}
+        _executor().migrate(self.COPIED)
+        tamper(_apps_at(self.COPIED))
+        with self.assertRaisesMessage(RuntimeError, 'Refusing to drop the old match tables'):
+            _executor().migrate(self.DROP)
+        assert OLD_TABLES <= set(connection.introspection.table_names())
+        assert self.counts() == before
+        assert ('match', '0009_drop_old_match_tables') not in _executor().loader.applied_migrations
+
+    def test_missing_turn(self):
+        self.tamper_and_refuse(lambda apps: apps.get_model('games', 'Turn').objects.first().delete())
+
+    def test_missing_leg(self):
+        self.tamper_and_refuse(lambda apps: apps.get_model('games', 'Leg').objects.first().delete())
+
+    def test_missing_match(self):
+        self.tamper_and_refuse(lambda apps: apps.get_model('games', 'Match').objects.first().delete())
+
+    def test_changed_turn_total(self):
+        def tamper(apps):
+            Turn = apps.get_model('games', 'Turn')
+            turn = Turn.objects.filter(total__lt=100).first()
+            Turn.objects.filter(pk=turn.pk).update(total=turn.total + 1)
+        self.tamper_and_refuse(tamper)
+
+    def test_lost_link_to_old_match(self):
+        def tamper(apps):
+            Match = apps.get_model('games', 'Match')
+            Match.objects.filter(pk=Match.objects.first().pk).update(legacy_id=None)
+        self.tamper_and_refuse(tamper)
+
+    def test_refusal_names_the_numbers(self):
+        self.old_data()
+        _executor().migrate(self.COPIED)
+        apps = _apps_at(self.COPIED)
+        apps.get_model('games', 'Turn').objects.first().delete()
+        with self.assertRaisesMessage(RuntimeError, 'turns: old 29, new 28'):
+            _executor().migrate(self.DROP)

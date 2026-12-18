@@ -9,7 +9,6 @@ const web = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const root = resolve(web, '..');
 const brand = resolve(web, 'static/brand');
 const icons = resolve(web, 'static/icons');
-const oldFavicons = resolve(root, 'dartboard/static/favicon');
 const SLATE = '#1B2420';
 
 const full = await readFile(resolve(brand, 'mark.svg'));
@@ -73,13 +72,7 @@ put(icons, 'icon-maskable-512.png', maskable);
 put(icons, 'favicon-32.png', f32);
 put(icons, 'favicon.ico', faviconIco);
 
-// Old Django UI and the docs site use the same artwork.
-put(oldFavicons, 'apple-touch-icon.png', apple);
-put(oldFavicons, 'android-chrome-192x192.png', i192);
-put(oldFavicons, 'android-chrome-512x512.png', i512);
-put(oldFavicons, 'favicon-32x32.png', f32);
-put(oldFavicons, 'favicon-16x16.png', f16);
-put(oldFavicons, 'favicon.ico', faviconIco);
+// The docs site uses the same artwork.
 put(resolve(root, 'docs/assets'), 'favicon.png', f32);
 
 for (const [file, data] of out) {

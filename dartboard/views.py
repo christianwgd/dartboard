@@ -2,20 +2,19 @@
 from pathlib import Path
 
 from django.conf import settings
-from django.contrib.auth.decorators import login_required
 from django.core.exceptions import SuspiciousFileOperation
 from django.db import connection
 from django.http import Http404, HttpResponse, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect
 from django.utils._os import safe_join
 from django.views.static import serve
 
 from dartboard import __version__
 
 
-@login_required(login_url='/accounts/login/')
-def index(request):
-    return render(request, 'index.html', {})
+def favicon(request):
+    """Browsers ask for /favicon.ico on every page, including the Django admin."""
+    return redirect('/app/icons/favicon.ico')
 
 
 def healthz(request):

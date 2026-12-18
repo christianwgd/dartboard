@@ -39,21 +39,28 @@ avoid breaking changes; they are always called out in the [changelog](changelog.
 
 ### Moving existing matches
 
-The first upgrade that includes the new match model copies every old match, leg and turn into it. The old
-tables are left untouched, and each copied match remembers its source, so the step can be repeated safely
-and reversed (`manage.py migrate games 0001`). Old turns keep their total and are marked as imported; the
-remaining score, bust and checkout flags are recomputed. A player that was deleted earlier is replaced by a
-placeholder user called `deleted-player`, which cannot log in. Anything odd in the old data is copied
-anyway and logged as a warning.
+Version 1.0.0 stored matches in its own tables. The first start of a newer image moves them:
 
-Verify the result afterwards:
+1. Before it migrates, the container saves a copy of the database to `/data/backups/dartboard-<time>.db` (the
+   newest five are kept).
+2. Every old match, leg and turn is copied into the new match model. Old turns keep their total and are marked as
+   imported; the remaining score, bust and checkout flags are recomputed. A player that was deleted earlier is
+   replaced by a placeholder user called `deleted-player`, which cannot log in. Anything odd in the old data is
+   copied anyway and logged as a warning.
+3. The last migration compares both sides (number of matches, legs and turns, and the sum of all turn totals).
+   Only when everything arrived does it delete the old tables. If anything differs it stops with an error that
+   names the numbers, the old tables stay untouched and the container does not start.
+
+The old matches show up in the app like any other match. To go back (or after a failed upgrade), stop the
+container, put the backup in place of the database and start the old image:
 
 ```bash
-docker exec dartboard python manage.py check_legacy_migration
+docker compose stop
+docker run --rm -v dartboard-data:/data alpine sh -c \
+  'cp /data/backups/dartboard-<time>.db /data/dartboard.db && rm -f /data/dartboard.db-wal /data/dartboard.db-shm'
 ```
 
-It prints the number of matches, legs and turns and the sum of all turn totals for the old and the new
-tables, and exits with an error if any of them differ.
+Use the volume name from your compose file, and pick the newest backup from before the upgrade (`ls /data/backups`).
 
 ## Health check
 
