@@ -17,6 +17,33 @@ pytest
 ruff check .
 ```
 
+## Frontend
+
+The new interface is a SvelteKit (Svelte 5, TypeScript) single-page app in `web/`. During the transition it
+is served under `/app/` while the old Django screens keep `/`. It needs Node 22 and pnpm (the version is
+pinned in `web/package.json`; `corepack enable` picks it up).
+
+```bash
+cd web
+pnpm install
+pnpm dev          # http://localhost:5173/app/
+```
+
+`pnpm dev` proxies `/api`, `/healthz`, `/admin`, `/accounts`, `/static` and `/media` to Django on
+`http://localhost:8000`, so run `python manage.py runserver` next to it.
+
+```bash
+pnpm lint         # prettier + eslint
+pnpm check        # svelte-check
+pnpm test         # vitest
+pnpm build        # static build into web/build
+```
+
+Django serves `web/build` under `/app/` (override the directory with `DARTBOARD_WEB_BUILD`). Hashed files in
+`_app/immutable/` are cached for a year, `index.html` is never cached, and any `/app/...` path that is not a
+file returns `index.html` so deep links work. Without a build, `/app/` answers with a 503 hint. The Docker
+image builds the app in a Node stage, so no extra step is needed there.
+
 ## Local preview in Docker
 
 `compose.local.yml` builds the image from your working tree and runs it on port 8000

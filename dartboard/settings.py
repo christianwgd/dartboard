@@ -149,6 +149,9 @@ MEDIA_URL = 'media/'
 # disable when a reverse proxy serves MEDIA_ROOT directly.
 SERVE_MEDIA = env_bool('DARTBOARD_SERVE_MEDIA', default=True)
 
+# Built SvelteKit app (web/build), served under /app/ by dartboard.views.spa.
+WEB_BUILD_DIR = Path(os.environ.get('DARTBOARD_WEB_BUILD', BASE_DIR / 'web' / 'build'))
+
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {
