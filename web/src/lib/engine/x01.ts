@@ -124,6 +124,32 @@ function finishes(config: X01Config, d: Dart): boolean {
 	return d.multiplier === 2 || d.multiplier === 3;
 }
 
+const DART_SCORES: readonly number[] = [
+	...new Set([
+		0,
+		25,
+		50,
+		...[1, 2, 3].flatMap((m) => Array.from({ length: 20 }, (_, i) => (i + 1) * m))
+	])
+];
+
+function checkoutTotals(outRule: 'double' | 'master'): ReadonlySet<number> {
+	const last = new Set([50, ...Array.from({ length: 20 }, (_, i) => (i + 1) * 2)]);
+	if (outRule === 'master') for (let i = 1; i <= 20; i++) last.add(i * 3);
+	const totals = new Set<number>();
+	for (const a of DART_SCORES)
+		for (const b of DART_SCORES) for (const c of last) totals.add(a + b + c);
+	return totals;
+}
+
+const checkoutCache: Partial<Record<'double' | 'master', ReadonlySet<number>>> = {};
+
+/** Whether `total` can finish a leg in one turn (up to three darts) under the out rule. Built on first use. */
+export function isCheckoutTotal(outRule: 'double' | 'master', total: number): boolean {
+	const totals = (checkoutCache[outRule] ??= checkoutTotals(outRule));
+	return totals.has(total);
+}
+
 function deadEnd(config: X01Config, remaining: number): boolean {
 	return remaining === 1 && config.outRule !== 'straight';
 }
@@ -154,6 +180,9 @@ export function applyTurn(
 function applyTotal(remaining: number, config: X01Config, total: number): TurnResult {
 	validateTotal(total);
 	const after = remaining - total;
+	if (after === 0 && config.outRule !== 'straight' && !isCheckoutTotal(config.outRule, total)) {
+		throw new Error(`${total} cannot be checked out with ${config.outRule} out`);
+	}
 	if (after < 0 || deadEnd(config, after)) {
 		return { remainingAfter: remaining, isBust: true, isCheckout: false };
 	}

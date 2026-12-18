@@ -103,6 +103,20 @@ def _finishes(config, dart):
     return multiplier in (2, 3)
 
 
+_DART_SCORES = frozenset({0, 25, 50} | {s * m for s in range(1, 21) for m in (1, 2, 3)})
+
+
+def _checkout_totals(out_rule):
+    """Every score that can be finished in one turn (up to three darts) under ``out_rule``."""
+    last = {2 * s for s in range(1, 21)} | {50}
+    if out_rule == 'master':
+        last |= {3 * s for s in range(1, 21)}
+    return frozenset(a + b + c for a in _DART_SCORES for b in _DART_SCORES for c in last)
+
+
+CHECKOUT_TOTALS = {rule: _checkout_totals(rule) for rule in ('double', 'master')}
+
+
 def _dead_end(config, remaining):
     """Remaining scores that can never be finished with the chosen out rule."""
     return remaining == 1 and config.out_rule != 'straight'
@@ -133,6 +147,9 @@ def apply_turn(remaining, config, *, total=None, darts=None):
 def _apply_total(remaining, config, total):
     validate_total(total)
     after = remaining - total
+    if after == 0 and config.out_rule != 'straight' and total not in CHECKOUT_TOTALS[config.out_rule]:
+        msg = f'{total} cannot be checked out with {config.out_rule} out'
+        raise ValueError(msg)
     if after < 0 or _dead_end(config, after):
         return TurnResult(remaining, True, False)
     return TurnResult(after, False, after == 0)
