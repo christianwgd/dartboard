@@ -54,6 +54,8 @@ pnpm test         # vitest
 pnpm api:gen      # regenerate src/lib/api/schema.d.ts from ../shared/openapi.json
 pnpm check:api    # fails when that file is stale (CI runs it)
 pnpm build        # static build into web/build
+pnpm brand        # rewrite the mark and wordmark SVGs in web/static/brand
+pnpm icons        # rebuild PNG/ICO icons from web/static/brand/*.svg (also the old UI and docs icons)
 ```
 
 Django serves `web/build` under `/app/` (override the directory with `DARTBOARD_WEB_BUILD`). Hashed files in

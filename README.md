@@ -1,4 +1,9 @@
-<p align="center"><img src="dartboard/static/img/dartboard.svg" width="160" alt="Dartboard logo" /></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="web/static/brand/mark.svg">
+    <img src="web/static/brand/mark-day.svg" width="160" alt="Dartboard logo" />
+  </picture>
+</p>
 
 <h1 align="center">Dartboard</h1>
 
