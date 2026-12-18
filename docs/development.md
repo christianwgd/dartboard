@@ -48,6 +48,9 @@ For the Docker preview, set `DJANGO_SUPERUSER_USERNAME` and `DJANGO_SUPERUSER_PA
 set through the dev proxy, so `localhost:5173` and `localhost:8000` do not need extra configuration.
 A user only gets a player (and a nickname) after an admin links one in the admin site.
 
+The scoring screen lives at `/app/match/<id>`. With `?demo` (or `?demo=4` for four players) in the address
+and an API that does not know the match, it runs on an in-memory match so the keypads can be tried.
+
 ```bash
 pnpm lint         # prettier + eslint
 pnpm check        # svelte-check

@@ -40,10 +40,58 @@ export interface MatchSummary {
 	players: MatchPlayer[];
 }
 
-/** The full match also carries its legs; the setup and home screens do not read them. */
-export interface MatchDetail extends MatchSummary {
-	legs: unknown[];
+export interface Dart {
+	segment: number;
+	multiplier: number;
 }
+
+export interface TurnOut {
+	id: string;
+	seat: number;
+	/** 1-based within the leg. */
+	ord: number;
+	total: number;
+	remainingAfter: number;
+	isBust: boolean;
+	isCheckout: boolean;
+	dartsUsed: number;
+	/** Empty when the turn was entered as a total. */
+	darts: Dart[];
+}
+
+export interface LegOut {
+	id: number;
+	/** 0-based across the whole match. */
+	index: number;
+	setNo: number | null;
+	ord: number;
+	starterSeat: number;
+	winnerSeat: number | null;
+	turns: TurnOut[];
+}
+
+/** The full match also carries its legs. */
+export interface MatchDetail extends MatchSummary {
+	legs: LegOut[];
+}
+
+export type MatchOut = MatchDetail;
+
+export interface TurnBody {
+	id: string;
+	legIndex: number;
+	seat: number;
+	darts?: Dart[];
+	total?: number;
+	clientTs?: string;
+}
+
+/** How a turn upload ended. A thrown error (no network) is handled by the caller as "offline". */
+export type TurnReply =
+	| { status: 'ok'; match: MatchDetail }
+	| { status: 'conflict'; match: MatchDetail }
+	| { status: 'rejected'; detail: string }
+	| { status: 'unavailable' };
 
 export interface CreateMatchBody {
 	mode: 'x01';
@@ -71,7 +119,11 @@ export interface LooseClient {
 	): Promise<{ data?: unknown; error?: unknown; response: Response }>;
 	POST(
 		path: string,
-		init?: { body?: unknown }
+		init?: { body?: unknown; params?: { path?: Record<string, unknown> } }
+	): Promise<{ data?: unknown; error?: unknown; response: Response }>;
+	DELETE(
+		path: string,
+		init?: { params?: { path?: Record<string, unknown> } }
 	): Promise<{ data?: unknown; error?: unknown; response: Response }>;
 }
 
@@ -132,6 +184,52 @@ export function getMatch(
 	return call(
 		() => client.GET('/api/v1/matches/{id}', { params: { path: { id } } }),
 		'Could not load the match.'
+	);
+}
+
+/**
+ * Sends one turn. Retrying with the same `id` is safe: the server answers with the stored match.
+ * A thrown error means the network is down.
+ */
+export async function postTurn(
+	matchId: string | number,
+	body: TurnBody,
+	client: LooseClient = defaultClient
+): Promise<TurnReply> {
+	const { data, error, response } = await client.POST('/api/v1/matches/{id}/turns', {
+		body,
+		params: { path: { id: matchId } }
+	});
+	const { status } = response;
+	if (response.ok && data) return { status: 'ok', match: data as MatchDetail };
+	if (status === 409) {
+		const match = (error as { match?: MatchDetail } | undefined)?.match;
+		if (match) return { status: 'conflict', match };
+	}
+	if (status >= 400 && status < 500 && ![401, 408, 429].includes(status)) {
+		return { status: 'rejected', detail: errorText(error, 'The turn was not accepted.') };
+	}
+	return { status: 'unavailable' };
+}
+
+/** Removes the last turn of the match on the server. */
+export function undoLastTurn(
+	matchId: string | number,
+	client: LooseClient = defaultClient
+): Promise<MatchResult<MatchDetail>> {
+	return call(
+		() => client.DELETE('/api/v1/matches/{id}/turns/last', { params: { path: { id: matchId } } }),
+		'Could not undo the turn.'
+	);
+}
+
+export function abortMatch(
+	matchId: string | number,
+	client: LooseClient = defaultClient
+): Promise<MatchResult<MatchDetail>> {
+	return call(
+		() => client.POST('/api/v1/matches/{id}/abort', { params: { path: { id: matchId } } }),
+		'Could not end the match.'
 	);
 }
 
