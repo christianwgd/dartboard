@@ -61,3 +61,16 @@ docker compose -f compose.local.yml up -d --build
 uv pip install -r docs/requirements.txt
 mkdocs serve
 ```
+
+## Demo data
+
+To try the app with something to look at, create six demo players (anna, ben, chris, dana, emil, fiona),
+the league "Friday Night" and two months of finished matches — quick play and league games, every dart recorded:
+
+```bash
+python manage.py seed_demo --password <a password for all demo users>
+# in the container
+docker exec -e DARTBOARD_DEMO_PASSWORD=<password> dartboard /entrypoint.sh seed_demo
+```
+
+Running it again leaves existing data alone.
