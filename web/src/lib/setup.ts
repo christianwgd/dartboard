@@ -54,14 +54,28 @@ export function toggle(order: readonly number[], id: number): number[] {
 	return [...order, id];
 }
 
-/** Moves the player one place earlier (-1) or later (+1); the ends stay put. */
-export function move(order: readonly number[], id: number, step: -1 | 1): number[] {
-	const from = order.indexOf(id);
-	const to = from + step;
-	if (from === -1 || to < 0 || to >= order.length) return [...order];
+/** Moves the entry at index `from` to index `to`; out-of-range indexes are clamped. */
+export function move<T>(order: readonly T[], from: number, to: number): T[] {
 	const next = [...order];
-	[next[from], next[to]] = [next[to], next[from]];
+	if (!Number.isInteger(from) || from < 0 || from >= next.length) return next;
+	const target = Math.min(next.length - 1, Math.max(0, Math.round(to)));
+	const [item] = next.splice(from, 1);
+	next.splice(target, 0, item);
 	return next;
+}
+
+/** The row index a dragged row lands on after moving `dy` pixels, given the row height. */
+export function dropIndex(from: number, dy: number, rowHeight: number, count: number): number {
+	if (rowHeight <= 0 || count < 1) return from;
+	return Math.min(count - 1, Math.max(0, from + Math.round(dy / rowHeight)));
+}
+
+/** Where row `i` sits while row `from` is held over `to`: the rows in between shift by one. */
+export function slot(i: number, from: number, to: number): number {
+	if (i === from) return to;
+	if (from < to && i > from && i <= to) return i - 1;
+	if (from > to && i >= to && i < from) return i + 1;
+	return i;
 }
 
 /** Fisher-Yates with an injectable random source so tests are repeatable. */
