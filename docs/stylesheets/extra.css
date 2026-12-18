@@ -19,3 +19,28 @@
 .hero img { width: 140px; }
 .hero h1 { margin: .6rem 0 .2rem; font-weight: 800; letter-spacing: -.02em; }
 .hero p { font-size: 1.1rem; opacity: .8; }
+
+/* Buttons draw with the primary colour, which equals the page background in dark mode. Give them their own colours. */
+.md-typeset .md-button {
+  color: var(--md-primary-fg-color);
+  border-color: currentColor;
+}
+.md-typeset .md-button--primary {
+  color: #edebe4;
+  background-color: var(--md-primary-fg-color);
+  border-color: var(--md-primary-fg-color);
+}
+[data-md-color-scheme="slate"] .md-typeset .md-button {
+  color: #edebe4;
+}
+[data-md-color-scheme="slate"] .md-typeset .md-button--primary {
+  color: #1b2420;
+  background-color: #c9a24b;
+  border-color: #c9a24b;
+}
+.md-typeset .md-button:focus,
+.md-typeset .md-button:hover {
+  color: #1b2420;
+  background-color: #c9a24b;
+  border-color: #c9a24b;
+}
