@@ -86,15 +86,60 @@ features ship. Each item is one pull request.
 11. `feat(web): Set up a match` — players in throw order, game, legs, finish rule; quick play by default, league optional.
 12. `feat(web): Score a match on the iPad` — scoreboard, keypad, undo, bust, checkout hints, outbox.
 
+Follow-ups from the first round on the iPad (in the release 1.1 scope):
+
+- `feat(web): Drag players into throwing order` — drag and drop with pointer events instead of up/down arrows, with a
+  keyboard alternative.
+- The scoring screen gets unlimited undo (one dart per press, back to the first dart of the match, also from the match
+  summary), a layout that holds at every window size, and calm animations (count-down of the score, dart chips, 180).
+
 ### Milestone 2 — Statistics
 13. `feat(stats): Compute player statistics` — `LegStat`, aggregates, endpoints.
 14. `feat(web): Show each player's statistics and trends` — profile, uPlot charts loaded on demand.
 15. `feat(web): Review finished matches` — history and match summary.
 16. `feat(web): Show league standings` — only for groups that use leagues.
 
-### Milestone 3 — Make it outstanding
+### Milestone 3 — Faster entry and watching along
+17. `feat(web): Enter any dart with one tap` — a third entry mode next to Board and Total.
+18. `feat(api): Let players follow a live match` — change feed and permissions for watching.
+19. `feat(web): Watch a live match on a big screen` — spectator view.
+
+#### One-tap entry
+Board needs two taps for a double or treble (modifier, then number) and Total enters three darts at once. The
+one-tap pad shows every possible dart as its own key, so each dart is exactly one tap:
+
+- 20 singles, 20 doubles, 20 trebles, 25, Bull and Miss: 63 keys. In landscape a 3 × 21 grid (singles, doubles,
+  trebles in rows, numbers in columns, bull keys and Miss at the end); in portrait the rows wrap into a 6 × 11 grid.
+- Doubles and trebles are tinted differently from singles (subtle, not dartboard red and green) and keep the
+  letter prefix (D16, T20) so they can be told apart without colour.
+- Keys are about 50 px on a 1024 px wide iPad, the smallest size we accept for this mode; the score panel shrinks
+  to make room. On screens too small for 63 keys the mode is not offered.
+- Same engine, undo, chips and outbox as the other modes; only the input component is new. The chosen mode is
+  remembered per device.
+
+#### Spectator mode
+A view for a big screen (a PC or TV next to the board) so the waiting players and others can follow the match.
+
+- **Who may watch:** only users who play in the match. The API checks that the signed-in user's player has a seat
+  in it; everyone else gets 403. (Writing turns stays open to any signed-in user for now; restricting it to the
+  match's players is part of this change.)
+- **Signing in on a second device works already:** Django stores one session per browser, so the same user can be
+  signed in on the iPad and on the PC at once. Signing out on one does not sign out the other.
+- **Live updates:** every change to a match bumps a version number. The spectator polls
+  `GET /matches/{id}/live?since=<version>` once a second; the server answers `304 Not Modified` when nothing
+  changed, so the poll costs one small indexed query. This works with the current gunicorn setup (no long-lived
+  connections) and a one-second delay is fine for watching darts. Server-sent events can replace polling later
+  without changing the view.
+- **The view** (`/app/match/{id}/watch`, opened from a "Watch on another screen" link on the scoring screen and
+  from Home for live matches): read-only, no keypad, sized for a TV across the room. All players' remaining scores
+  side by side with the active one highlighted, the darts of the current turn, the checkout suggestion, legs and
+  sets, averages, and the last few turns per player. Bust, leg won, 180 and match won get the same moments as on
+  the scoreboard. It keeps the screen awake where the browser allows and switches to the next match those players
+  start (Rematch) by itself.
+- **Day or pub colours** follow the screen's setting like the rest of the app.
+
+### Milestone 4 — Make it outstanding
 - Installable app with an offline shell (PWA); WebKit end-to-end suite and bundle-size gate in CI.
-- A TV view at `/live/<match>` that updates as darts are entered.
 - Guests, Cricket and Around the Clock; seasons; achievements; computer opponents; an optional caller voice; CSV/JSON export.
 - Remove django-unicorn, Bootstrap, jQuery, Font Awesome and the old templates; drop the legacy tables.
 
