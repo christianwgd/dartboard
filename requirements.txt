@@ -4,6 +4,6 @@ django-bootstrap5==25.3
 django-bootstrap-modal-forms==3.0.5
 requests==2.33.0
 django-unicorn==0.67.0
-gunicorn==23.0.0
+gunicorn==27.0.1
 whitenoise==6.9.0
 django-ninja==1.8.0
