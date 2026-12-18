@@ -22,3 +22,4 @@ lint.ignore = [
 "__init__.py" = ["E501"]
 "**/migrations/*.py" = ["E501"]
 "api/schemas.py" = ["N815"]  # camelCase field names are the JSON contract
+"tests.py" = ["S101"]
