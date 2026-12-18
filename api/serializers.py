@@ -34,6 +34,7 @@ def player_out(player, urls=None):
         nickname=player.nickname,
         displayName=display_name(player),
         avatarUrl=urls.get(player.user_id),
+        isActive=player.user.is_active,
     )
 
 
@@ -97,6 +98,7 @@ def _summary_fields(match, urls):
         'createdAt': match.created_at,
         'finishedAt': match.finished_at,
         'winnerPlayerId': match.winner_id,
+        'createdById': match.created_by_id,
         'players': [
             MatchPlayerOut(
                 seat=mp.seat, playerId=mp.player_id, displayName=display_name(mp.player),

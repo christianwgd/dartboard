@@ -121,18 +121,20 @@ class MeTest(ApiTestCase):
             'lastName': self.user.last_name,
             'isStaff': True,
             'player': {
-                'id': self.player.pk, 'nickname': 'Zed', 'displayName': 'Zed', 'avatarUrl': None,
+                'id': self.player.pk, 'nickname': 'Zed', 'displayName': 'Zed', 'avatarUrl': None, 'isActive': True,
             },
         })
 
     def test_me_without_player(self):
         user = self.make_user()
         self.client.force_login(user)
-        self.assertIsNone(self.client.get(f'{BASE}/me').json()['player'])
+        # The first superuser of a fresh install has no player yet; /me adds one.
+        player = self.client.get(f'{BASE}/me').json()['player']
+        self.assertEqual(player['id'], Player.objects.get(user=user).pk)
         response = self.client.patch(
             f'{BASE}/me/player', {'nickname': 'x'}, content_type='application/json',
         )
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 200)
 
     def test_patch_nickname(self):
         cases = [
@@ -336,6 +338,7 @@ class MatchCreateTest(MatchApiTestCase):
         self.assertEqual((leg['index'], leg['setNo'], leg['ord'], leg['starterSeat']), (0, None, 1, 0))
         self.assertEqual(leg['turns'], [])
         self.assertEqual(Match.objects.get().created_by, self.user)
+        self.assertEqual(match['createdById'], self.user.pk)
 
     def test_league_match(self):
         league = League.objects.create(name='Pub')

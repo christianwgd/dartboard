@@ -18,6 +18,8 @@ from api.serializers import (
     avatar_urls, display_name, detail_queryset, league_out, match_out, match_summaries_out, me_out, player_out,
     summary_queryset,
 )
+from api import people
+from api.people import ensure_player
 from games import services, stats, x01
 from games.models import Match
 from player.models import League, Player
@@ -38,6 +40,9 @@ def _csrf_failure(request):
     session auth checks the token itself. Unauthenticated POSTs must do the same.
     """
     return CsrfViewMiddleware(lambda r: None).process_view(request, None, (), {})
+
+
+people.register(api)
 
 
 def _current_player(user):
@@ -76,6 +81,7 @@ def logout_view(request):
 
 @api.get('/me', response={200: MeOut, 401: ErrorOut}, tags=['me'], operation_id='me')
 def me(request):
+    ensure_player(request.user)  # a fresh install's first superuser has no player yet
     return me_out(request.user)
 
 
@@ -84,9 +90,7 @@ def me(request):
     tags=['me'], operation_id='me_player_update',
 )
 def update_my_player(request, payload: PlayerPatchIn):
-    player = _current_player(request.user)
-    if player is None:
-        return Status(404, ErrorOut(detail='Not Found'))
+    player = ensure_player(request.user)
     if 'nickname' in payload.model_fields_set:
         player.nickname = (payload.nickname or '').strip() or None
         player.save(update_fields=['nickname'])
@@ -96,8 +100,12 @@ def update_my_player(request, payload: PlayerPatchIn):
 # Players
 
 @api.get('/players', response={200: list[PlayerOut], 401: ErrorOut}, tags=['players'], operation_id='players_list')
-def list_players(request):
-    players = list(Player.objects.select_related('user'))
+def list_players(request, includeInactive: bool = False):
+    """Active players by display name. Staff can add `includeInactive=true` to also get deactivated ones."""
+    players = Player.objects.select_related('user')
+    if not (includeInactive and request.user.is_staff):
+        players = players.filter(user__is_active=True)
+    players = list(players)
     urls = avatar_urls(p.user for p in players)
     players.sort(key=lambda p: (display_name(p).casefold(), p.pk))
     return Status(200, [player_out(p, urls) for p in players])

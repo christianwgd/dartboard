@@ -13,7 +13,7 @@ const me: Me = {
 	firstName: 'Samuel',
 	lastName: 'Miller',
 	isStaff: false,
-	player: { id: 7, displayName: 'Sammy', nickname: 'Sammy', avatarUrl: null }
+	player: { id: 7, displayName: 'Sammy', nickname: 'Sammy', avatarUrl: null, isActive: true }
 };
 
 function json(body: unknown, status = 200) {
