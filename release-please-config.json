@@ -1,4 +1,6 @@
 {
+  "pull-request-header": "This PR prepares the next release. Merging it tags the version and publishes the Docker image.",
+  "pull-request-footer": "The notes are collected from the merged pull requests.",
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "bootstrap-sha": "82949ed29de5f7c522eb931391e0f9500bbd5f7b",
   "release-type": "simple",
