@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '#lib/api/default.ts';
 	import { createMatch } from '#lib/api/matches.ts';
@@ -14,6 +14,7 @@
 		MAX_PLAYERS,
 		MAX_SETS,
 		defaultSetup,
+		dropIndex,
 		initialOrder,
 		move,
 		nonMembers,
@@ -21,6 +22,7 @@
 		restore,
 		save,
 		shuffle,
+		slot,
 		toBody,
 		toggle
 	} from '#lib/setup.ts';
@@ -98,6 +100,157 @@
 		return ['1st', '2nd', '3rd'][n - 1] ?? `${n}th`;
 	}
 
+	// Throwing order: drag by the handle (pointer events) or use the keyboard.
+	interface Hold {
+		id: number;
+		from: number;
+		to: number;
+		dy: number;
+		mode: 'pointer' | 'key' | 'settle';
+	}
+
+	let hold = $state<Hold | null>(null);
+	let announcement = $state('');
+	let rowHeight = 0;
+	let startY = 0;
+	let pendingY = 0;
+	let frame = 0;
+	let settleTimer = 0;
+	let listEl = $state<HTMLOListElement>();
+
+	function nameOf(id: number): string {
+		return byId.get(id)?.displayName ?? 'Player';
+	}
+
+	function reduced(): boolean {
+		return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	}
+
+	function announce(id: number, to: number) {
+		announcement = `${nameOf(id)}, position ${to + 1} of ${setup.order.length}`;
+	}
+
+	function lift(id: number, mode: 'pointer' | 'key') {
+		const from = setup.order.indexOf(id);
+		const row = listEl?.children[from] as HTMLElement | undefined;
+		if (from === -1 || !row) return false;
+		rowHeight = row.offsetHeight;
+		hold = { id, from, to: from, dy: 0, mode };
+		announce(id, from);
+		return true;
+	}
+
+	function shiftOf(i: number): number {
+		if (!hold) return 0;
+		if (i === hold.from) return hold.dy;
+		return (slot(i, hold.from, hold.to) - i) * rowHeight;
+	}
+
+	function shownAt(i: number): number {
+		return hold ? slot(i, hold.from, hold.to) + 1 : i + 1;
+	}
+
+	async function land(handle?: HTMLElement | null) {
+		const held = hold;
+		if (!held) return;
+		setup.order = move(setup.order, held.from, held.to);
+		hold = null;
+		await tick();
+		handle?.focus({ preventScroll: true });
+	}
+
+	function drop(handle: HTMLElement) {
+		const held = hold;
+		if (!held) return;
+		if (held.from === held.to || reduced()) {
+			void land(handle);
+			return;
+		}
+		// Settle into the slot, then commit the new order.
+		hold = { ...held, dy: (held.to - held.from) * rowHeight, mode: 'settle' };
+		clearTimeout(settleTimer);
+		settleTimer = window.setTimeout(() => void land(handle), 170);
+	}
+
+	function cancel(handle?: HTMLElement | null) {
+		cancelAnimationFrame(frame);
+		frame = 0;
+		if (!hold) return;
+		announcement = `${nameOf(hold.id)} stays in position ${hold.from + 1}`;
+		hold = null;
+		handle?.focus({ preventScroll: true });
+	}
+
+	function onGripDown(event: PointerEvent, id: number) {
+		if (hold || (event.pointerType === 'mouse' && event.button !== 0)) return;
+		if (!lift(id, 'pointer')) return;
+		const handle = event.currentTarget as HTMLElement;
+		handle.setPointerCapture(event.pointerId);
+		startY = event.clientY;
+		pendingY = event.clientY;
+		event.preventDefault();
+	}
+
+	function onGripMove(event: PointerEvent) {
+		if (hold?.mode !== 'pointer') return;
+		pendingY = event.clientY;
+		if (frame) return;
+		frame = requestAnimationFrame(() => {
+			frame = 0;
+			if (hold?.mode !== 'pointer') return;
+			const last = setup.order.length - 1;
+			const dy = Math.min(last - hold.from, Math.max(-hold.from, (pendingY - startY) / rowHeight));
+			const to = dropIndex(hold.from, dy * rowHeight, rowHeight, setup.order.length);
+			if (to !== hold.to) announce(hold.id, to);
+			hold = { ...hold, dy: dy * rowHeight, to };
+		});
+	}
+
+	function onGripUp(event: PointerEvent) {
+		if (hold?.mode !== 'pointer') return;
+		cancelAnimationFrame(frame);
+		frame = 0;
+		drop(event.currentTarget as HTMLElement);
+	}
+
+	function onGripKey(event: KeyboardEvent, id: number) {
+		const handle = event.currentTarget as HTMLElement;
+		if (hold && hold.mode !== 'key') return;
+		const confirm = event.key === 'Enter' || event.key === ' ';
+		if (!hold) {
+			if (!confirm) return;
+			event.preventDefault();
+			lift(id, 'key');
+			return;
+		}
+		if (confirm) {
+			event.preventDefault();
+			drop(handle);
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			cancel(handle);
+		} else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+			event.preventDefault();
+			const to = Math.min(
+				setup.order.length - 1,
+				Math.max(0, hold.to + (event.key === 'ArrowUp' ? -1 : 1))
+			);
+			if (to === hold.to) return;
+			hold = { ...hold, to, dy: (to - hold.from) * rowHeight };
+			announce(hold.id, to);
+		}
+	}
+
+	function onGripBlur() {
+		// Losing focus while keyboard-reordering drops the pick-up without changing anything.
+		if (hold?.mode === 'key') cancel();
+	}
+
+	function shuffleOrder() {
+		setup.order = shuffle(setup.order);
+		announcement = 'Throwing order shuffled';
+	}
+
 	async function start() {
 		if (lacking || starting) return;
 		starting = true;
@@ -172,44 +325,50 @@
 				{#if setup.order.length > 1}
 					<div class="order-head">
 						<h3>Throwing order</h3>
-						<button
-							type="button"
-							class="btn small"
-							onclick={() => (setup.order = shuffle(setup.order))}
-						>
-							Shuffle order
-						</button>
+						<button type="button" class="btn small" onclick={shuffleOrder}> Shuffle order </button>
 					</div>
-					<ol class="order-list">
+					<ol class="order-list" bind:this={listEl}>
 						{#each setup.order as id, i (id)}
-							<li>
-								<span class="num n">{i + 1}</span>
-								<span class="nm">{byId.get(id)?.displayName ?? 'Player'}</span>
+							{@const active = hold?.id === id}
+							<li
+								class:held={active}
+								class:settling={active && hold?.mode === 'settle'}
+								class:moving={hold !== null && !active}
+								style:transform={hold
+									? active
+										? `translateY(${shiftOf(i)}px) scale(1.02)`
+										: `translateY(${shiftOf(i)}px)`
+									: null}
+							>
 								<button
 									type="button"
-									class="nudge"
-									aria-label="Throw earlier: {byId.get(id)?.displayName}"
-									disabled={i === 0}
-									onclick={() => (setup.order = move(setup.order, id, -1))}
+									class="grip"
+									aria-label="Reorder {nameOf(id)}, position {i + 1} of {setup.order.length}"
+									aria-pressed={active && hold?.mode === 'key'}
+									aria-describedby="order-help"
+									onpointerdown={(e) => onGripDown(e, id)}
+									onpointermove={onGripMove}
+									onpointerup={onGripUp}
+									onpointercancel={() => cancel()}
+									onkeydown={(e) => onGripKey(e, id)}
+									onblur={onGripBlur}
 								>
 									<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-										<path d="M6 15l6-6 6 6" />
+										<circle cx="9" cy="6" r="1.8" /><circle cx="15" cy="6" r="1.8" />
+										<circle cx="9" cy="12" r="1.8" /><circle cx="15" cy="12" r="1.8" />
+										<circle cx="9" cy="18" r="1.8" /><circle cx="15" cy="18" r="1.8" />
 									</svg>
 								</button>
-								<button
-									type="button"
-									class="nudge"
-									aria-label="Throw later: {byId.get(id)?.displayName}"
-									disabled={i === setup.order.length - 1}
-									onclick={() => (setup.order = move(setup.order, id, 1))}
-								>
-									<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-										<path d="M6 9l6 6 6-6" />
-									</svg>
-								</button>
+								<span class="num n" aria-hidden="true">{shownAt(i)}</span>
+								<span class="nm">{nameOf(id)}</span>
 							</li>
 						{/each}
 					</ol>
+					<p id="order-help" class="order-help">
+						Drag the handle to reorder. With a keyboard, press Space to pick up, the arrow keys to
+						move, Space to drop and Escape to cancel.
+					</p>
+					<p class="sr" aria-live="assertive" role="status">{announcement}</p>
 				{/if}
 			</section>
 
@@ -511,11 +670,60 @@
 	}
 
 	.order-list li {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
 		min-height: 60px;
 		border-bottom: 1px solid var(--line);
+		background: var(--slate);
+		user-select: none;
+		-webkit-user-select: none;
+	}
+
+	.order-list li.moving {
+		transition: transform 150ms ease;
+	}
+
+	.order-list li.held {
+		z-index: 2;
+		border-radius: var(--radius-key);
+		box-shadow: 0 10px 24px rgb(0 0 0 / 0.4);
+		background: var(--slate-2);
+	}
+
+	.order-list li.settling {
+		transition: transform 150ms ease;
+	}
+
+	.grip {
+		flex: none;
+		width: 52px;
+		height: 56px;
+		padding: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: 0;
+		border-radius: var(--radius-key);
+		background: transparent;
+		color: var(--muted);
+		cursor: grab;
+		touch-action: none;
+	}
+
+	.grip svg {
+		fill: currentColor;
+	}
+
+	.held .grip {
+		color: var(--brass);
+		cursor: grabbing;
+	}
+
+	.grip:focus-visible {
+		outline: 3px solid var(--brass);
+		outline-offset: -3px;
 	}
 
 	.n {
@@ -534,34 +742,17 @@
 		font-size: 1.1875rem;
 	}
 
-	.nudge {
-		width: 56px;
-		height: 52px;
-		padding: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		border: 2px solid var(--line);
-		border-radius: var(--radius-key);
-		background: transparent;
-		cursor: pointer;
+	.order-help {
+		margin-top: var(--space-2);
+		color: var(--muted);
+		font-size: 0.9375rem;
 	}
 
-	.nudge svg {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2.5;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-
-	.nudge[disabled] {
-		opacity: 0.35;
-		cursor: not-allowed;
-	}
-
-	.nudge:active:not([disabled]) {
-		background: var(--slate-2);
+	@media (prefers-reduced-motion: reduce) {
+		.order-list li.moving,
+		.order-list li.settling {
+			transition: none;
+		}
 	}
 
 	/* Rules */

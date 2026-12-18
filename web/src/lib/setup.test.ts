@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	defaultSetup,
+	dropIndex,
 	initialOrder,
 	move,
 	nonMembers,
@@ -8,6 +9,7 @@ import {
 	restore,
 	save,
 	shuffle,
+	slot,
 	toBody,
 	toggle
 } from './setup.ts';
@@ -36,13 +38,57 @@ describe('toggle', () => {
 
 describe('move', () => {
 	it.each([
-		[[1, 2, 3], 2, -1, [2, 1, 3]],
-		[[1, 2, 3], 2, 1, [1, 3, 2]],
-		[[1, 2, 3], 1, -1, [1, 2, 3]],
-		[[1, 2, 3], 3, 1, [1, 2, 3]],
-		[[1, 2, 3], 9, 1, [1, 2, 3]]
-	] as const)('%j %j %j', (order, id, step, expected) => {
-		expect(move(order, id, step)).toEqual(expected);
+		[[1, 2, 3], 1, 0, [2, 1, 3]],
+		[[1, 2, 3], 1, 2, [1, 3, 2]],
+		[[1, 2, 3, 4], 0, 3, [2, 3, 4, 1]],
+		[[1, 2, 3, 4], 3, 0, [4, 1, 2, 3]],
+		[[1, 2, 3], 1, 1, [1, 2, 3]],
+		[[1, 2, 3], 0, 9, [2, 3, 1]],
+		[[1, 2, 3], 2, -4, [3, 1, 2]],
+		[[1, 2, 3], 5, 0, [1, 2, 3]],
+		[[1, 2, 3], -1, 0, [1, 2, 3]],
+		[[], 0, 0, []]
+	])('%j from %j to %j', (order, from, to, expected) => {
+		const copy = [...order];
+		expect(move(order, from, to)).toEqual(expected);
+		expect(order).toEqual(copy);
+	});
+});
+
+describe('dropIndex', () => {
+	it.each([
+		[1, 0, 60, 4, 1],
+		[1, 29, 60, 4, 1],
+		[1, 31, 60, 4, 2],
+		[1, -31, 60, 4, 0],
+		[1, 500, 60, 4, 3],
+		[2, -500, 60, 4, 0],
+		[0, 130, 60, 4, 2],
+		[1, 100, 0, 4, 1]
+	])('from %j dy %j h %j of %j', (from, dy, h, count, expected) => {
+		expect(dropIndex(from, dy, h, count)).toBe(expected);
+	});
+});
+
+describe('slot', () => {
+	it.each([
+		// row 1 dragged down to 3 in four rows
+		[[0, 1, 2, 3], 1, 3, [0, 3, 1, 2]],
+		// row 2 dragged up to 0
+		[[0, 1, 2, 3], 2, 0, [1, 2, 0, 3]],
+		[[0, 1, 2, 3], 1, 1, [0, 1, 2, 3]]
+	])('rows %j from %j to %j', (rows, from, to, expected) => {
+		expect(rows.map((i) => slot(i, from, to))).toEqual(expected);
+	});
+
+	it('agrees with move', () => {
+		const order = ['a', 'b', 'c', 'd', 'e'];
+		for (let from = 0; from < 5; from++) {
+			for (let to = 0; to < 5; to++) {
+				const result = move(order, from, to);
+				order.forEach((x, i) => expect(result[slot(i, from, to)]).toBe(x));
+			}
+		}
 	});
 });
 
