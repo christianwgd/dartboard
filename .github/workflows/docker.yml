@@ -33,7 +33,7 @@ jobs:
       IS_PR: ${{ github.event_name == 'pull_request' }}
       IS_RELEASE: ${{ inputs.version != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Releases build exactly the tagged commit, not whatever main points to now
           ref: ${{ inputs.ref || github.sha }}
