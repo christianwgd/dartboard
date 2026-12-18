@@ -2,7 +2,7 @@
 // match-wide figures the scoreboard shows. No rules live here: everything goes through the engine.
 import type { MatchOut, TurnOut } from '#lib/api/matches.ts';
 import { replay, type Turn } from '#lib/engine/match.ts';
-import { applyTurn, legStarter, matchState, type X01Config } from '#lib/engine/x01.ts';
+import { applyTurn, legStarter, matchState, type Dart, type X01Config } from '#lib/engine/x01.ts';
 import type { Op } from './outbox.ts';
 
 /** A committed turn with the id the server knows it by. */
@@ -84,6 +84,15 @@ export function applyQueue(
 	return { turns, ops: kept, dropped };
 }
 
+/** The turn a seat threw last, for checking it was entered correctly. */
+export interface LastTurn {
+	/** Points it scored; 0 for a bust. */
+	scored: number;
+	isBust: boolean;
+	/** Empty when the turn was entered as a total. */
+	darts: readonly Dart[];
+}
+
 export interface SeatStats {
 	points: number;
 	darts: number;
@@ -93,6 +102,8 @@ export interface SeatStats {
 	/** Score left before the checkout turn, or null with no checkout. */
 	bestCheckout: number | null;
 	legsWon: number;
+	/** Null before the seat's first turn. Carries over into the next leg. */
+	last: LastTurn | null;
 }
 
 /** Match-wide figures per seat. A quick-entry total counts as three darts, a bust as zero points. */
@@ -103,7 +114,8 @@ export function matchStats(config: X01Config, seats: number, turns: readonly Tur
 		average: 0,
 		highestTurn: 0,
 		bestCheckout: null,
-		legsWon: 0
+		legsWon: 0,
+		last: null
 	}));
 	const remaining = new Array<number>(seats).fill(config.start);
 	const winners: number[] = [];
@@ -120,6 +132,7 @@ export function matchStats(config: X01Config, seats: number, turns: readonly Tur
 		s.points += scored;
 		s.darts += turn.total !== undefined ? 3 : turn.darts.length;
 		s.highestTurn = Math.max(s.highestTurn, scored);
+		s.last = { scored, isBust: r.isBust, darts: turn.darts ?? [] };
 		remaining[seat] = r.remainingAfter;
 		if (r.isCheckout) {
 			s.legsWon++;

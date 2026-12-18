@@ -370,8 +370,12 @@ describe('undo after a reload', () => {
 	});
 
 	it('drops saved darts that no longer fit', () => {
-		expect(restorePending([S(20), S(20), S(20)], 101, config)).toEqual([]);
+		expect(restorePending([D(20), D(20), D(20), S(1)], 101, config)).toEqual([]);
 		expect(restorePending([S(20), S(5)], 101, config)).toEqual([S(20), S(5)]);
 		expect(restorePending([], 101, config)).toEqual([]);
+	});
+
+	it('keeps a complete turn that was not confirmed yet', () => {
+		expect(restorePending([S(20), S(20), S(20)], 101, config)).toHaveLength(3);
 	});
 });
