@@ -30,7 +30,12 @@ class IndexTest(TestCase):
         response = self.client.get(reverse('home'))
         # Should be redirected to log in
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, f"{reverse('login')}?next=/")
+        self.assertEqual(response.url, f"{reverse('login')}?next=/classic/")
+
+    def test_root_opens_new_app(self):
+        response = self.client.get('/')
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, '/app/')
 
     def test_index_authenticated(self):
         self.client.force_login(self.user)
