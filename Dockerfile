@@ -1,5 +1,21 @@
 # syntax=docker/dockerfile:1.7
 
+#########################
+# Web stage: SvelteKit   #
+#########################
+FROM node:22-alpine AS web
+
+ENV PNPM_HOME=/pnpm
+ENV PATH="$PNPM_HOME:$PATH"
+RUN corepack enable
+
+WORKDIR /web
+COPY web/package.json web/pnpm-lock.yaml web/.npmrc ./
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --store-dir /pnpm/store
+COPY web/ ./
+RUN pnpm build
+
 ############################
 # Build stage: dependencies #
 ############################
@@ -51,6 +67,7 @@ RUN groupadd --system --gid 1000 dartboard \
 WORKDIR /app
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build --chown=dartboard:dartboard /app /app
+COPY --from=web --chown=dartboard:dartboard /web/build /app/web/build
 COPY --chmod=755 docker/entrypoint.sh /entrypoint.sh
 
 USER dartboard

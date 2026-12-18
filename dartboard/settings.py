@@ -57,6 +57,12 @@ SECRET_KEY = load_secret_key()
 ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]')
 CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
+# Sessions last 90 days by default so the tablet stays signed in.
+SESSION_COOKIE_AGE = int(os.environ.get('DJANGO_SESSION_DAYS', '90')) * 24 * 60 * 60
+SESSION_COOKIE_SAMESITE = 'Lax'
+# The single-page app reads the CSRF cookie and sends it back as X-CSRFToken.
+CSRF_COOKIE_HTTPONLY = False
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -85,7 +91,9 @@ INSTALLED_APPS = [
     'django_unicorn',
     'accounts',
     'match',
+    'games',
     'player',
+    'api',
     'dartboard',
     'avatar',
     'django_bootstrap5',
@@ -140,6 +148,9 @@ MEDIA_URL = 'media/'
 # Serve uploaded media (avatars) from Django itself. Fine for a single-board home setup;
 # disable when a reverse proxy serves MEDIA_ROOT directly.
 SERVE_MEDIA = env_bool('DARTBOARD_SERVE_MEDIA', default=True)
+
+# Built SvelteKit app (web/build), served under /app/ by dartboard.views.spa.
+WEB_BUILD_DIR = Path(os.environ.get('DARTBOARD_WEB_BUILD', BASE_DIR / 'web' / 'build'))
 
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},

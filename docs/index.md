@@ -6,7 +6,8 @@ hide:
 
 <div class="hero" markdown>
 
-![Dartboard](assets/logo.svg)
+![Dartboard](assets/logo-day.svg#only-light)
+![Dartboard](assets/logo.svg#only-dark)
 
 # Dartboard
 
