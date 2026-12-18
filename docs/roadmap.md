@@ -76,7 +76,7 @@ features ship. Each item is one pull request.
 3. `feat(api): Add a typed JSON API with session login` — Django Ninja, CSRF, `me`, players, leagues, OpenAPI export, generated client.
 4. `feat(match): Store matches for any number of players with per-dart detail` — v2 models, Python X01 rules, shared vectors.
 5. `feat(match): Move existing matches to the new model` — data migration with checksums, pre-migration SQLite backup.
-6. `ci: Run all checks in one fast workflow` — `ci.yml`, Python 3.13, PR title check, PR template with the definition of done.
+6. `ci: Run all checks in one fast workflow` — `ci.yml`, Python 3.15, PR title check, PR template with the definition of done.
 
 ### Milestone 1 — Play a match
 7. `feat(web): Score X01 legs in the browser` — TypeScript engine, checkout table, test vectors.

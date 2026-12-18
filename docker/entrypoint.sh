@@ -57,7 +57,8 @@ else:
     --threads 4 \
     --worker-tmp-dir "${GUNICORN_TMP_DIR:-/dev/shm}" \
     --access-logfile - \
-    --error-logfile -
+    --error-logfile - \
+    --no-control-socket
 fi
 
 # Anything else is passed to manage.py, e.g. `docker run ... createsuperuser`
