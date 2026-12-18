@@ -10,7 +10,14 @@ import {
 } from '#lib/api/matches.ts';
 import { suggest, type Suggestion } from '#lib/engine/checkout.ts';
 import { replay, type MatchView, type Turn } from '#lib/engine/match.ts';
-import { applyTurn, isIn, MAX_DARTS, type Dart, type X01Config } from '#lib/engine/x01.ts';
+import {
+	applyTurn,
+	dartPoints,
+	isIn,
+	MAX_DARTS,
+	type Dart,
+	type X01Config
+} from '#lib/engine/x01.ts';
 import { demoMatch } from './demo.ts';
 import {
 	checkTotal,
@@ -203,6 +210,13 @@ export class Scorer {
 			this.match?.status !== 'aborted' &&
 			canUndo({ turns: this.turns, pending: this.pending })
 	);
+
+	/** Points of the turn so far, or null while a total is typed and no dart is down. */
+	turnTotal = $derived.by<number | 'Bust' | null>(() => {
+		if (this.view?.pendingResult?.isBust) return 'Bust';
+		const sum = this.pending.reduce((total, d) => total + dartPoints(d), 0);
+		return this.mode === 'board' || sum > 0 ? sum : null;
+	});
 
 	/** What to throw with the darts still in hand: a finish, or a setup for the next visit. */
 	suggestion = $derived.by<Suggestion | null>(() => {

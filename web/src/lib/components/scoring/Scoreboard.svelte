@@ -72,9 +72,15 @@
 					<dd class="num">{format(scorer.stats[active]?.average ?? 0)}</dd>
 				</div>
 				<div>
-					<dt>Darts this leg</dt>
+					<dt>Darts<span class="long">&nbsp;this leg</span></dt>
 					<dd class="num">{seatInfo.darts + view.pending.length}</dd>
 				</div>
+				{#if scorer.turnTotal !== null}
+					<div>
+						<dt>This turn</dt>
+						<dd class="num" data-testid="turn-total">{scorer.turnTotal}</dd>
+					</div>
+				{/if}
 			</dl>
 		</section>
 	{/key}
@@ -352,6 +358,18 @@
 	}
 
 	@media (max-width: 480px) {
+		.facts {
+			column-gap: var(--space-3);
+		}
+
+		.facts div {
+			gap: var(--space-1);
+		}
+
+		.long {
+			display: none;
+		}
+
 		.others li {
 			gap: var(--space-2);
 		}

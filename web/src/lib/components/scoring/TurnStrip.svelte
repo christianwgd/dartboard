@@ -7,7 +7,6 @@
 	let { scorer }: { scorer: Scorer } = $props();
 
 	let slots = $derived([0, 1, 2]);
-	let scored = $derived(scorer.pending.reduce((sum, d) => sum + dartPoints(d), 0));
 	// Alone at the board there is no row of other players to show the last turn in.
 	let ownLast = $derived(
 		scorer.seatCount === 1 && scorer.pending.length === 0 ? (scorer.stats[0]?.last ?? null) : null
@@ -48,13 +47,8 @@
 
 	{#if ownLast}
 		<LastTurn last={ownLast} />
-	{:else if scorer.mode === 'board' || scored > 0}
-		<p class="turn" class:none={scored === 0 && !scorer.complete}>
-			<span class="lead">This turn</span>
-			<span class="sum num" data-testid="turn-total">
-				{scorer.view?.pendingResult?.isBust ? 'Bust' : scored}
-			</span>
-		</p>
+	{:else if scorer.turnTotal !== null && scorer.pending.length > 0}
+		<p class="turn num" aria-label="This turn">{scorer.turnTotal}</p>
 	{/if}
 
 	{#if scorer.suggestion}
@@ -184,15 +178,11 @@
 		border: 2px dashed var(--line);
 	}
 
+	/* Only where the screen is too small for the facts line, which shows it otherwise. */
 	.turn {
-		display: flex;
+		display: var(--strip-turn, none);
 		flex: none;
-		align-items: baseline;
-		gap: var(--space-2);
 		min-width: 2.5rem;
-	}
-
-	.sum {
 		font-family: var(--font-display);
 		font-size: var(--facts-fs);
 		font-weight: 800;
@@ -251,12 +241,7 @@
 			line-height: 1.05;
 		}
 
-		.finish .lead,
-		.turn .lead {
-			display: none;
-		}
-
-		.turn.none {
+		.finish .lead {
 			display: none;
 		}
 
@@ -271,7 +256,7 @@
 		}
 
 		.out {
-			min-width: 0;
+			min-width: 34px;
 			padding: 0 3px;
 			font-size: 0.9375rem;
 		}
