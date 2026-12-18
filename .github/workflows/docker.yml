@@ -73,7 +73,7 @@ jobs:
 
       # PRs: one native amd64 build, loaded locally for the smoke test.
       - name: Build for smoke test
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
@@ -96,7 +96,7 @@ jobs:
       # main and releases: multi-arch build and push (amd64 layers come from the cache above)
       - name: Build and push
         if: env.IS_PR != 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64
