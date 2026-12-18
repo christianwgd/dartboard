@@ -5,7 +5,7 @@
   "config (kinds turn and match_state; missing keys use defaults): {\"start\": 501, \"in_rule\": \"straight\"|\"double\", \"out_rule\": \"straight\"|\"double\"|\"master\", \"legs_to_win\": 1, \"sets_to_win\": null}. Defaults: start 501, in straight, out double.",
   "A dart is [segment, multiplier]: segment 0 (miss, multiplier 0), 1-20 or 25 (bull; 25 = single bull, multiplier 2 = double bull 50); multiplier 1 single, 2 double, 3 treble (not for the bull).",
   "expected is {\"error\": true} when the input must be rejected (Python: ValueError, TypeScript: throw); otherwise it is the result described per kind.",
-  "kind \"turn\": apply one turn. input {\"remaining\": int, and either \"total\": int (quick entry, darts unknown) or \"darts\": [[segment, multiplier], ...] (1 to 3)}. expected {\"remaining_after\": int, \"is_bust\": bool, \"is_checkout\": bool}. A bust leaves remaining_after equal to remaining. Double-in: remaining equal to start means the player is not in yet; with total-only input the player is assumed to be in. Darts after a checkout or a bust are an error. Impossible totals (>180 and 163, 166, 169, 172, 173, 175, 176, 178, 179) are an error.",
+  "kind \"turn\": apply one turn. input {\"remaining\": int, and either \"total\": int (quick entry, darts unknown) or \"darts\": [[segment, multiplier], ...] (1 to 3)}. expected {\"remaining_after\": int, \"is_bust\": bool, \"is_checkout\": bool}. A bust leaves remaining_after equal to remaining. Double-in: remaining equal to start means the player is not in yet; with total-only input the player is assumed to be in. Darts after a checkout or a bust are an error. A total that ends the leg must be a possible finish under the out rule (double out: at most 170 and not 159, 162, 163, 165, 166, 168 or 169), otherwise it is an error. Impossible totals (>180 and 163, 166, 169, 172, 173, 175, 176, 178, 179) are an error.",
   "kind \"leg_starter\": seat that throws first in a leg. input {\"leg_index\": int (0-based over the whole match), \"num_players\": int, \"first_starter\": int (optional, default 0)}. expected {\"seat\": int}.",
   "kind \"leg_winner\": input {\"turns\": [[seat, is_checkout], ...]} in play order. expected {\"seat\": int|null} (seat of the first checkout, null while the leg is open).",
   "kind \"match_state\": input {\"num_players\": 1-8, \"leg_winners\": [seat, ...]} in play order, one entry per finished leg. expected {\"legs\": [per seat, in the current set; without sets the legs of the match], \"sets\": [per seat], \"winner\": int|null}. When a set is won legs reset to 0, except when that set decides the match."
@@ -119,6 +119,16 @@
   {"name": "unknown seat", "kind": "match_state", "config": {"legs_to_win": 2}, "input": {"num_players": 2, "leg_winners": [2]}, "expected": {"error": true}},
   {"name": "negative seat", "kind": "match_state", "config": {"legs_to_win": 2}, "input": {"num_players": 2, "leg_winners": [-1]}, "expected": {"error": true}},
   {"name": "nine players", "kind": "match_state", "config": {"legs_to_win": 2}, "input": {"num_players": 9, "leg_winners": []}, "expected": {"error": true}},
-  {"name": "zero players", "kind": "match_state", "config": {"legs_to_win": 2}, "input": {"num_players": 0, "leg_winners": []}, "expected": {"error": true}}
+  {"name": "zero players", "kind": "match_state", "config": {"legs_to_win": 2}, "input": {"num_players": 0, "leg_winners": []}, "expected": {"error": true}},
+  {"name": "DO total 170 checks out", "kind": "turn", "config": {}, "input": {"remaining": 170, "total": 170}, "expected": {"remaining_after": 0, "is_bust": false, "is_checkout": true}},
+  {"name": "DO total 180 cannot check out", "kind": "turn", "config": {}, "input": {"remaining": 180, "total": 180}, "expected": {"error": true}},
+  {"name": "DO total 171 cannot check out", "kind": "turn", "config": {}, "input": {"remaining": 171, "total": 171}, "expected": {"error": true}},
+  {"name": "DO total 159 cannot check out", "kind": "turn", "config": {}, "input": {"remaining": 159, "total": 159}, "expected": {"error": true}},
+  {"name": "DO total 169 has no three-dart score", "kind": "turn", "config": {}, "input": {"remaining": 169, "total": 169}, "expected": {"error": true}},
+  {"name": "DO total 160 checks out", "kind": "turn", "config": {}, "input": {"remaining": 160, "total": 160}, "expected": {"remaining_after": 0, "is_bust": false, "is_checkout": true}},
+  {"name": "MO total 180 checks out with a treble", "kind": "turn", "config": {"out_rule": "master"}, "input": {"remaining": 180, "total": 180}, "expected": {"remaining_after": 0, "is_bust": false, "is_checkout": true}},
+  {"name": "MO total 179 has no three-dart score", "kind": "turn", "config": {"out_rule": "master"}, "input": {"remaining": 179, "total": 179}, "expected": {"error": true}},
+  {"name": "SO total 180 checks out", "kind": "turn", "config": {"in_rule": "straight", "out_rule": "straight"}, "input": {"remaining": 180, "total": 180}, "expected": {"remaining_after": 0, "is_bust": false, "is_checkout": true}},
+  {"name": "DO total 180 above a finish still scores", "kind": "turn", "config": {}, "input": {"remaining": 300, "total": 180}, "expected": {"remaining_after": 120, "is_bust": false, "is_checkout": false}}
  ]
 }
