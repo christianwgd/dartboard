@@ -4,7 +4,6 @@
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
 	import { Scorer } from '#lib/scoring/scorer.svelte.ts';
 	import BoardPad from './BoardPad.svelte';
-	import Counter from './Counter.svelte';
 	import DeleteMatch from './DeleteMatch.svelte';
 	import MatchSummary from './MatchSummary.svelte';
 	import Scoreboard from './Scoreboard.svelte';
@@ -170,7 +169,7 @@
 							</p>
 							<p class="sub co">
 								Checkout
-								<span class="score"><Counter value={0} from={flash.checkout} ms={600} /></span>
+								<span class="score">{flash.checkout}</span>
 							</p>
 						{:else}
 							<p class="word score">180</p>
