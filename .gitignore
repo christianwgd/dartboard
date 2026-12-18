@@ -24,3 +24,8 @@ db.*
 
 
 
+staticfiles/
+.venv/
+site/
+.secret_key
+.env.local
