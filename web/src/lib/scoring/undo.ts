@@ -69,7 +69,8 @@ export function undoOnce(hand: Hand, queue: UndoQueue, newId: () => string): Und
 
 /**
  * The darts saved for the turn in progress, if they still fit the score left. Returns the darts of
- * the turn when every one of them is valid and none ended the turn, otherwise an empty list.
+ * the turn when every one of them is valid, otherwise an empty list. The last one may have ended the
+ * turn: it then still waits to be confirmed.
  */
 export function restorePending(
 	saved: readonly Dart[],
@@ -77,9 +78,9 @@ export function restorePending(
 	config: X01Config
 ): Dart[] {
 	let current: Dart[] = [];
-	for (const d of saved) {
+	for (const [i, d] of saved.entries()) {
 		const result = enterDart(current, d, remaining, config);
-		if (result.ended !== null) return [];
+		if (result.ended !== null && i < saved.length - 1) return [];
 		current = result.darts;
 	}
 	return current;

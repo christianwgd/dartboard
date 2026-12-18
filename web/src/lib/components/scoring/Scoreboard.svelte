@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { Scorer } from '#lib/scoring/scorer.svelte.ts';
 	import Counter from './Counter.svelte';
+	import LastTurn from './LastTurn.svelte';
 	import Pips from './Pips.svelte';
 
 	let { scorer, children }: { scorer: Scorer; children: Snippet } = $props();
@@ -91,6 +92,9 @@
 					<span>Avg {format(scorer.stats[player.seat]?.average ?? 0)}</span>
 					<span>{s.darts} darts</span>
 				</span>
+				{#if scorer.stats[player.seat]?.last}
+					<LastTurn last={scorer.stats[player.seat].last!} />
+				{/if}
 				<span class="score left">
 					<Counter
 						value={s.remaining}
@@ -250,7 +254,7 @@
 	.others li {
 		display: flex;
 		align-items: center;
-		gap: var(--space-2);
+		gap: var(--space-3);
 		min-width: 0;
 		min-height: var(--row-h);
 		padding: 0 var(--pad-r) 0 var(--pad-l);
@@ -302,12 +306,19 @@
 		white-space: nowrap;
 	}
 
+	.crowd .others {
+		--last-dir: row-reverse;
+		--last-align: baseline;
+		--last-label: none;
+	}
+
 	.crowd .left {
 		font-size: var(--left-fs-crowd);
 	}
 
 	/* Five or more: two columns, name and score only. */
 	.many .others {
+		--last-darts: none;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
@@ -321,7 +332,12 @@
 	}
 
 	@media (max-width: 480px), (max-height: 500px) {
+		.others {
+			--last-darts: none;
+		}
+
 		.crowd .others {
+			--last: none;
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 
@@ -331,6 +347,16 @@
 
 		.crowd .meta,
 		.crowd .sets {
+			display: none;
+		}
+	}
+
+	@media (max-width: 480px) {
+		.others li {
+			gap: var(--space-2);
+		}
+
+		.meta {
 			display: none;
 		}
 	}

@@ -10,7 +10,7 @@ import {
 } from '#lib/api/matches.ts';
 import { checkoutRoute, type Route } from '#lib/engine/checkout.ts';
 import { replay, type MatchView, type Turn } from '#lib/engine/match.ts';
-import { applyTurn, isIn, type Dart, type X01Config } from '#lib/engine/x01.ts';
+import { applyTurn, isIn, MAX_DARTS, type Dart, type X01Config } from '#lib/engine/x01.ts';
 import { demoMatch } from './demo.ts';
 import {
 	checkTotal,
@@ -52,6 +52,8 @@ export interface Ghost {
 const BUST_MS = 1000;
 const LEG_MS = 2400;
 const MAX_MS = 700;
+/** A complete turn cannot be confirmed sooner, so a double tap on the last dart does not skip the check. */
+const CONFIRM_AFTER_MS = 350;
 
 function store(): Storage | null {
 	try {
@@ -118,6 +120,7 @@ export class Scorer {
 	change = $state.raw<Change | null>(null);
 	ghost = $state.raw<Ghost | null>(null);
 	#cueCount = 0;
+	#completedAt = 0;
 
 	#outbox: Outbox<MatchOut>;
 	#flashTimer: ReturnType<typeof setTimeout> | undefined;
@@ -175,6 +178,22 @@ export class Scorer {
 		this.config ? matchStats(this.config, this.seatCount, this.committed) : []
 	);
 
+	/** The turn is over (three darts, bust or checkout) and waits to be checked and confirmed. */
+	complete = $derived(
+		this.pending.length === MAX_DARTS ||
+			Boolean(this.view?.pendingResult?.isBust || this.view?.pendingResult?.isCheckout)
+	);
+
+	/** What confirming the complete turn leads to. */
+	nextLabel = $derived.by<string>(() => {
+		if (this.complete && this.config && this.view?.pendingResult?.isCheckout) {
+			const turn: Turn = { darts: this.pending };
+			const after = replay(this.config, this.seatCount, [...this.committed, turn]);
+			return after.matchFinished ? 'Finish match' : 'Next leg';
+		}
+		return this.seatCount === 1 ? 'Next turn' : 'Next player';
+	});
+
 	finished = $derived(Boolean(this.base?.matchFinished));
 	locked = $derived(this.finished || this.match?.status === 'aborted');
 
@@ -188,7 +207,7 @@ export class Scorer {
 	/** Suggested finish for the darts still in hand, or null. */
 	route = $derived.by<Route | null>(() => {
 		const { view, config } = this;
-		if (!view || !config || this.locked) return null;
+		if (!view || !config || this.locked || this.complete) return null;
 		const left = view.seats[view.currentSeat].liveRemaining;
 		if (view.pendingResult?.isBust || !isIn(config, left)) return null;
 		return checkoutRoute(left, view.dartsInHand, config.outRule);
@@ -324,6 +343,7 @@ export class Scorer {
 	// Input -----------------------------------------------------------------------------------
 
 	setMode(mode: InputMode) {
+		if (this.complete) return;
 		this.mode = mode;
 		this.digits = '';
 		this.selected = null;
@@ -413,6 +433,7 @@ export class Scorer {
 	#enter(d: Dart) {
 		const base = this.base;
 		if (this.locked || !base || !this.config) return;
+		if (this.complete && this.selected === null) return;
 		this.#begin();
 		const seat = base.currentSeat;
 		const liveBefore = this.view?.seats[seat].liveRemaining ?? base.seats[seat].remaining;
@@ -425,17 +446,29 @@ export class Scorer {
 		);
 		this.selected = null;
 		this.modifier = 'single';
-		if (entered.ended) {
-			this.#commit({ darts: entered.darts }, liveBefore);
-		} else {
-			this.pending = entered.darts;
-			this.#savePending();
-			const liveAfter = this.view?.seats[seat].liveRemaining ?? liveBefore;
-			this.change = { n: ++this.#cueCount, seat, from: liveBefore, to: liveAfter };
+		this.pending = entered.darts;
+		this.#savePending();
+		const liveAfter = this.view?.seats[seat].liveRemaining ?? liveBefore;
+		this.change = { n: ++this.#cueCount, seat, from: liveBefore, to: liveAfter };
+		if (!entered.ended) return;
+		this.#completedAt = Date.now();
+		const before = base.seats[seat].remaining;
+		if (entered.ended === 'bust') this.#show({ kind: 'bust', seat, remaining: before }, BUST_MS);
+		else if (entered.ended === 'darts' && before - liveAfter === 180) {
+			this.#show({ kind: 'max', seat }, MAX_MS);
 		}
 	}
 
-	#commit(input: { darts: Dart[] } | { total: number }, shown?: number) {
+	/** Confirms the complete turn: it counts, and the next player is up. */
+	next() {
+		if (this.locked || !this.complete) return;
+		if (Date.now() - this.#completedAt < CONFIRM_AFTER_MS) return;
+		this.selected = null;
+		this.modifier = 'single';
+		this.#commit({ darts: [...this.pending] });
+	}
+
+	#commit(input: { darts: Dart[] } | { total: number }) {
 		const base = this.base;
 		const config = this.config;
 		if (!base || !config) return;
@@ -460,19 +493,22 @@ export class Scorer {
 		void this.#outbox.flush();
 
 		const after = this.base;
+		const legWon = result.isCheckout && after && !after.matchFinished;
+		// Darts were counted down while they were entered, and a bust or 180 had its moment then.
+		const shown = 'darts' in input;
 		this.change =
-			result.isCheckout && after && !after.matchFinished
+			shown || legWon
 				? null
 				: {
 						n: ++this.#cueCount,
 						seat,
-						from: shown ?? before,
+						from: before,
 						to: result.remainingAfter
 					};
-		if (result.isBust) this.#show({ kind: 'bust', seat, remaining: before }, BUST_MS);
-		else if (result.isCheckout && after && !after.matchFinished) {
-			this.#show({ kind: 'leg', seat, checkout: before }, LEG_MS);
-		} else if (!result.isCheckout && turnTotal(turn, before, config) === 180) {
+		if (legWon) this.#show({ kind: 'leg', seat, checkout: before }, LEG_MS);
+		else if (shown) return;
+		else if (result.isBust) this.#show({ kind: 'bust', seat, remaining: before }, BUST_MS);
+		else if (!result.isCheckout && turnTotal(turn, before, config) === 180) {
 			this.#show({ kind: 'max', seat }, MAX_MS);
 		}
 	}

@@ -103,6 +103,7 @@
 			<div class="mode" role="group" aria-label="Input">
 				<button
 					type="button"
+					disabled={scorer.complete}
 					aria-pressed={scorer.mode === 'board'}
 					onclick={() => scorer.setMode('board')}
 				>
@@ -110,6 +111,7 @@
 				</button>
 				<button
 					type="button"
+					disabled={scorer.complete}
 					aria-pressed={scorer.mode === 'total'}
 					onclick={() => scorer.setMode('total')}
 				>
@@ -153,7 +155,9 @@
 							<p class="word score">Bust</p>
 							<p class="sub">
 								{match?.players[flash.seat].displayName} stays on {flash.remaining}.
-								{match?.players[scorer.view.currentSeat].displayName} is up.
+								{#if !scorer.complete}
+									{match?.players[scorer.view.currentSeat].displayName} is up.
+								{/if}
 							</p>
 						{:else if flash.kind === 'leg'}
 							<p class="word name score">{match?.players[flash.seat].displayName}</p>

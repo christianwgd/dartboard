@@ -1,11 +1,17 @@
 <script lang="ts">
 	import { dartLabel } from '#lib/engine/checkout.ts';
 	import { dartPoints } from '#lib/engine/x01.ts';
+	import LastTurn from './LastTurn.svelte';
 	import type { Scorer } from '#lib/scoring/scorer.svelte.ts';
 
 	let { scorer }: { scorer: Scorer } = $props();
 
 	let slots = $derived([0, 1, 2]);
+	let scored = $derived(scorer.pending.reduce((sum, d) => sum + dartPoints(d), 0));
+	// Alone at the board there is no row of other players to show the last turn in.
+	let ownLast = $derived(
+		scorer.seatCount === 1 && scorer.pending.length === 0 ? (scorer.stats[0]?.last ?? null) : null
+	);
 </script>
 
 <div class="strip">
@@ -39,6 +45,17 @@
 			</li>
 		{/each}
 	</ul>
+
+	{#if ownLast}
+		<LastTurn last={ownLast} />
+	{:else if scorer.mode === 'board' || scored > 0}
+		<p class="turn">
+			<span class="lead">This turn</span>
+			<span class="sum num" data-testid="turn-total">
+				{scorer.view?.pendingResult?.isBust ? 'Bust' : scored}
+			</span>
+		</p>
+	{/if}
 
 	{#if scorer.route}
 		<p class="finish">
@@ -160,6 +177,21 @@
 
 	.empty {
 		border: 2px dashed var(--line);
+	}
+
+	.turn {
+		display: flex;
+		flex: none;
+		align-items: baseline;
+		gap: var(--space-2);
+		min-width: 2.5rem;
+	}
+
+	.sum {
+		font-family: var(--font-display);
+		font-size: var(--facts-fs);
+		font-weight: 800;
+		line-height: 1;
 	}
 
 	.finish {

@@ -134,3 +134,29 @@ describe('matchStats', () => {
 		expect(stats[0].highestTurn).toBe(60);
 	});
 });
+
+describe('last turn', () => {
+	const last = (turns: Parameters<typeof matchStats>[2]) =>
+		matchStats(config, 2, turns).map((s) => s.last);
+
+	it('is empty before the first turn', () => {
+		expect(last([])).toEqual([null, null]);
+	});
+	it('keeps the darts and the points of the newest turn of each seat', () => {
+		const darts = [dart(20, 1), dart(5, 1), dart(1, 1)];
+		expect(last([{ total: 41 }, { darts }, { total: 20 }])).toEqual([
+			{ scored: 20, isBust: false, darts: [] },
+			{ scored: 26, isBust: false, darts }
+		]);
+	});
+	it('scores nothing for a bust', () => {
+		expect(last([{ total: 60 }, { total: 0 }, { total: 60 }])[0]).toEqual({
+			scored: 0,
+			isBust: true,
+			darts: []
+		});
+	});
+	it('still shows the checkout after the next leg has started', () => {
+		expect(last([{ total: 61 }, { total: 0 }, { total: 40 }])[0]).toMatchObject({ scored: 40 });
+	});
+});

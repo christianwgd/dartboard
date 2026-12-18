@@ -12,7 +12,7 @@
 		onpress: () => void;
 		children: Snippet;
 		label?: string;
-		kind?: 'num' | 'mod' | 'act' | 'main';
+		kind?: 'num' | 'mod' | 'act' | 'main' | 'next';
 		pressed?: boolean;
 		disabled?: boolean;
 	} = $props();
@@ -122,6 +122,19 @@
 		color: var(--slate);
 		font-family: var(--font-ui);
 		font-size: var(--act-fs);
+	}
+
+	.next {
+		background: var(--brass);
+		color: var(--slate);
+		font-family: var(--font-ui);
+	}
+
+	.next.hit,
+	.next:active {
+		transform: scale(0.98);
+		background-color: var(--brass);
+		opacity: 0.85;
 	}
 
 	.key[aria-disabled='true'] {
