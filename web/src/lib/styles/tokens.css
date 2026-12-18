@@ -6,6 +6,9 @@
 	--key: #26332d;
 	--chalk: #edebe4;
 	--brass: #c9a24b;
+	/* A setup dart, next to the red of a checkout. The same in both themes. */
+	--setup: #e3b341;
+	--on-setup: #1b2420;
 	--flight: #e2563b;
 	--sisal: #7fb069;
 	--line: #3d4d44;
