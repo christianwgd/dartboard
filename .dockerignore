@@ -16,3 +16,6 @@ docs/
 .coverage
 coverage.xml
 dartboard/localsettings.py
+web/node_modules
+web/.svelte-kit
+web/build

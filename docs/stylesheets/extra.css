@@ -1,12 +1,18 @@
+/* Pub slate: slate header, brass accents. */
 :root {
-  --md-primary-fg-color: #0f5132;
-  --md-primary-fg-color--light: #198754;
-  --md-primary-fg-color--dark: #0a3622;
-  --md-accent-fg-color: #dc3545;
+  --md-primary-fg-color: #1b2420;
+  --md-primary-fg-color--light: #26332d;
+  --md-primary-fg-color--dark: #121815;
+  --md-primary-bg-color: #edebe4;
+  --md-accent-fg-color: #8a6a1e;
+  --md-typeset-a-color: #8a6a1e;
 }
 [data-md-color-scheme="slate"] {
-  --md-primary-fg-color: #14532d;
-  --md-default-bg-color: #0f1412;
+  --md-primary-fg-color: #1b2420;
+  --md-default-bg-color: #1b2420;
+  --md-default-bg-color--light: #26332d;
+  --md-accent-fg-color: #c9a24b;
+  --md-typeset-a-color: #c9a24b;
 }
 .md-header__button.md-logo img { height: 1.8rem; }
 .hero { text-align: center; padding: 1.5rem 0 1rem; }
