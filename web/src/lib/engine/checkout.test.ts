@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutRoute, formatRoute } from './checkout.ts';
+import { formatRoute, suggest } from './checkout.ts';
+import type { OutRule } from './x01.ts';
+
+/** The finishing route, or null when there is only a setup. */
+const checkoutRoute = (n: number, darts: number, out: OutRule = 'double') => {
+	const s = suggest(n, darts, out);
+	return s?.kind === 'finish' ? s.route : null;
+};
 
 const route = (n: number, darts = 3, out: 'double' | 'master' = 'double') => {
 	const r = checkoutRoute(n, darts, out);
@@ -51,12 +58,6 @@ describe('dart limits', () => {
 			expect(checkoutRoute(n, 2)).not.toBeNull();
 		}
 	});
-	it('prefers the shortest route', () => {
-		expect(route(40, 3)).toBe('D20');
-		expect(route(100, 3)).toBe('T20 D20');
-		expect(route(100, 2)).toBe('T20 D20');
-		expect(route(100, 1)).toBeNull();
-	});
 });
 
 describe('well-known routes', () => {
@@ -66,31 +67,40 @@ describe('well-known routes', () => {
 		[164, 'T20 T18 Bull'],
 		[161, 'T20 T17 Bull'],
 		[160, 'T20 T20 D20'],
-		[158, 'T20 T20 D19'],
-		[156, 'T20 T20 D18'],
-		[152, 'T20 T20 D16'],
+		[157, 'T20 T19 D20'],
 		[150, 'T20 T18 D18'],
+		[142, 'T20 T14 D20'],
+		[141, 'T20 T19 D12'],
 		[140, 'T20 T20 D10'],
+		[139, 'T19 T14 D20'],
+		[132, 'T20 T16 D12'],
+		[129, 'T19 T16 D12'],
+		[126, 'T19 T19 D6'],
+		[125, 'Bull T17 D12'],
+		[121, 'T20 T11 D14'],
 		[120, 'T20 20 D20'],
-		[110, 'T20 Bull'],
-		[107, 'T19 Bull'],
+		[118, 'T20 18 D20'],
+		[116, 'T19 19 D20'],
+		[113, 'T19 16 D20'],
+		[101, 'T20 9 D16'],
 		[100, 'T20 D20'],
-		[98, 'T20 D19'],
+		[99, 'T19 10 D16'],
 		[97, 'T19 D20'],
 		[96, 'T20 D18'],
 		[90, 'T20 D15'],
 		[84, 'T20 D12'],
 		[82, 'Bull D16'],
 		[80, 'T20 D10'],
-		[76, 'T12 D20'],
+		[76, 'T20 D8'],
+		[70, 'T18 D8'],
 		[66, 'T10 D18'],
+		[65, '25 D20'],
+		[61, 'T15 D8'],
 		[60, '20 D20'],
 		[57, '17 D20'],
-		[50, 'Bull'],
+		[46, '6 D20'],
 		[40, 'D20'],
-		[36, 'D18'],
 		[32, 'D16'],
-		[16, 'D8'],
 		[2, 'D1']
 	])('%i is %s', (n, expected) => {
 		expect(route(n)).toBe(expected);
@@ -104,6 +114,7 @@ describe('well-known routes', () => {
 		expect(route(50, 1)).toBe('Bull');
 		expect(route(41, 1)).toBeNull();
 		expect(route(41, 2)).toBe('9 D16');
+		expect(route(101, 2)).toBe('T17 Bull');
 	});
 });
 
@@ -116,7 +127,10 @@ describe('master-out', () => {
 	});
 	it('prefers doubles when both work', () => {
 		expect(route(40, 1, 'master')).toBe('D20');
-		expect(route(6, 1, 'master')).toBe('D3');
+		for (let n = 4; n <= 40; n += 2) {
+			// 6 is the exception: a single 2 leaves 4, a single 3 leaves 3.
+			expect(route(n, 1, 'master')).toBe(n === 6 ? 'T2' : `D${n / 2}`);
+		}
 	});
 	it('every route sums to the value and ends on a double or treble', () => {
 		let found = 0;
@@ -132,5 +146,62 @@ describe('master-out', () => {
 	it('has no route for 179 and none for straight-out', () => {
 		expect(checkoutRoute(179, 3, 'master')).toBeNull();
 		expect(checkoutRoute(40, 3, 'straight')).toBeNull();
+	});
+});
+
+describe('setups', () => {
+	const setup = (n: number, darts: number) => {
+		const r = suggest(n, darts);
+		return r?.kind === 'setup' ? `${formatRoute(r.route)} leaves ${r.leaves}` : null;
+	};
+	it.each([
+		[59, 1, '19 leaves 40'],
+		[41, 1, '9 leaves 32'],
+		[60, 1, '20 leaves 40'],
+		[72, 1, 'T16 leaves 24'],
+		[5, 1, '1 leaves 4'],
+		[3, 1, '1 leaves 2'],
+		[99, 2, 'T19 10 leaves 32'],
+		[120, 2, 'T20 20 leaves 40'],
+		[169, 3, 'T20 T20 17 leaves 32']
+	])('%i with %i darts: %s', (n, darts, expected) => {
+		expect(setup(n, darts)).toBe(expected);
+	});
+
+	it.each(['double', 'master'] as const)(
+		'always has an answer up to 180 that never leaves 1 (%s out)',
+		(rule) => {
+			for (const darts of [1, 2, 3]) {
+				for (let n = 2; n <= 180; n++) {
+					const s = suggest(n, darts, rule)!;
+					expect(s.leaves).toBe(n - sum(s.route));
+					expect(s.kind === 'finish').toBe(s.leaves === 0);
+					if (s.kind === 'setup') {
+						expect(s.leaves).toBeGreaterThanOrEqual(2);
+						expect(s.route).toHaveLength(darts);
+					}
+				}
+			}
+		}
+	);
+	it('leaves a score that can be finished next visit', () => {
+		for (let n = 2; n <= 180; n++) {
+			const s = suggest(n, 1)!;
+			if (s.kind === 'setup') expect(BOGEYS).not.toContain(s.leaves);
+		}
+	});
+});
+
+describe('after each dart', () => {
+	it('the rest of the route stays the same while the darts land', () => {
+		for (let n = 2; n <= 180; n++) {
+			const [first, ...rest] = suggest(n, 3)!.route;
+			const left = n - sum([first]);
+			if (left > 0) expect(formatRoute(suggest(left, 2)!.route)).toBe(formatRoute(rest));
+		}
+	});
+	it('keeps the finish of 116 alive when the treble is missed', () => {
+		expect(route(116 - 19, 2)).toBe('T19 D20');
+		expect(route(116 - 57, 2)).toBe('19 D20');
 	});
 });

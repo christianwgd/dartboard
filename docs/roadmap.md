@@ -141,21 +141,17 @@ A view for a big screen (a PC or TV next to the board) so the waiting players an
 - **Day or pub colours** follow the screen's setting like the rest of the app.
 
 #### Better checkout suggestions
-Today's routes come from a simple cost per dart and are often not what a good player would throw: 116 gives T20, T16,
-D4 instead of T19, 19, D20. The rules need research first (published checkout charts, and the maths on choosing
-targets), then one engine feature:
+Each suggestion is the dart that needs the fewest visits to finish on average, judged by everywhere it may land and
+not only by what happens when it hits. That is why 116 starts on T19: the single 19 leaves 97, still a finish. When two
+darts are practically equal, the one on published checkout charts wins, because players know it.
 
-- **Prefer singles and big doubles.** A route with one treble beats a route with two, and it should leave a favourite
-  double (D20, D16, then others that halve well).
-- **Plan for the miss.** Judge the first dart by what is left when it lands in the single, not only when it hits. A
-  first dart whose single still leaves a finish with the darts in hand wins over one that does not.
-- **Always suggest something useful below 180.** When the score cannot be finished with the darts in hand, suggest the
-  dart that leaves a good finish for the next turn: 59 with one dart left gives single 19, which leaves D20. This is
-  shown differently from a finish, so nobody mistakes it for one.
-- **Respect the finish rule** (double, master, straight) and the number of darts left, and recalculate after each dart.
-- Tested against a table of reference routes from the research, including 116 and 59 above. It has to stay instant on
-  the old iPad, so the table is computed ahead of time.
-- Later, perhaps: a favourite double per player, taken from their own statistics.
+- **No finish left:** the suggestion becomes a setup, shown as an outline with the score it leaves: 59 with one dart
+  gives single 19 to leave 40.
+- The table covers every score up to 180 with one, two or three darts, for double and master out. It is worked out ahead
+  of time by `pnpm checkout:gen` (`web/scripts/checkout-table.mjs`), so it costs nothing on the iPad.
+- The method follows Haugh and Wang, [Play Like the Pros?](https://arxiv.org/abs/2011.11031), without the opponent's
+  score. The chart data combines four published charts.
+- Later, perhaps: a favourite double per player, taken from their own statistics, and the opponent's score.
 
 ### Milestone 4 — Make it outstanding
 - Installable app with an offline shell (PWA); WebKit end-to-end suite and bundle-size gate in CI.

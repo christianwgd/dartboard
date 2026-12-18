@@ -8,7 +8,7 @@ import {
 	undoLastTurn,
 	type MatchOut
 } from '#lib/api/matches.ts';
-import { checkoutRoute, type Route } from '#lib/engine/checkout.ts';
+import { suggest, type Suggestion } from '#lib/engine/checkout.ts';
 import { replay, type MatchView, type Turn } from '#lib/engine/match.ts';
 import { applyTurn, isIn, MAX_DARTS, type Dart, type X01Config } from '#lib/engine/x01.ts';
 import { demoMatch } from './demo.ts';
@@ -204,13 +204,13 @@ export class Scorer {
 			canUndo({ turns: this.turns, pending: this.pending })
 	);
 
-	/** Suggested finish for the darts still in hand, or null. */
-	route = $derived.by<Route | null>(() => {
+	/** What to throw with the darts still in hand: a finish, or a setup for the next visit. */
+	suggestion = $derived.by<Suggestion | null>(() => {
 		const { view, config } = this;
 		if (!view || !config || this.locked || this.complete) return null;
 		const left = view.seats[view.currentSeat].liveRemaining;
 		if (view.pendingResult?.isBust || !isIn(config, left)) return null;
-		return checkoutRoute(left, view.dartsInHand, config.outRule);
+		return suggest(left, view.dartsInHand, config.outRule);
 	});
 
 	totalCheck = $derived.by<TotalCheck>(() => {
