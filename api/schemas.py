@@ -24,6 +24,7 @@ class PlayerOut(Schema):
     nickname: Optional[str] = None
     displayName: str
     avatarUrl: Optional[str] = None
+    isActive: bool = True
 
 
 class PlayerPatchIn(Schema):
@@ -106,6 +107,7 @@ class MatchSummaryOut(Schema):
     createdAt: datetime
     finishedAt: Optional[datetime] = None
     winnerPlayerId: Optional[int] = None
+    createdById: Optional[int] = None
     players: list[MatchPlayerOut]
 
 

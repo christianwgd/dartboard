@@ -36,7 +36,7 @@ class Match(models.Model):
         return f'{self.get_mode_display()} ({when})'
 
     league = models.ForeignKey(
-        League, verbose_name=_('League'), on_delete=models.CASCADE,
+        League, verbose_name=_('League'), on_delete=models.SET_NULL,
         null=True, blank=True, related_name='games',
         help_text=_('Leave empty for a friendly match.'),
     )

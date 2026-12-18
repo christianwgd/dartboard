@@ -4,7 +4,7 @@ Dartboard has a JSON API under `/api/v1/`. The new web app is its main client, a
 way the scoreboard talks to the server. It is built with [Django Ninja](https://django-ninja.dev/);
 requests and responses are typed with Pydantic schemas.
 
-The API covers signing in, the current user, players, leagues, matches (creating them and
+The API covers signing in, the current user, players and their accounts, leagues, matches (creating them and
 recording turns from the scoreboard) and statistics.
 
 ## Authentication
@@ -37,20 +37,71 @@ Sessions last 90 days. Set `DJANGO_SESSION_DAYS` to change that (see [Configurat
 | --- | --- |
 | `GET /auth/csrf` | Set the CSRF cookie and return the token |
 | `POST /auth/login`, `POST /auth/logout` | Start and end a session |
-| `GET /me` | The signed-in user and their player |
+| `GET /me` | The signed-in user and their player (a user without a player gets one) |
 | `PATCH /me/player` | Change your own nickname |
-| `GET /players`, `GET /players/{id}` | Players, ordered by display name |
+| `POST /me/password` | Change your own password |
+| `GET /players`, `GET /players/{id}` | Active players, ordered by display name |
+| `POST /players` | Add a player, with or without a way to sign in |
+| `GET /players/{id}/profile` | A player with account details and what you may do with them |
+| `PATCH /players/{id}` | Change first name, last name and nickname |
+| `POST /players/{id}/login` | Give a player without sign-in a username and password (staff) |
+| `PUT /players/{id}/password` | Set a new password for another player (staff) |
+| `PUT /players/{id}/active` | Deactivate or reactivate a player (staff) |
+| `DELETE /players/{id}` | Delete a player who has no matches (staff) |
+| `POST /players/{id}/avatar`, `DELETE /players/{id}/avatar` | Upload or remove a picture |
 | `GET /leagues`, `GET /leagues/{id}` | Leagues with player ids, manager ids and whether you manage them |
+| `POST /leagues` | Create a league; you become its manager |
+| `PATCH /leagues/{id}`, `DELETE /leagues/{id}` | Rename, set members and managers, delete (managers and staff) |
 | `POST /matches` | Start a match (quick play, or in a league) |
 | `GET /matches`, `GET /matches/{id}` | Match list (summaries) and a full match with legs, turns and darts |
 | `POST /matches/{id}/turns` | Record a turn (idempotent) |
 | `DELETE /matches/{id}/turns/last` | Undo the last turn |
 | `POST /matches/{id}/abort` | Abort a live match |
+| `DELETE /matches/{id}` | Delete a mistaken match (staff or whoever started it) |
 | `GET /stats/players/{id}` | A player's totals and last 20 matches |
 | `GET /stats/players/{id}/trend` | A player's average, first-9 average or checkout % over time |
 | `GET /stats/head-to-head` | Two players against each other |
 
 Player display names are the nickname, else the first name, else the username.
+
+## Players, leagues and accounts
+
+Every player is a user account. There are two kinds:
+
+- **Without sign-in** (`POST /players` with just `firstName`, optional `lastName` and `nickname`): the user gets a
+  generated username and no usable password. Any signed-in user may add one, so a visiting friend can join in a
+  few seconds.
+- **With sign-in** (`username` and `password` as well): staff only. The password must pass the validators of
+  `AUTH_PASSWORD_VALIDATORS` (length, not too common, not only digits, not like the name). The API never
+  creates staff or superusers.
+
+Who may do what:
+
+| Action | Allowed |
+| --- | --- |
+| Edit names | staff for anyone; every user for themselves and for players without sign-in |
+| Give a player a sign-in, set a password for someone else | staff (never for a superuser or yourself) |
+| Deactivate, reactivate, delete | staff, never yourself and never a superuser |
+| Change or remove a picture | yourself and staff |
+| Change a league | managers of that league and staff |
+| Delete a match | staff and the user who started it |
+
+`GET /players/{id}/profile` returns the account details with `canEdit`, `canSetLogin`, `canSetPassword`,
+`canDeactivate`, `canDelete` and `canChangeAvatar`, so a client only shows what the signed-in user may do. The
+server checks every request regardless.
+
+Deactivated players cannot sign in and disappear from `GET /players`; staff get them back with
+`?includeInactive=true`. Their matches and statistics stay. A player who has played matches cannot be deleted
+(`409`; deactivate them instead). A new league has the creator as manager and member; managers are always
+members and a league keeps at least one manager. Deleting a league keeps its matches, which then count as
+quick play.
+
+Pictures are sent as `multipart/form-data` (field `file`): JPEG, PNG, GIF or WebP, up to 5 MB. The server decodes
+the image, scales it down to 512 px and stores a PNG; anything that is not an image is refused. Changing your
+own password needs the current one and keeps you signed in. Passwords are never returned or logged.
+
+Errors for these endpoints are always `{"detail": "..."}` with a plain message: `400` for input that is not
+valid, `403` for something you may not do, `409` when the state does not allow it.
 
 ## Matches
 
