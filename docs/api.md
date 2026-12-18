@@ -60,3 +60,6 @@ python manage.py export_openapi --output /tmp/openapi.json
 
 A test compares the committed file with a fresh export, so `pytest` (and CI) fails if you forget.
 The version in the schema follows the release version; release-please updates it with each release.
+
+The generated TypeScript types live in `web/src/lib/api/schema.d.ts`. Run `pnpm api:gen` in `web/` after
+exporting a new schema; `pnpm check:api` (part of the web CI job) fails if the file is out of date.
