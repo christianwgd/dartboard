@@ -4,14 +4,15 @@
 	import { onMount } from 'svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { session } from '#lib/session.svelte.ts';
-	import { applyTheme, loadTheme, saveTheme, type Theme } from '#lib/theme.ts';
+	import { themeState } from '#lib/theme.svelte.ts';
+	import type { Preference } from '#lib/theme.ts';
 
-	const themes: { id: Theme; label: string }[] = [
-		{ id: 'pub', label: 'Pub' },
-		{ id: 'day', label: 'Day' }
+	const themes: { id: Preference; label: string }[] = [
+		{ id: 'auto', label: 'Auto' },
+		{ id: 'dark', label: 'Pub' },
+		{ id: 'light', label: 'Day' }
 	];
 
-	let theme = $state<Theme>('pub');
 	let nickname = $state(session.user?.player?.nickname ?? '');
 	let saving = $state(false);
 	let saved = $state(false);
@@ -19,7 +20,6 @@
 	let version = $state<string | null>(null);
 
 	onMount(() => {
-		theme = loadTheme();
 		fetch('/healthz')
 			.then((res) => (res.ok ? res.json() : null))
 			.then((data: { version?: string } | null) => {
@@ -27,12 +27,6 @@
 			})
 			.catch(() => {});
 	});
-
-	function chooseTheme(next: Theme) {
-		theme = next;
-		applyTheme(next);
-		saveTheme(next);
-	}
 
 	async function saveNickname(event: SubmitEvent) {
 		event.preventDefault();
@@ -100,21 +94,24 @@
 		</section>
 
 		<section aria-labelledby="theme-title">
-			<h2 id="theme-title">Theme</h2>
+			<h2 id="theme-title">Colours</h2>
 			<div class="choice" role="group" aria-labelledby="theme-title">
 				{#each themes as option (option.id)}
 					<button
 						type="button"
 						class="btn"
-						class:on={theme === option.id}
-						aria-pressed={theme === option.id}
-						onclick={() => chooseTheme(option.id)}
+						class:on={themeState.preference === option.id}
+						aria-pressed={themeState.preference === option.id}
+						onclick={() => themeState.set(option.id)}
 					>
 						{option.label}
 					</button>
 				{/each}
 			</div>
-			<p class="hint">Pub is the dark slate. Day is light, for bright rooms.</p>
+			<p class="hint">
+				Auto follows the light or dark setting of this device. Pub is the dark slate. Day is light,
+				for bright rooms.
+			</p>
 		</section>
 
 		<section>

@@ -5,12 +5,12 @@
 	import '#lib/styles/base.css';
 	import { onMount } from 'svelte';
 	import { session } from '#lib/session.svelte.ts';
-	import { applyTheme, loadTheme } from '#lib/theme.ts';
+	import { themeState } from '#lib/theme.svelte.ts';
 
 	let { children } = $props();
 
 	onMount(() => {
-		applyTheme(loadTheme());
+		themeState.start();
 		void session.load();
 	});
 </script>
