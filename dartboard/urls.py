@@ -21,6 +21,7 @@ from django.utils.translation import gettext as _
 
 
 # Admin Site Config
+from api.views import api
 from dartboard import views
 
 admin.sites.AdminSite.site_header = _('Dartboard administration')
@@ -34,6 +35,7 @@ urlpatterns = [
     path('player/', include('player.urls')),
     path('match/', include('match.urls')),
     path("unicorn/", include("django_unicorn.urls")),
+    path('api/v1/', api.urls),
     path('healthz', views.healthz, name='healthz'),
 ]
 
