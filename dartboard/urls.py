@@ -43,3 +43,9 @@ if settings.SERVE_MEDIA:
     urlpatterns += [
         re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
     ]
+
+# SvelteKit app: keep this last so it never shadows a real route.
+urlpatterns += [
+    path('app/', views.spa, {'path': ''}, name='app'),
+    path('app/<path:path>', views.spa, name='app-path'),
+]
