@@ -209,3 +209,43 @@ class DartModelTests(ModelTestBase):
         assert str(self.dart(1, 20, 3)) == 'T20'
         assert str(self.dart(2, 25, 2)) == 'DB'
         assert str(self.dart(3, 25, 1)) == 'SB'
+
+
+DEMO_PASSWORD = 'demo-pass-123'  # noqa: S105
+
+
+class SeedDemoTests(TestCase):
+
+    def test_seed_demo_creates_consistent_finished_matches(self):
+        from django.core.management import call_command  # noqa: PLC0415
+        from io import StringIO  # noqa: PLC0415
+
+        call_command('seed_demo', password=DEMO_PASSWORD, matches=8, stdout=StringIO())
+        self.assertEqual(Player.objects.filter(user__username__in=['anna', 'ben', 'fiona']).count(), 3)
+        self.assertTrue(get_user_model().objects.get(username='anna').check_password(DEMO_PASSWORD))
+        self.assertEqual(Match.objects.count(), 8)
+        self.assertTrue(Match.objects.filter(league__isnull=True).exists())
+        self.assertTrue(Match.objects.filter(league__name='Friday Night').exists())
+        for match in Match.objects.all():
+            config = x01.X01Config.from_dict(match.config)
+            self.assertEqual(match.status, Match.Status.DONE)
+            winner_seat = match.players.get(player=match.winner)
+            self.assertEqual(winner_seat.legs_won, config.legs_to_win)
+            for leg in match.legs.all():
+                remaining = {mp.seat: config.start for mp in match.players.all()}
+                for turn in leg.turns.order_by('ord'):
+                    darts = [(d.segment, d.multiplier) for d in turn.darts.order_by('idx')]
+                    result = x01.apply_turn(remaining[turn.seat], config, darts=darts)
+                    self.assertEqual(result.remaining_after, turn.remaining_after)
+                    remaining[turn.seat] = turn.remaining_after
+                self.assertEqual(remaining[leg.turns.order_by('ord').last().seat], 0)
+
+        # Running it again does not duplicate anything.
+        call_command('seed_demo', password=DEMO_PASSWORD, matches=8, stdout=StringIO())
+        self.assertEqual(Match.objects.count(), 8)
+
+    def test_seed_demo_needs_a_password(self):
+        from django.core.management import CommandError, call_command  # noqa: PLC0415
+
+        with pytest.raises(CommandError):
+            call_command('seed_demo')
