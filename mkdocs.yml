@@ -63,6 +63,7 @@ nav:
   - Getting started:
       - Installation: installation.md
       - Configuration: configuration.md
+      - Game rules: rules.md
       - Reverse proxy & HTTPS: reverse-proxy.md
       - Backup & upgrades: operations.md
   - Development:

@@ -91,6 +91,7 @@ INSTALLED_APPS = [
     'django_unicorn',
     'accounts',
     'match',
+    'games',
     'player',
     'api',
     'dartboard',
