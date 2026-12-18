@@ -60,7 +60,7 @@
 	{#if scorer.suggestion}
 		{@const { kind, route, leaves } = scorer.suggestion}
 		<p class="finish" class:setup={kind === 'setup'}>
-			<span class="lead">{kind === 'finish' ? 'Finish' : `Leave ${leaves}`}</span>
+			{#if kind === 'finish'}<span class="lead">Finish</span>{/if}
 			<span
 				class="route"
 				role="group"
@@ -234,11 +234,10 @@
 		font-weight: 800;
 	}
 
-	/* No finish this visit: the same darts, but quiet, so nobody takes it for a checkout. */
+	/* No finish this visit: the darts that set one up are yellow instead of red. */
 	.setup .out {
-		background: transparent;
-		box-shadow: inset 0 0 0 2px var(--line);
-		color: var(--chalk);
+		background: var(--setup);
+		color: var(--on-setup);
 	}
 
 	@media (max-width: 480px), (max-height: 500px) {
@@ -252,7 +251,7 @@
 			line-height: 1.05;
 		}
 
-		.finish:not(.setup) .lead,
+		.finish .lead,
 		.turn .lead {
 			display: none;
 		}
@@ -275,15 +274,6 @@
 			min-width: 0;
 			padding: 0 3px;
 			font-size: 0.9375rem;
-		}
-
-		.setup .lead {
-			font-size: 0.75rem;
-			line-height: 1;
-		}
-
-		.setup .out {
-			height: 23px;
 		}
 
 		.strip {

@@ -145,8 +145,8 @@ Each suggestion is the dart that needs the fewest visits to finish on average, j
 not only by what happens when it hits. That is why 116 starts on T19: the single 19 leaves 97, still a finish. When two
 darts are practically equal, the one on published checkout charts wins, because players know it.
 
-- **No finish left:** the suggestion becomes a setup, shown as an outline with the score it leaves: 59 with one dart
-  gives single 19 to leave 40.
+- **No finish left:** the suggestion becomes a setup, in yellow instead of red: 59 with one dart gives single 19, which
+  leaves 40.
 - The table covers every score up to 180 with one, two or three darts, for double and master out. It is worked out ahead
   of time by `pnpm checkout:gen` (`web/scripts/checkout-table.mjs`), so it costs nothing on the iPad.
 - The method follows Haugh and Wang, [Play Like the Pros?](https://arxiv.org/abs/2011.11031), without the opponent's
