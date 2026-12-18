@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -23 591 104" role="img" aria-label="Dartboard">
+  <g fill="none" stroke="#17201B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" transform="translate(10 0)"><path d="M0 -13V73M0 -13H20A34 43 0 0 1 20 73H0M99 11A31 31 0 1 0 99 73A31 31 0 1 0 99 11ZM130 11V73M148 11V73M148 42C148 22 160 11 178 11M201 -5V57Q201 73 218 73M190 11H218M233 -17V73M264 11A31 31 0 1 1 264 73A31 31 0 1 1 264 11ZM420 11A31 31 0 1 0 420 73A31 31 0 1 0 420 11ZM451 11V73M469 11V73M469 42C469 22 481 11 499 11M571 -17V73M540 11A31 31 0 1 0 540 73A31 31 0 1 0 540 11Z"/></g>
+  <g transform="translate(10)">
+  <path d="M315.2 57.5A31 31 0 1 1 326.5 68.8" fill="none" stroke="#17201B" stroke-width="8" stroke-linecap="round"/>
+  <path d="M369.6 14.4 342 42" fill="none" stroke="#5C6862" stroke-width="2" stroke-linecap="round"/>
+  <path d="M359 25 347.7 36.3" fill="none" stroke="#5C6862" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M372.4 4.5 373.5 10.5 379.5 11.6 369.9 16.1 367.9 14.1Z" fill="#C23B22" stroke="#C23B22" stroke-width="1" stroke-linejoin="round"/>
+  <circle cx="342" cy="42" r="3.5" fill="#C23B22"/>
+  </g>
+</svg>

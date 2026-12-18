@@ -1,0 +1,13 @@
+coverage:
+  status:
+    project:
+      default:
+        # Allow small dips (e.g. new management commands) without failing the PR
+        target: auto
+        threshold: 1%
+    patch:
+      default:
+        target: 90%
+comment:
+  layout: "condensed_header, diff, files"
+  require_changes: true

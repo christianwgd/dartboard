@@ -29,3 +29,4 @@ staticfiles/
 site/
 .secret_key
 .env.local
+
