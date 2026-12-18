@@ -19,7 +19,7 @@ RUN pnpm build
 ############################
 # Build stage: dependencies #
 ############################
-FROM python:3.13-slim AS build
+FROM python:3.15-slim AS build
 
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
@@ -40,7 +40,7 @@ RUN DJANGO_DEBUG=false DJANGO_STATIC_ROOT=/app/staticfiles \
 #####################
 # Runtime stage      #
 #####################
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Dartboard" \
