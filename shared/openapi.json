@@ -14,6 +14,24 @@
         "title": "CsrfOut",
         "type": "object"
       },
+      "Dart": {
+        "properties": {
+          "multiplier": {
+            "title": "Multiplier",
+            "type": "integer"
+          },
+          "segment": {
+            "title": "Segment",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "segment",
+          "multiplier"
+        ],
+        "title": "Dart",
+        "type": "object"
+      },
       "ErrorOut": {
         "properties": {
           "detail": {
@@ -66,6 +84,64 @@
         "title": "LeagueOut",
         "type": "object"
       },
+      "LegOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "ord": {
+            "title": "Ord",
+            "type": "integer"
+          },
+          "setNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setno"
+          },
+          "starterSeat": {
+            "title": "Starterseat",
+            "type": "integer"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnOut"
+            },
+            "title": "Turns",
+            "type": "array"
+          },
+          "winnerSeat": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winnerseat"
+          }
+        },
+        "required": [
+          "id",
+          "index",
+          "ord",
+          "starterSeat",
+          "turns"
+        ],
+        "title": "LegOut",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "password": {
@@ -82,6 +158,347 @@
           "password"
         ],
         "title": "LoginIn",
+        "type": "object"
+      },
+      "MatchConfig": {
+        "properties": {
+          "inRule": {
+            "enum": [
+              "straight",
+              "double"
+            ],
+            "title": "Inrule",
+            "type": "string"
+          },
+          "legsToWin": {
+            "maximum": 11,
+            "minimum": 1,
+            "title": "Legstowin",
+            "type": "integer"
+          },
+          "outRule": {
+            "enum": [
+              "straight",
+              "double",
+              "master"
+            ],
+            "title": "Outrule",
+            "type": "string"
+          },
+          "setsToWin": {
+            "anyOf": [
+              {
+                "maximum": 7,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setstowin"
+          },
+          "start": {
+            "maximum": 1001,
+            "minimum": 101,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "inRule",
+          "outRule",
+          "legsToWin",
+          "setsToWin"
+        ],
+        "title": "MatchConfig",
+        "type": "object"
+      },
+      "MatchConflictOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "match": {
+            "$ref": "#/components/schemas/MatchOut"
+          }
+        },
+        "required": [
+          "detail",
+          "match"
+        ],
+        "title": "MatchConflictOut",
+        "type": "object"
+      },
+      "MatchCreateIn": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/MatchConfig"
+          },
+          "leagueId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leagueid"
+          },
+          "mode": {
+            "const": "x01",
+            "title": "Mode",
+            "type": "string"
+          },
+          "playerIds": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Playerids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "config",
+          "playerIds"
+        ],
+        "title": "MatchCreateIn",
+        "type": "object"
+      },
+      "MatchLeagueOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "MatchLeagueOut",
+        "type": "object"
+      },
+      "MatchOut": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/MatchConfig"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finishedat"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "league": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchLeagueOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/LegOut"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "mode": {
+            "const": "x01",
+            "title": "Mode",
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/MatchPlayerOut"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "live",
+              "done",
+              "aborted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "winnerPlayerId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winnerplayerid"
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "config",
+          "status",
+          "createdAt",
+          "players",
+          "legs"
+        ],
+        "title": "MatchOut",
+        "type": "object"
+      },
+      "MatchPlayerOut": {
+        "properties": {
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "legsWon": {
+            "title": "Legswon",
+            "type": "integer"
+          },
+          "playerId": {
+            "title": "Playerid",
+            "type": "integer"
+          },
+          "seat": {
+            "title": "Seat",
+            "type": "integer"
+          },
+          "setsWon": {
+            "title": "Setswon",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seat",
+          "playerId",
+          "displayName",
+          "legsWon",
+          "setsWon"
+        ],
+        "title": "MatchPlayerOut",
+        "type": "object"
+      },
+      "MatchSummaryOut": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/MatchConfig"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finishedat"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "league": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchLeagueOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "const": "x01",
+            "title": "Mode",
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/MatchPlayerOut"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "live",
+              "done",
+              "aborted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "winnerPlayerId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winnerplayerid"
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "config",
+          "status",
+          "createdAt",
+          "players"
+        ],
+        "title": "MatchSummaryOut",
         "type": "object"
       },
       "MeOut": {
@@ -183,6 +600,126 @@
           }
         },
         "title": "PlayerPatchIn",
+        "type": "object"
+      },
+      "TurnIn": {
+        "properties": {
+          "clientTs": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientts"
+          },
+          "darts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Dart"
+                },
+                "maxItems": 3,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Darts"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "legIndex": {
+            "title": "Legindex",
+            "type": "integer"
+          },
+          "seat": {
+            "title": "Seat",
+            "type": "integer"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "id",
+          "legIndex",
+          "seat"
+        ],
+        "title": "TurnIn",
+        "type": "object"
+      },
+      "TurnOut": {
+        "properties": {
+          "darts": {
+            "items": {
+              "$ref": "#/components/schemas/Dart"
+            },
+            "title": "Darts",
+            "type": "array"
+          },
+          "dartsUsed": {
+            "title": "Dartsused",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isBust": {
+            "title": "Isbust",
+            "type": "boolean"
+          },
+          "isCheckout": {
+            "title": "Ischeckout",
+            "type": "boolean"
+          },
+          "ord": {
+            "title": "Ord",
+            "type": "integer"
+          },
+          "remainingAfter": {
+            "title": "Remainingafter",
+            "type": "integer"
+          },
+          "seat": {
+            "title": "Seat",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "seat",
+          "ord",
+          "total",
+          "remainingAfter",
+          "isBust",
+          "isCheckout",
+          "dartsUsed",
+          "darts"
+        ],
+        "title": "TurnOut",
         "type": "object"
       }
     },
@@ -411,6 +948,513 @@
         "summary": "Get League",
         "tags": [
           "leagues"
+        ]
+      }
+    },
+    "/api/v1/matches": {
+      "get": {
+        "description": "Newest first. `before` pages backwards: pass the `createdAt` of the last match you have.",
+        "operationId": "matches_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "live",
+                    "done",
+                    "aborted"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "playerId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Playerid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "leagueId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Leagueid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MatchSummaryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Matches",
+        "tags": [
+          "matches"
+        ]
+      },
+      "post": {
+        "operationId": "matches_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Create Match",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/v1/matches/{match_id}": {
+      "get": {
+        "operationId": "matches_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Match",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/v1/matches/{match_id}/abort": {
+      "post": {
+        "operationId": "matches_abort",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchConflictOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Abort Match",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/v1/matches/{match_id}/turns": {
+      "post": {
+        "description": "Record a turn. Safe to retry: the same `id` again answers 200 with the current match.",
+        "operationId": "matches_turn_record",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchOut"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchConflictOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Record Turn",
+        "tags": [
+          "matches"
+        ]
+      }
+    },
+    "/api/v1/matches/{match_id}/turns/last": {
+      "delete": {
+        "operationId": "matches_turn_undo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchConflictOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Undo Last Turn",
+        "tags": [
+          "matches"
         ]
       }
     },

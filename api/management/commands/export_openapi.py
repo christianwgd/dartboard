@@ -9,9 +9,21 @@ from api.views import api
 DEFAULT_PATH = Path(settings.BASE_DIR) / 'shared' / 'openapi.json'
 
 
+# Python 3.13 renamed the reason phrase of 422; pin it so the file is the same on every Python version.
+REASON_PHRASES = {'422': 'Unprocessable Content'}
+
+
+def _pin_reason_phrases(schema):
+    for operation in (op for path in schema.get('paths', {}).values() for op in path.values()):
+        for status, response in operation.get('responses', {}).items():
+            if str(status) in REASON_PHRASES and response.get('description', '').startswith('Unprocessable'):
+                response['description'] = REASON_PHRASES[str(status)]
+    return schema
+
+
 def render_schema():
     """The OpenAPI schema as a stable, diff-friendly JSON string."""
-    schema = api.get_openapi_schema()
+    schema = _pin_reason_phrases(api.get_openapi_schema())
     return json.dumps(schema, indent=2, sort_keys=True, ensure_ascii=False) + '\n'
 
 
