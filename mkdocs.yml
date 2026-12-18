@@ -68,5 +68,6 @@ nav:
   - Development:
       - Local setup: development.md
       - Releases: releasing.md
+      - API: api.md
   - Roadmap: roadmap.md
   - Changelog: changelog.md

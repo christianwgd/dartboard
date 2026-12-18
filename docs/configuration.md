@@ -10,6 +10,7 @@ are chosen so that the container works without any of them.
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | – | Comma-separated origins, required behind an HTTPS proxy, e.g. `https://darts.example.com`. |
 | `DJANGO_BEHIND_PROXY` | `false` | Trust `X-Forwarded-Proto` / `X-Forwarded-Host` from a reverse proxy. |
 | `DJANGO_DEBUG` | `false` | Never enable in production. |
+| `DJANGO_SESSION_DAYS` | `90` | How many days a sign-in lasts. |
 | `DJANGO_LOG_LEVEL` | `INFO` | Python log level. |
 | `DJANGO_SUPERUSER_USERNAME` | – | Admin user created on first start. |
 | `DJANGO_SUPERUSER_PASSWORD` | – | Password for that admin user. |

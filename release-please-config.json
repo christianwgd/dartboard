@@ -9,7 +9,12 @@
       "package-name": "dartboard",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        "dartboard/__init__.py"
+        "dartboard/__init__.py",
+        {
+          "type": "json",
+          "path": "shared/openapi.json",
+          "jsonpath": "$.info.version"
+        }
       ],
       "changelog-sections": [
         {
