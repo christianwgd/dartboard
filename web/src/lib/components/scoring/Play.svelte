@@ -293,6 +293,7 @@
 	@media (max-width: 480px) and (max-height: 640px), (max-height: 420px) {
 		.oche {
 			--facts: none;
+			--strip-turn: block;
 		}
 	}
 
