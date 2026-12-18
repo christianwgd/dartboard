@@ -49,7 +49,7 @@
 	{#if ownLast}
 		<LastTurn last={ownLast} />
 	{:else if scorer.mode === 'board' || scored > 0}
-		<p class="turn">
+		<p class="turn" class:none={scored === 0 && !scorer.complete}>
 			<span class="lead">This turn</span>
 			<span class="sum num" data-testid="turn-total">
 				{scorer.view?.pendingResult?.isBust ? 'Bust' : scored}
@@ -57,11 +57,16 @@
 		</p>
 	{/if}
 
-	{#if scorer.route}
-		<p class="finish">
-			<span class="lead">Finish</span>
-			<span class="route" role="group" aria-label="Checkout route">
-				{#each scorer.route as d, i (i)}
+	{#if scorer.suggestion}
+		{@const { kind, route, leaves } = scorer.suggestion}
+		<p class="finish" class:setup={kind === 'setup'}>
+			<span class="lead">{kind === 'finish' ? 'Finish' : `Leave ${leaves}`}</span>
+			<span
+				class="route"
+				role="group"
+				aria-label={kind === 'finish' ? 'Checkout route' : `Setup to leave ${leaves}`}
+			>
+				{#each route as d, i (i)}
 					<span class="out">{dartLabel(d)}</span>
 				{/each}
 			</span>
@@ -229,6 +234,13 @@
 		font-weight: 800;
 	}
 
+	/* No finish this visit: the same darts, but quiet, so nobody takes it for a checkout. */
+	.setup .out {
+		background: transparent;
+		box-shadow: inset 0 0 0 2px var(--line);
+		color: var(--chalk);
+	}
+
 	@media (max-width: 480px), (max-height: 500px) {
 		.chip,
 		.empty {
@@ -240,14 +252,38 @@
 			line-height: 1.05;
 		}
 
-		.lead {
+		.finish:not(.setup) .lead,
+		.turn .lead {
 			display: none;
+		}
+
+		.turn.none {
+			display: none;
+		}
+
+		.finish {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 1px;
+		}
+
+		.route {
+			gap: 2px;
 		}
 
 		.out {
 			min-width: 0;
-			padding: 0 5px;
+			padding: 0 3px;
 			font-size: 0.9375rem;
+		}
+
+		.setup .lead {
+			font-size: 0.75rem;
+			line-height: 1;
+		}
+
+		.setup .out {
+			height: 23px;
 		}
 
 		.strip {

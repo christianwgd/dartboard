@@ -18,6 +18,7 @@
 		"format": "prettier --write .",
 		"api:gen": "node scripts/api-gen.mjs",
 		"check:api": "node scripts/api-gen.mjs --check",
+		"checkout:gen": "node scripts/checkout-table.mjs && prettier --write src/lib/engine/checkout-table.ts",
 		"icons": "node scripts/icons.mjs",
 		"brand": "node scripts/brand.mjs"
 	},
