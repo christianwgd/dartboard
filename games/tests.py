@@ -249,3 +249,167 @@ class SeedDemoTests(TestCase):
 
         with pytest.raises(CommandError):
             call_command('seed_demo')
+
+
+class LegacyMigrationTests(TestCase):
+    """The data migration is run directly against hand-built old matches."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from player.models import League  # noqa: PLC0415
+        user_model = get_user_model()
+        cls.a, cls.b, cls.c = (
+            Player.objects.create(user=user_model.objects.create_user(name))
+            for name in ('alice', 'bob', 'carol')
+        )
+        cls.league = League.objects.create(name='Pub')
+
+    def _old_match(  # noqa: PLR0913
+        self, typus, out, first_to, p1, p2, winner, legs,
+    ):
+        """``legs`` is a list of ``(winner, [(player, total), ...])``; totals are split over three throws."""
+        from match import models as old  # noqa: PLC0415
+        match = old.Match.objects.create(
+            typus=typus, out=out, first_to=first_to, player1=p1, player2=p2, league=self.league, winner=winner,
+        )
+        for leg_no, (leg_winner, turns) in enumerate(legs, start=1):
+            leg = old.Leg.objects.create(match=match, ord=leg_no, winner=leg_winner)
+            for turn_no, (player, total) in enumerate(turns, start=1):
+                first = min(total, 60)
+                second = min(total - first, 60)
+                old.Turn.objects.create(
+                    leg=leg, player=player, ord=turn_no,
+                    throw1=first, throw2=second, throw3=total - first - second,
+                )
+        return match
+
+    def _fixtures(self):
+        a, b, c = self.a, self.b, self.c
+        win_a = [(a, 180), (b, 60), (a, 180), (b, 60), (a, 141)]
+        win_b = [(b, 180), (a, 26), (b, 180), (a, 26), (b, 141)]
+        self.m1 = self._old_match('501', 'DO', 2, a, b, a, [(a, win_a), (b, win_b), (a, win_a)])
+        bust = [(b, 100), (c, 60), (b, 100), (c, 60), (b, 140), (c, 60), (b, 101)]
+        self.m2 = self._old_match('301', 'SO', 1, b, c, b, [(b, bust)])
+        self.m3 = self._old_match('501', 'DO', 1, a, None, a, [(a, [
+            (a, 180), (None, 60), (a, 180), (None, 60), (a, 141),
+        ])])
+        self.m4 = self._old_match('301', 'DO', 3, a, c, None, [(None, [(a, 45), (c, 100)])])
+
+    def _migrate(self):
+        import importlib  # noqa: PLC0415
+
+        from django.apps import apps  # noqa: PLC0415
+        module = importlib.import_module('games.migrations.0002_copy_legacy_matches')
+        module.copy_legacy_matches(apps, None)
+        return module
+
+    def test_counts_sums_and_status(self):
+        from match import models as old  # noqa: PLC0415
+        self._fixtures()
+        self._migrate()
+        assert Match.objects.count() == 4
+        assert Leg.objects.count() == 6
+        assert Turn.objects.count() == old.Turn.objects.count() == 29
+        assert Turn.objects.filter(legacy=True).count() == old.Turn.objects.count()
+        old_sum = sum(t.throw1 + t.throw2 + t.throw3 for t in old.Turn.objects.all())
+        assert old_sum == sum(Turn.objects.values_list('total', flat=True))
+        assert not Dart.objects.exists()
+        assert set(Turn.objects.values_list('darts_used', flat=True)) == {3}
+        statuses = {m.legacy_match_id: m.status for m in Match.objects.all()}
+        assert statuses == {self.m1.pk: 'done', self.m2.pk: 'done', self.m3.pk: 'done', self.m4.pk: 'aborted'}
+
+    def test_config_seats_winners_and_legs(self):
+        self._fixtures()
+        self._migrate()
+        m1 = Match.objects.get(legacy_match=self.m1)
+        assert m1.config == {
+            'start': 501, 'in_rule': 'straight', 'out_rule': 'double', 'legs_to_win': 2, 'sets_to_win': None,
+        }
+        assert m1.league_id == self.league.pk
+        assert m1.winner_id == self.a.pk
+        assert m1.created_at == self.m1.timestamp
+        assert [(p.seat, p.player_id, p.legs_won) for p in m1.players.all()] == [
+            (0, self.a.pk, 2), (1, self.b.pk, 1),
+        ]
+        legs = list(m1.legs.all())
+        assert [(leg.ord, leg.starter_seat, leg.winner_id) for leg in legs] == [
+            (1, 0, self.a.pk), (2, 1, self.b.pk), (3, 0, self.a.pk),
+        ]
+        m2 = Match.objects.get(legacy_match=self.m2)
+        assert m2.config['start'] == 301
+        assert m2.config['out_rule'] == 'straight'
+
+    def test_replay_fills_remaining_bust_and_checkout(self):
+        self._fixtures()
+        self._migrate()
+        leg = Leg.objects.get(match__legacy_match=self.m2)
+        turns = list(leg.turns.order_by('ord'))
+        assert [t.remaining_after for t in turns] == [201, 241, 101, 181, 101, 121, 0]
+        assert [t.is_bust for t in turns] == [False, False, False, False, True, False, False]
+        assert [t.is_checkout for t in turns] == [False] * 6 + [True]
+        assert [t.seat for t in turns] == [0, 1, 0, 1, 0, 1, 0]
+        assert all(t.legacy for t in turns)
+
+    def test_deleted_player_gets_unusable_placeholder(self):
+        self._fixtures()
+        self._migrate()
+        m3 = Match.objects.get(legacy_match=self.m3)
+        seat = m3.players.get(seat=1)
+        assert seat.player.user.username == 'deleted-player'
+        assert not seat.player.user.has_usable_password()
+        assert m3.legs.get().turns.filter(seat=1).count() == 2
+        # The placeholder is reused, not duplicated.
+        assert get_user_model().objects.filter(username__startswith='deleted-player').count() == 1
+
+    def test_unfinished_match(self):
+        self._fixtures()
+        self._migrate()
+        m4 = Match.objects.get(legacy_match=self.m4)
+        assert m4.winner is None
+        leg = m4.legs.get()
+        assert leg.winner is None
+        assert [t.remaining_after for t in leg.turns.order_by('ord')] == [256, 201]
+
+    def test_running_twice_does_not_duplicate(self):
+        self._fixtures()
+        module = self._migrate()
+        before = (Match.objects.count(), Leg.objects.count(), Turn.objects.count(), MatchPlayer.objects.count())
+        self._migrate()
+        assert (Match.objects.count(), Leg.objects.count(), Turn.objects.count(), MatchPlayer.objects.count()) == before
+        assert module
+
+    def test_reverse_removes_only_legacy_rows(self):
+        from django.apps import apps  # noqa: PLC0415
+        self._fixtures()
+        module = self._migrate()
+        native = Match.objects.create(status='live')
+        module.remove_legacy_copies(apps, None)
+        assert list(Match.objects.all()) == [native]
+        assert not Turn.objects.exists()
+        assert not get_user_model().objects.filter(username='deleted-player').exists()
+
+    def test_bad_data_is_kept_and_logged(self):
+        # 179 cannot be thrown, the winner is wrong, and the double player is no one: nothing may fail.
+        a, b = self.a, self.b
+        self._old_match('501', 'DO', 1, a, b, b, [(b, [(a, 179), (b, 60)])])
+        with self.assertLogs('games.legacy', level='WARNING') as logs:
+            self._migrate()
+        assert Turn.objects.count() == 2
+        assert sum(Turn.objects.values_list('total', flat=True)) == 239
+        assert any('differs from stored winner' in m for m in logs.output)
+        assert any('cannot be scored' in m for m in logs.output)
+
+    def test_check_command(self):
+        from io import StringIO  # noqa: PLC0415
+
+        from django.core.management import CommandError, call_command  # noqa: PLC0415
+        self._fixtures()
+        self._migrate()
+        out = StringIO()
+        call_command('check_legacy_migration', stdout=out)
+        text = out.getvalue()
+        assert 'MISMATCH' not in text
+        assert 'turn totals' in text
+        Turn.objects.filter(legacy=True).first().delete()
+        with pytest.raises(CommandError):
+            call_command('check_legacy_migration', stdout=StringIO())
