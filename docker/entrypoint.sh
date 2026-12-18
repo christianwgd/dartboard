@@ -3,7 +3,35 @@ set -e
 
 cmd="${1:-serve}"
 
+backup_before_migrate() {
+  data_dir="${DARTBOARD_DATA_DIR:-/data}"
+  db="${DARTBOARD_DB_PATH:-$data_dir/dartboard.db}"
+  [ -f "$db" ] || return 0
+  if python manage.py migrate --check >/dev/null 2>&1; then
+    return 0
+  fi
+  backup_dir="$data_dir/backups"
+  mkdir -p "$backup_dir"
+  target="$backup_dir/dartboard-$(date -u +%Y%m%dT%H%M%SZ).db"
+  echo "▶ Unapplied migrations found, backing up the database to $target"
+  python - "$db" "$target" <<'PY'
+import sqlite3
+import sys
+
+source = sqlite3.connect(sys.argv[1])
+target = sqlite3.connect(sys.argv[2])
+with target:
+    source.backup(target)
+target.close()
+source.close()
+PY
+  # Keep only the newest 5 backups
+  ls -1t "$backup_dir"/dartboard-*.db | tail -n +6 | while read -r old; do rm -f "$old"; done
+}
+
 if [ "$cmd" = "serve" ]; then
+  backup_before_migrate
+
   echo "▶ Applying database migrations"
   python manage.py migrate --noinput
 

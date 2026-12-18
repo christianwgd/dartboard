@@ -10,6 +10,7 @@ are chosen so that the container works without any of them.
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | – | Comma-separated origins, required behind an HTTPS proxy, e.g. `https://darts.example.com`. |
 | `DJANGO_BEHIND_PROXY` | `false` | Trust `X-Forwarded-Proto` / `X-Forwarded-Host` from a reverse proxy. |
 | `DJANGO_DEBUG` | `false` | Never enable in production. |
+| `DJANGO_SESSION_DAYS` | `90` | How many days a sign-in lasts. |
 | `DJANGO_LOG_LEVEL` | `INFO` | Python log level. |
 | `DJANGO_SUPERUSER_USERNAME` | – | Admin user created on first start. |
 | `DJANGO_SUPERUSER_PASSWORD` | – | Password for that admin user. |
@@ -20,6 +21,14 @@ are chosen so that the container works without any of them.
 | `PORT` | `8000` | Port Gunicorn listens on inside the container. |
 | `GUNICORN_WORKERS` | `2` | Number of worker processes (each with 4 threads). |
 | `TZ` | `UTC` | Container time zone. |
+
+## Appearance
+
+The app follows the light or dark setting of the device by default. The sun, moon and
+half-filled circle button in the top bar (or the Colours setting on the Profile page)
+switches between Auto, Pub (dark) and Day (light). The choice is stored in the browser under
+the same key the Django admin uses, so the admin and the app always look the same on one
+device.
 
 ## Database
 
