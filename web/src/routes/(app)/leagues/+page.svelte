@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api/default.ts';
 	import type { components } from '#lib/api/schema.d.ts';
+	import { href } from '#lib/base.ts';
+	import { canEditLeague } from '#lib/people.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import Notice from '#lib/components/Notice.svelte';
 
@@ -9,6 +11,8 @@
 
 	let leagues = $state<League[] | null>(null);
 	let failed = $state(false);
+
+	const isStaff = $derived(session.user?.isStaff ?? false);
 
 	async function load() {
 		failed = false;
@@ -34,7 +38,10 @@
 </svelte:head>
 
 <div class="page">
-	<h1>Leagues</h1>
+	<div class="head">
+		<h1>Leagues</h1>
+		<a class="btn btn-main" href={href('/leagues/new')}>New league</a>
+	</div>
 
 	{#if leagues && leagues.length > 0}
 		<ul class="rows">
@@ -43,17 +50,19 @@
 					<span class="name">{league.name}</span>
 					{#if league.isManager}<span class="role">You manage this</span>{/if}
 					<span class="count num">{members(league.playerIds.length)}</span>
+					{#if canEditLeague(league, isStaff)}
+						<a class="btn edit" href={href(`/leagues/${league.id}/edit`)}>
+							Edit<span class="sr"> {league.name}</span>
+						</a>
+					{/if}
 				</li>
 			{/each}
 		</ul>
 	{:else if leagues}
 		<Notice title="No leagues yet">
 			Leagues are optional. You only need one if a group wants standings; quick play works without.
-			An admin creates leagues for now.
 			{#snippet action()}
-				{#if session.user?.isStaff}
-					<a class="btn" href="/admin/player/league/add/" data-sveltekit-reload>Add a league</a>
-				{/if}
+				<a class="btn" href={href('/leagues/new')}>Create a league</a>
 			{/snippet}
 		</Notice>
 	{:else if failed}
@@ -67,8 +76,25 @@
 </div>
 
 <style>
+	.head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: var(--space-4);
+		margin-bottom: var(--space-5);
+	}
+
+	.head :global(h1) {
+		margin: 0;
+	}
+
+	.rows > li {
+		flex-wrap: wrap;
+	}
+
 	.name {
-		flex: 1 1 auto;
+		flex: 1 1 8rem;
 		min-width: 0;
 		font-family: var(--font-display);
 		font-size: 1.5rem;
@@ -87,5 +113,19 @@
 	.count {
 		color: var(--muted);
 		font-family: var(--font-ui);
+	}
+
+	.edit {
+		flex: none;
+		min-width: 5rem;
+	}
+
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
 	}
 </style>

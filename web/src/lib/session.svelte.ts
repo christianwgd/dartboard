@@ -1,4 +1,4 @@
-import { api as defaultApi } from '#lib/api/default.ts';
+import { api as defaultApi, onSessionExpired } from '#lib/api/default.ts';
 import type { Api } from '#lib/api/client.ts';
 import { errorText } from '#lib/api/client.ts';
 import type { components } from '#lib/api/schema.d.ts';
@@ -71,6 +71,17 @@ export function createSession(api: Api) {
 			}
 		},
 
+		/**
+		 * The server said 401 while the app thought it was signed in (the session ran out). Forgetting the
+		 * user lets the shell send them to the login page, which brings them back to where they were.
+		 */
+		expire(): void {
+			if (status !== 'in') return;
+			user = null;
+			leagues = null;
+			status = 'out';
+		},
+
 		async logout(): Promise<void> {
 			try {
 				await api.POST('/api/v1/auth/logout');
@@ -102,3 +113,4 @@ export type Session = ReturnType<typeof createSession>;
 
 /** The one session the whole app shares. */
 export const session = createSession(defaultApi);
+onSessionExpired(() => session.expire());

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/api/default.ts', () => ({ api: {} }));
+vi.mock('#lib/api/default.ts', () => ({ api: {}, onSessionExpired: () => {} }));
 
 import { createApi } from '#lib/api/client.ts';
 import { createSession, displayNameFor, type Me } from './session.svelte.ts';
@@ -142,5 +142,23 @@ describe('session.loadLeagues', () => {
 		const { session } = setup(() => json({ detail: 'Unauthorized' }, 401));
 		expect(await session.loadLeagues()).toBe(false);
 		expect(session.leagues).toBeNull();
+	});
+});
+
+describe('session.expire', () => {
+	it('forgets the user so the shell sends them to the login page', async () => {
+		const { session } = setup(() => json(me));
+		await session.load();
+		expect(session.status).toBe('in');
+		session.expire();
+		expect(session.status).toBe('out');
+		expect(session.user).toBeNull();
+		expect(session.leagues).toBeNull();
+	});
+
+	it('does nothing when nobody was signed in', () => {
+		const { session } = setup(() => json(me));
+		session.expire();
+		expect(session.status).toBe('unknown');
 	});
 });

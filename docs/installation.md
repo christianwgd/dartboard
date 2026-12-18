@@ -32,7 +32,9 @@ docker compose up -d
 Then open `http://<host>:8000` on your tablet and sign in. On an iPad, use Share → Add to Home Screen to start
 Dartboard full screen like an app.
 
-Players and leagues are added in the admin (`/admin/`) for now; every player needs a user account to sign in.
+Sign in as the admin from the environment, then add the people who play on the **Players** tab. Friends who only
+play need no account; give someone a username and password when they should sign in themselves. See
+[Players and leagues](players.md).
 
 ## Docker CLI
 
@@ -53,7 +55,7 @@ docker run -d --name dartboard --restart unless-stopped \
 4. Gunicorn serves the app on port `8000`; static files are served pre-compressed by WhiteNoise.
 
 !!! tip "Change the admin password"
-    After the first login, change the password under your profile. The environment
+    After the first login, change the password on your **Profile** page. The environment
     variables are only used when the account does not exist yet.
 
 ## Image tags

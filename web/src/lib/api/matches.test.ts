@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createApi } from './client.ts';
 import {
+	canDeleteMatch,
+	deleteMatch,
 	createMatch,
 	failureMessage,
 	getMatch,
@@ -110,5 +112,36 @@ describe('failureMessage', () => {
 		[422, {}, /^fallback$/]
 	] as const)('%s', (status, error, expected) => {
 		expect(failureMessage(status, error, 'fallback')).toMatch(expected);
+	});
+});
+
+describe('deleteMatch', () => {
+	it('sends a DELETE and answers null on success', async () => {
+		const { client, calls } = setup(() => new Response(null, { status: 204 }));
+		expect(await deleteMatch(7, client)).toBeNull();
+		expect(calls[0].method).toBe('DELETE');
+		expect(new URL(calls[0].url).pathname).toBe('/api/v1/matches/7');
+	});
+	it('passes on why the server refused', async () => {
+		const { client } = setup(
+			() =>
+				new Response(JSON.stringify({ detail: 'Not yours.' }), {
+					status: 403,
+					headers: { 'Content-Type': 'application/json' }
+				})
+		);
+		expect(await deleteMatch(7, client)).toBe('Not yours.');
+	});
+});
+
+describe('canDeleteMatch', () => {
+	it.each([
+		['the starter', { createdById: 1 }, { id: 1, isStaff: false }, true],
+		['someone else', { createdById: 1 }, { id: 2, isStaff: false }, false],
+		['staff', { createdById: 1 }, { id: 2, isStaff: true }, true],
+		['an imported match', { createdById: null }, { id: 2, isStaff: false }, false],
+		['nobody signed in', { createdById: null }, null, false]
+	] as const)('%s', (_name, match, user, expected) => {
+		expect(canDeleteMatch(match, user)).toBe(expected);
 	});
 });

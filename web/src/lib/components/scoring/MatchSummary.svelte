@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Scorer } from '#lib/scoring/scorer.svelte.ts';
+	import DeleteMatch from './DeleteMatch.svelte';
 	import UndoIcon from './UndoIcon.svelte';
 
 	let { scorer, onrematch, ondone }: { scorer: Scorer; onrematch: () => void; ondone: () => void } =
@@ -79,6 +80,7 @@
 			<UndoIcon />Undo
 		</button>
 	</div>
+	<div class="remove"><DeleteMatch {scorer} /></div>
 </section>
 
 <style>
