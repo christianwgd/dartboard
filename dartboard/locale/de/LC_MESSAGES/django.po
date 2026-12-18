@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2022-04-29 23:27+0200\n"
+"POT-Creation-Date: 2026-12-18 22:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,54 +17,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-#: dartboard/templates/base.html:26
-msgid "Dartboard"
-msgstr ""
 
-#: dartboard/templates/base.html:37
-msgid "Home"
-msgstr "Start"
-
-#: dartboard/templates/index.html:6
-msgid "Welcome"
-msgstr "Willkommmen"
-
-#: dartboard/templates/index.html:16
-msgid "Start new game"
-msgstr "Neues Spiel starten"
-
-#: dartboard/templates/index.html:19
-msgid "Create a new match in your desired game format."
-msgstr "Erstelle ein neues Spiel in dem von Dir gewünschten Spielformat."
-
-#: dartboard/templates/index.html:22
-msgid "Play!"
-msgstr "Spielen!"
-
-#: dartboard/templates/index.html:31
-msgid "User settings"
-msgstr "Benutzereinstellungen"
-
-#: dartboard/templates/index.html:34
-msgid "Edit user nickname, email and other attributes."
-msgstr "Bearbeite Deinen Benutzernamen, E-Mail und andere Attribute."
-
-#: dartboard/templates/index.html:37
-msgid "Edit user"
-msgstr "Benutzer bearbeiten"
-
-#: dartboard/templates/index.html:46
-msgid "League Settings"
-msgstr "Liga Einstellungen"
-
-#: dartboard/templates/index.html:49
-msgid "Manage Leagues and their players."
-msgstr "Verwalte Ligen und Spieler."
-
-#: dartboard/templates/index.html:52
-msgid "Edit leagues"
-msgstr "Ligen bearbeiten"
-
-#: dartboard/urls.py:24 dartboard/urls.py:25
+#: dartboard/urls.py:28 dartboard/urls.py:29
 msgid "Dartboard administration"
 msgstr "Dartboard Verwaltung"

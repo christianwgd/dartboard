@@ -22,7 +22,7 @@ class MatchAdmin(admin.ModelAdmin):
     list_filter = ['mode', 'status', 'league']
     date_hierarchy = 'created_at'
     list_select_related = ['league', 'winner__user']
-    readonly_fields = ['created_at', 'legacy_match']
+    readonly_fields = ['created_at', 'legacy_id']
     inlines = [MatchPlayerInline, LegInline]
 
     def get_queryset(self, request):

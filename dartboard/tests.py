@@ -1,47 +1,53 @@
-from django.urls import reverse
-from django.contrib import auth
 import tempfile
 from pathlib import Path
 
+from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
-from faker import Faker
-
-from player.models import Player
-
-User = auth.get_user_model()
+from django.urls import reverse
 
 
-class IndexTest(TestCase):
+class RootAndOldBookmarksTest(TestCase):
 
-    def setUp(self) -> None:
-        self.fake = Faker('de_DE')
-        self.user = User.objects.create(
-            username=self.fake.user_name(),
-            first_name=self.fake.first_name(),
-            last_name=self.fake.last_name(),
-            password=self.fake.password()
-        )
-        self.player = Player.objects.create(
-            user=self.user,
-            nickname='Test'
-        )
-
-    def test_index_unauthenticated(self):
-        response = self.client.get(reverse('home'))
-        # Should be redirected to log in
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, f"{reverse('login')}?next=/classic/")
-
-    def test_root_opens_new_app(self):
+    def test_root_opens_the_app(self):
         response = self.client.get('/')
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, '/app/')
 
-    def test_index_authenticated(self):
-        self.client.force_login(self.user)
-        response = self.client.get(reverse('home'))
+    def test_old_screens_redirect_to_the_app(self):
+        cases = [
+            '/classic/',
+            '/match/',
+            '/match/12/',
+            '/match/new/?league=3',
+            '/player/',
+            '/player/leagues/',
+            '/accounts/login/',
+            '/accounts/login/?next=/classic/',
+        ]
+        for url in cases:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.url, '/app/')
+
+    def test_unknown_urls_are_404(self):
+        for url in ['/unicorn/message', '/matches/', '/classics/', '/players']:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_sign_in_settings_point_to_the_app(self):
+        self.assertEqual(settings.LOGIN_URL, '/app/login')
+        self.assertEqual(settings.LOGIN_REDIRECT_URL, '/app/')
+
+    def test_favicon_uses_the_app_icon(self):
+        response = self.client.get('/favicon.ico')
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, '/app/icons/favicon.ico')
+
+    def test_admin_login_page_has_its_own_form(self):
+        response = self.client.get('/admin/login/')
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'index.html')
+        self.assertContains(response, 'name="username"')
 
 
 class HealthzTest(TestCase):
@@ -125,7 +131,7 @@ class SpaServingTest(TestCase):
         cases = [
             ('/healthz', 200),
             ('/', 302),
-            ('/accounts/login/', 200),
+            ('/accounts/login/', 302),
             ('/admin/login/', 200),
         ]
         for url, status in cases:

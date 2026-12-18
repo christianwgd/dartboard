@@ -14,8 +14,6 @@ import sys
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
-from django.urls import reverse_lazy
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_APP_PATH = os.path.dirname(os.path.abspath(__file__))
 PROJECT_APP = os.path.basename(PROJECT_APP_PATH)
@@ -88,16 +86,12 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'django_unicorn',
-    'accounts',
-    'match',
+    'match',  # migrations only, see match/__init__.py
     'games',
     'player',
     'api',
     'dartboard',
     'avatar',
-    'django_bootstrap5',
-    'bootstrap_modal_forms',
 ]
 
 MIDDLEWARE = [
@@ -116,7 +110,7 @@ ROOT_URLCONF = 'dartboard.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / 'templates'],
+        'DIRS': [],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -152,12 +146,13 @@ SERVE_MEDIA = env_bool('DARTBOARD_SERVE_MEDIA', default=True)
 # Built SvelteKit app (web/build), served under /app/ by dartboard.views.spa.
 WEB_BUILD_DIR = Path(os.environ.get('DARTBOARD_WEB_BUILD', BASE_DIR / 'web' / 'build'))
 
+# Only the Django admin ships static files; WhiteNoise serves them hashed and pre-compressed.
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {
         'BACKEND': (
             'django.contrib.staticfiles.storage.StaticFilesStorage' if DEBUG
-            else 'dartboard.storage.StaticFilesStorage'
+            else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
         ),
     },
 }
@@ -182,7 +177,9 @@ LOGGING = {
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-LOGIN_REDIRECT_URL = reverse_lazy('home')
+# Sign-in lives in the SvelteKit app; the Django admin keeps its own login page.
+LOGIN_URL = '/app/login'
+LOGIN_REDIRECT_URL = '/app/'
 
 ###################
 # AVATAR SETTINGS #

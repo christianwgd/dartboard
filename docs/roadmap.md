@@ -18,7 +18,7 @@ features ship. Each item is one pull request.
   `safari15`. No Tailwind v4, no `:has()`, container queries, CSS nesting, `color-mix`, `dvh`, `<dialog>` or `inert`.
   Small polyfills for `Array.prototype.at`, `Object.hasOwn`, `structuredClone` and `crypto.randomUUID`.
 - **Styling** is plain CSS: one `tokens.css` with custom properties plus component-scoped styles. Icons are inline SVG.
-  Font Awesome, Bootstrap and jQuery are removed once the old screens are gone.
+  Font Awesome, Bootstrap and jQuery are gone together with the old screens.
 - **API: Django Ninja** at `/api/v1/`, session cookie auth with CSRF (`X-CSRFToken`). The OpenAPI schema is
   exported by a management command and committed; `openapi-typescript` + `openapi-fetch` generate the typed client,
   and CI fails if either is stale.
@@ -37,9 +37,10 @@ features ship. Each item is one pull request.
   (segment 0-20 or 25, multiplier 0-3): per-dart entry stores them, quick total entry does not.
 - `LegStat` is a per-leg, per-player snapshot written when a leg ends and rebuildable by a management command.
   Statistics are ORM aggregates over it; no materialised totals beyond that.
-- **Legacy data is migrated, never dropped**: old turns become `Turn` rows with their total and `legacy=True`
-  (the old throws are scores without a segment, so they never become `Dart` rows). The old tables stay until the
-  new app has been verified, and the container backs up the SQLite file before applying migrations.
+- **Legacy data is migrated, never lost**: old turns become `Turn` rows with their total and `legacy=True`
+  (the old throws are scores without a segment, so they never become `Dart` rows). The old tables are dropped by a
+  migration that first verifies the copy (counts and sum of turn totals) and refuses otherwise; the container backs
+  up the SQLite file before applying migrations.
 
 ### Scoring
 - Rules live in a **pure TypeScript engine** (`web/src/lib/engine`): state is derived by replaying turns, so undo
@@ -141,7 +142,6 @@ A view for a big screen (a PC or TV next to the board) so the waiting players an
 ### Milestone 4 — Make it outstanding
 - Installable app with an offline shell (PWA); WebKit end-to-end suite and bundle-size gate in CI.
 - Guests, Cricket and Around the Clock; seasons; achievements; computer opponents; an optional caller voice; CSV/JSON export.
-- Remove django-unicorn, Bootstrap, jQuery, Font Awesome and the old templates; drop the legacy tables.
 
 ## How we work
 - Each pull request is small, has a Conventional Commit title and one commit, and starts its description with "This PR".

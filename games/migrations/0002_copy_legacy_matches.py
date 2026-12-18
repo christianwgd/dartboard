@@ -4,7 +4,6 @@ Copy every match of the old ``match`` app into the ``games`` app.
 The old tables stay untouched. New matches point at their source through ``legacy_match``, which makes the copy
 idempotent (already copied matches are skipped) and reversible (only rows with ``legacy_match`` are removed).
 """
-# ruff: noqa: N806
 import logging
 
 from django.conf import settings
@@ -223,7 +222,7 @@ def remove_legacy_copies(apps, schema_editor):
     NewMatch.objects.exclude(legacy_match__isnull=True).delete()
     names = [placeholder_username(n) for n in range(1, x01.MAX_SEATS + 1)]
     for player in Player.objects.filter(user__username__in=names):
-        if not MatchPlayer.objects.filter(player=player).exists():
+        if not MatchPlayer.objects.filter(player_id=player.pk).exists():
             user_id = player.user_id
             player.delete()
             user_model.objects.filter(pk=user_id).delete()

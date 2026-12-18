@@ -20,7 +20,7 @@ export default defineConfig({
 	},
 	server: {
 		proxy: Object.fromEntries(
-			['/api', '/healthz', '/admin', '/accounts', '/static', '/media'].map((path) => [
+			['/api', '/healthz', '/admin', '/static', '/media'].map((path) => [
 				path,
 				// Keep the Host header: Django compares it with the Origin of unsafe requests (CSRF).
 				{ target: django, changeOrigin: false }

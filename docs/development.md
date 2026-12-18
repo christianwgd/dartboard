@@ -19,9 +19,10 @@ ruff check .
 
 ## Frontend
 
-The new interface is a SvelteKit (Svelte 5, TypeScript) single-page app in `web/`. During the transition it
-is served under `/app/`, and `/` redirects there. The old Django screens stay under `/classic/` (players, leagues and old matches) until they are replaced. It needs Node 22 and pnpm (the version is
-pinned in `web/package.json`; `corepack enable` picks it up).
+The interface is a SvelteKit (Svelte 5, TypeScript) single-page app in `web/`. Django serves it under `/app/`,
+and `/` redirects there. Django itself only provides the JSON API, the admin (`/admin/`) and a few small
+endpoints. It needs Node 22 and pnpm (the version is pinned in `web/package.json`; `corepack enable` picks it
+up).
 
 ```bash
 cd web
@@ -29,7 +30,7 @@ pnpm install
 pnpm dev          # http://localhost:5173/app/
 ```
 
-`pnpm dev` proxies `/api`, `/healthz`, `/admin`, `/accounts`, `/static` and `/media` to Django on
+`pnpm dev` proxies `/api`, `/healthz`, `/admin`, `/static` and `/media` to Django on
 `http://localhost:8000`, so run `python manage.py runserver` next to it. Set `DARTBOARD_API` to proxy to
 another Django, for example `DARTBOARD_API=http://localhost:8015 pnpm dev`.
 
@@ -55,7 +56,7 @@ pnpm api:gen      # regenerate src/lib/api/schema.d.ts from ../shared/openapi.js
 pnpm check:api    # fails when that file is stale (CI runs it)
 pnpm build        # static build into web/build
 pnpm brand        # rewrite the mark and wordmark SVGs in web/static/brand
-pnpm icons        # rebuild PNG/ICO icons from web/static/brand/*.svg (also the old UI and docs icons)
+pnpm icons        # rebuild PNG/ICO icons from web/static/brand/*.svg (also the docs favicon)
 ```
 
 Django serves `web/build` under `/app/` (override the directory with `DARTBOARD_WEB_BUILD`). Hashed files in
