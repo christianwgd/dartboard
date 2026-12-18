@@ -46,7 +46,7 @@ jobs:
           echo "minor=${v%.*}" >> "$GITHUB_OUTPUT"
           echo "major=${v%%.*}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
         if: env.IS_PR != 'true'
       - uses: docker/setup-buildx-action@v4
 
