@@ -104,6 +104,7 @@ Follow-ups from the first round on the iPad (in the release 1.1 scope):
 17. `feat(web): Enter any dart with one tap` — a third entry mode next to Board and Total.
 18. `feat(api): Let players follow a live match` — change feed and permissions for watching.
 19. `feat(web): Watch a live match on a big screen` — spectator view.
+20. `feat: Suggest checkouts the way good players throw them` — better routes, and setup darts when no finish is left.
 
 #### One-tap entry
 Board needs two taps for a double or treble (modifier, then number) and Total enters three darts at once. The
@@ -138,6 +139,23 @@ A view for a big screen (a PC or TV next to the board) so the waiting players an
   the scoreboard. It keeps the screen awake where the browser allows and switches to the next match those players
   start (Rematch) by itself.
 - **Day or pub colours** follow the screen's setting like the rest of the app.
+
+#### Better checkout suggestions
+Today's routes come from a simple cost per dart and are often not what a good player would throw: 116 gives T20, T16,
+D4 instead of T19, 19, D20. The rules need research first (published checkout charts, and the maths on choosing
+targets), then one engine feature:
+
+- **Prefer singles and big doubles.** A route with one treble beats a route with two, and it should leave a favourite
+  double (D20, D16, then others that halve well).
+- **Plan for the miss.** Judge the first dart by what is left when it lands in the single, not only when it hits. A
+  first dart whose single still leaves a finish with the darts in hand wins over one that does not.
+- **Always suggest something useful below 180.** When the score cannot be finished with the darts in hand, suggest the
+  dart that leaves a good finish for the next turn: 59 with one dart left gives single 19, which leaves D20. This is
+  shown differently from a finish, so nobody mistakes it for one.
+- **Respect the finish rule** (double, master, straight) and the number of darts left, and recalculate after each dart.
+- Tested against a table of reference routes from the research, including 116 and 59 above. It has to stay instant on
+  the old iPad, so the table is computed ahead of time.
+- Later, perhaps: a favourite double per player, taken from their own statistics.
 
 ### Milestone 4 — Make it outstanding
 - Installable app with an offline shell (PWA); WebKit end-to-end suite and bundle-size gate in CI.
