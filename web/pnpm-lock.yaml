@@ -194,6 +194,9 @@ importers:
       openapi-fetch:
         specifier: 0.17.0
         version: 0.17.0
+      uplot:
+        specifier: 1.6.32
+        version: 1.6.32
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
@@ -1542,6 +1545,9 @@ packages:
     resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
     engines: {node: '>=22.19.0'}
 
+  uplot@1.6.32:
+    resolution: {integrity: sha512-KIMVnG68zvu5XXUbC4LQEPnhwOxBuLyW1AHtpm6IKTXImkbLgkMy+jabjLgSLMasNuGGzQm/ep3tOkyTxpiQIw==}
+
   uri-js-replace@1.0.3:
     resolution: {integrity: sha512-MMvVPvWo7I8nHX2Qn3+cji4YPAvEqBKjBoUqt7Z0RpE5hLdDpRLqaNfJtTwf56m40EQt2fJfptnrQdL2LXR99A==}
 
@@ -2884,6 +2890,8 @@ snapshots:
   undici-types@6.21.0: {}
 
   undici@8.14.1: {}
+
+  uplot@1.6.32: {}
 
   uri-js-replace@1.0.3: {}
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api/default.ts';
+	import { href } from '#lib/base.ts';
 	import type { Player } from '#lib/session.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -38,9 +39,12 @@
 		<ul class="rows">
 			{#each players as player (player.id)}
 				<li>
-					<Avatar name={player.displayName} url={player.avatarUrl} size={48} />
-					<span class="name">{player.displayName}</span>
-					{#if player.id === myId}<span class="you">You</span>{/if}
+					<a class="row" href={href(`/stats?player=${player.id}`)}>
+						<Avatar name={player.displayName} url={player.avatarUrl} size={48} />
+						<span class="name">{player.displayName}</span>
+						{#if player.id === myId}<span class="you">You</span>{/if}
+						<span class="go" aria-hidden="true">Stats</span>
+					</a>
 				</li>
 			{/each}
 		</ul>
@@ -64,6 +68,31 @@
 </div>
 
 <style>
+	.rows > li {
+		padding: 0;
+	}
+
+	.row {
+		display: flex;
+		align-items: center;
+		gap: var(--space-4);
+		width: 100%;
+		min-height: 72px;
+		padding: var(--space-3) var(--space-2);
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.row:active {
+		background: var(--slate-2);
+	}
+
+	.go {
+		flex: none;
+		color: var(--muted);
+		font-size: 1rem;
+	}
+
 	.name {
 		flex: 1 1 auto;
 		min-width: 0;
