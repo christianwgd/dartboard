@@ -156,6 +156,20 @@ describe('toBody', () => {
 			leagueId: null
 		});
 	});
+	it('builds a Cricket match, and remembers it', () => {
+		const state = {
+			...defaultSetup(),
+			order: [1],
+			game: 'cricket' as const,
+			scoring: 'none' as const
+		};
+		expect(toBody(state)).toMatchObject({ mode: 'cricket' });
+		expect(toBody(state).config).toEqual({ scoring: 'none', legsToWin: 2, setsToWin: null });
+		const store = memory();
+		save(state, store);
+		expect(restore(store)).toEqual(state);
+		expect(restore(memory('{"game":"golf","scoring":"most"}'))).toEqual(defaultSetup());
+	});
 	it('sends sets only when playing sets and clamps', () => {
 		const state = { ...defaultSetup(), order: [1], playSets: true, setsToWin: 99, legsToWin: 0 };
 		expect(toBody(state).config).toMatchObject({ setsToWin: 7, legsToWin: 1 });

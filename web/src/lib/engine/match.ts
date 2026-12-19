@@ -1,5 +1,7 @@
 // Replayable match model. State is never stored: it is derived by replaying the ordered list of
 // committed turns (plus the darts of the turn in progress). Everything here is immutable.
+import { applyCricketTurn, isCricket, type CricketConfig, type LegState } from './cricket.ts';
+import { replayCricket } from './cricketmatch.ts';
 import {
 	applyTurn,
 	legStarter,
@@ -9,6 +11,8 @@ import {
 	type TurnResult,
 	type X01Config
 } from './x01.ts';
+
+export type GameConfig = X01Config | CricketConfig;
 
 /** A committed turn: either the darts thrown (1-3) or a quick-entry total. The seat is implied by order. */
 export type Turn =
@@ -20,11 +24,14 @@ export interface Pending {
 
 export const EMPTY_PENDING: Pending = { darts: [] };
 
+/** In Cricket `remaining` and `liveRemaining` are the points, and averages are marks per round. */
 export interface SeatView {
 	/** Score left after committed turns. */
 	remaining: number;
 	/** Score left including the darts of a turn in progress (the same as `remaining` for other seats). */
 	liveRemaining: number;
+	/** Cricket: marks on each field, with the darts of the turn in progress. Null in X01. */
+	marks: readonly number[] | null;
 	/** Legs won in the current set (or in the match when no sets are played). */
 	legs: number;
 	sets: number;
@@ -36,7 +43,7 @@ export interface SeatView {
 }
 
 export interface MatchView {
-	config: X01Config;
+	config: GameConfig;
 	seats: SeatView[];
 	/** 0-based number of the current leg over the whole match. */
 	legIndex: number;
@@ -55,6 +62,9 @@ export interface MatchView {
 	winner: number | null;
 	matchFinished: boolean;
 	turnCount: number;
+	/** Cricket: the leg after the committed turns, and the marks of the turn in progress. */
+	leg: LegState | null;
+	turnMarks: number;
 }
 
 export interface AddDartResult {
@@ -69,11 +79,12 @@ export interface AddDartResult {
  * total counts as three darts for the average, as the real dart count is unknown.
  */
 export function replay(
-	config: X01Config,
+	config: GameConfig,
 	seats: number,
 	turns: readonly Turn[],
 	pending: Pending = EMPTY_PENDING
 ): MatchView {
+	if (isCricket(config)) return replayCricket(config, seats, turns, pending);
 	const remaining = new Array<number>(seats).fill(config.start);
 	const darts = new Array<number>(seats).fill(0);
 	const winners: number[] = [];
@@ -122,6 +133,7 @@ export function replay(
 		return {
 			remaining: left,
 			liveRemaining: i === seat && pendingResult ? pendingResult.remainingAfter : left,
+			marks: null,
 			legs: state.legs[i],
 			sets: state.sets[i],
 			darts: darts[i],
@@ -142,7 +154,29 @@ export function replay(
 		lastLegWinner,
 		winner: state.winner,
 		matchFinished: state.winner !== null,
-		turnCount: turns.length
+		turnCount: turns.length,
+		leg: null,
+		turnMarks: 0
+	};
+}
+
+/** What a turn of these darts does to the score. Throws for darts that cannot have been thrown. */
+export type Judge = (darts: readonly Dart[]) => TurnResult;
+
+/** Judges the turn of the player who is up in `view`, whose own darts in progress do not count. */
+export function judgeOf(view: MatchView): Judge {
+	const { config, currentSeat: seat, leg } = view;
+	if (!isCricket(config)) {
+		const { remaining } = view.seats[seat];
+		return (darts) => applyTurn(remaining, config, { darts });
+	}
+	return (darts) => {
+		const { state } = applyCricketTurn(leg!, seat, config, darts);
+		return {
+			remainingAfter: state.points[seat],
+			isBust: false,
+			isCheckout: state.winner !== null
+		};
 	};
 }
 
@@ -154,8 +188,7 @@ export function addDart(view: MatchView, dart: Dart): AddDartResult {
 	if (view.matchFinished) throw new Error('match is already finished');
 	if (view.pending.length >= MAX_DARTS) throw new Error('a turn has at most 3 darts');
 	const darts = [...view.pending, dart];
-	const remaining = view.seats[view.currentSeat].remaining;
-	const result = applyTurn(remaining, view.config, { darts });
+	const result = judgeOf(view)(darts);
 	const ended = result.isCheckout
 		? 'checkout'
 		: result.isBust

@@ -1,7 +1,7 @@
 # Game rules
 
-Dartboard scores X01 matches for one to eight players. This page describes the options exactly as the
-scoring rules implement them.
+Dartboard scores X01 and Cricket matches for one to eight players. This page describes the options exactly as
+the scoring rules implement them. The sections up to *Entering totals or darts* are about X01.
 
 ## Starting score
 
@@ -48,6 +48,22 @@ You can enter a turn dart by dart or as a total.
   anything above 180, and 163, 166, 169, 172, 173, 175, 176, 178 and 179.
 - With **darts** the finishing rule is checked for every dart. Statistics that need darts, such as checkout
   percentage, only use turns entered dart by dart.
+
+## Cricket
+
+Only the fields **15 to 20 and the bull** count. A single is one mark, a double two and a treble three; the outer bull
+is one mark, the double bull two. Three marks **close** a field for you. Further marks on it score its points for as
+long as another player has not closed it. Once everyone has closed a field, it is worth nothing any more.
+
+| Scoring | Extra marks | You win the leg when every field is closed and |
+| --- | --- | --- |
+| Standard (default) | Points for you | nobody has more points than you |
+| Cutthroat | Points for every player who has not closed the field | nobody has fewer points than you |
+| No points | Nothing | that is all: the first to close everything wins |
+
+Every dart is entered, there are no totals: the scoreboard needs to know the fields. A dart outside them is entered as
+*Miss or other number*. The scoreboard shows one stroke per mark, a circled cross for a closed field, and **MPR**, the
+marks per round of three darts. Cricket matches do not count in the X01 statistics.
 
 ## Who starts
 

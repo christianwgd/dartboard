@@ -1,4 +1,5 @@
 // Turn input on the keypads, without any UI: modifiers, correcting a dart, and the total pad.
+import type { Judge } from '#lib/engine/match.ts';
 import {
 	applyTurn,
 	dart,
@@ -42,15 +43,14 @@ export interface Entered {
 export function enterDart(
 	pending: readonly Dart[],
 	d: Dart,
-	remaining: number,
-	config: X01Config,
+	judge: Judge,
 	index: number | null = null
 ): Entered {
 	const darts = [...pending];
 	if (index !== null && index >= 0 && index < darts.length) darts[index] = d;
 	else darts.push(d);
 	for (let count = 1; count <= Math.min(darts.length, MAX_DARTS); count++) {
-		const result = applyTurn(remaining, config, { darts: darts.slice(0, count) });
+		const result = judge(darts.slice(0, count));
 		if (result.isCheckout) return { darts: darts.slice(0, count), ended: 'checkout' };
 		if (result.isBust) return { darts: darts.slice(0, count), ended: 'bust' };
 	}

@@ -79,9 +79,9 @@
 		align-items: center;
 		justify-content: center;
 		min-height: 60px;
-		padding: 0 var(--space-3);
+		padding: 0 var(--space-1);
 		font-family: var(--font-display);
-		font-size: 1.375rem;
+		font-size: clamp(1.0625rem, 4.6vw, 1.375rem);
 		font-weight: 600;
 		text-align: center;
 	}

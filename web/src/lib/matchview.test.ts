@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchSummary } from '#lib/api/matches.ts';
-import { lines, plainDate, target } from './matchview.ts';
+import { lines, plainDate, rules, target } from './matchview.ts';
 
 // Friday 18 December 2026, midday.
 const now = new Date(2026, 11, 18, 12);
@@ -55,5 +55,17 @@ describe('lines and target', () => {
 	it('uses sets when played in sets', () => {
 		expect(lines(match({ sets: 3 })).map((l) => l.score)).toEqual([0, 3]);
 		expect(target(match({ sets: 1 }))).toBe('First to 1 set');
+	});
+});
+
+describe('cricket', () => {
+	const cricket = match({
+		mode: 'cricket',
+		config: { scoring: 'cutthroat', legsToWin: 3, setsToWin: null }
+	});
+	it('is named in the rules and the list', () => {
+		expect(rules(cricket)).toBe('Cricket, cutthroat, first to 3 legs');
+		expect(target(cricket)).toBe('Cricket, first to 3 legs');
+		expect(rules(match({}))).toBe('501, double out, first to 2 legs');
 	});
 });

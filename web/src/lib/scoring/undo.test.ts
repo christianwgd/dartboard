@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchOut } from '#lib/api/matches.ts';
-import { replay, type Turn } from '#lib/engine/match.ts';
-import { dart, makeConfig, type Dart } from '#lib/engine/x01.ts';
+import { judgeOf, replay, type Turn } from '#lib/engine/match.ts';
+import { applyTurn, dart, makeConfig, type Dart } from '#lib/engine/x01.ts';
 import { enterDart } from './input.ts';
 import { applyQueue, type LocalTurn } from './model.ts';
 import { Outbox, type Op, type SendResult } from './outbox.ts';
@@ -141,7 +141,7 @@ function table(config: ReturnType<typeof makeConfig>, storage = memory(), srv = 
 		/** Enters one dart the way the keypad does. */
 		dart(d: Dart) {
 			const base = t.base();
-			const r = enterDart(t.pending, d, base.seats[base.currentSeat].remaining, config);
+			const r = enterDart(t.pending, d, judgeOf(base));
 			if (r.ended) t.commit({ darts: r.darts });
 			else t.pending = r.darts;
 		},
@@ -161,6 +161,8 @@ function table(config: ReturnType<typeof makeConfig>, storage = memory(), srv = 
 }
 
 const config = makeConfig({ start: 101, outRule: 'double', legsToWin: 2 });
+const judge = (remaining: number) => (darts: readonly Dart[]) =>
+	applyTurn(remaining, config, { darts });
 
 /** Two legs, mixed entry: totals, a three-dart turn, a bust and two checkouts. */
 const MATCH: Turn[] = [
@@ -360,7 +362,7 @@ describe('undo after a reload', () => {
 		const merged = applyQueue(srv.match(config), second.outbox.ops);
 		expect(merged.dropped).toBe(0);
 		second.turns = merged.turns;
-		second.pending = restorePending(JSON.parse(savedPending) as Dart[], 101, config);
+		second.pending = restorePending(JSON.parse(savedPending) as Dart[], judge(101));
 		// P1 is up on 101 with a pending dart restored.
 		expect(second.turns).toHaveLength(3);
 		while (canUndo(second)) second.undo();
@@ -370,12 +372,12 @@ describe('undo after a reload', () => {
 	});
 
 	it('drops saved darts that no longer fit', () => {
-		expect(restorePending([D(20), D(20), D(20), S(1)], 101, config)).toEqual([]);
-		expect(restorePending([S(20), S(5)], 101, config)).toEqual([S(20), S(5)]);
-		expect(restorePending([], 101, config)).toEqual([]);
+		expect(restorePending([D(20), D(20), D(20), S(1)], judge(101))).toEqual([]);
+		expect(restorePending([S(20), S(5)], judge(101))).toEqual([S(20), S(5)]);
+		expect(restorePending([], judge(101))).toEqual([]);
 	});
 
 	it('keeps a complete turn that was not confirmed yet', () => {
-		expect(restorePending([S(20), S(20), S(20)], 101, config)).toHaveLength(3);
+		expect(restorePending([S(20), S(20), S(20)], judge(101))).toHaveLength(3);
 	});
 });

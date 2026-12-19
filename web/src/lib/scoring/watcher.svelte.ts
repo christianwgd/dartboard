@@ -2,6 +2,7 @@
 // from the turns, with the same engine as the scoring screen.
 import type { MatchOut } from '#lib/api/matches.ts';
 import { watch, type WatchReply } from '#lib/api/watch.ts';
+import { isCricket, MAX_MARKS } from '#lib/engine/cricket.ts';
 import { replay, type MatchView } from '#lib/engine/match.ts';
 import type { Dart } from '#lib/engine/x01.ts';
 import { matchStats, serverTurns, suggestFor, type SeatStats } from './model.ts';
@@ -22,7 +23,7 @@ export interface Scene {
 export type Moment =
 	| { kind: 'bust'; seat: number; remaining: number }
 	| { kind: 'max'; seat: number }
-	| { kind: 'leg'; seat: number; checkout: number };
+	| { kind: 'leg'; seat: number; checkout: number | null };
 
 export function sceneOf(match: MatchOut, darts: readonly Dart[]): Scene {
 	const turns = serverTurns(match).map((t) => t.turn);
@@ -55,15 +56,16 @@ export function knowsDarts({ match, view }: Scene): boolean {
 }
 
 /** The latest turn with darts in it: its number, who threw it, and whether it was special. */
-function latest({ view, stats }: Scene): { n: number; moment: Moment | null } {
+function latest({ match, view, stats }: Scene): { n: number; moment: Moment | null } {
 	const seats = view.seats.length;
+	const cricket = isCricket(match.config);
 	if (view.pendingResult) {
 		const seat = view.currentSeat;
 		const { remaining, liveRemaining } = view.seats[seat];
 		if (view.pendingResult.isBust) {
 			return { n: view.turnCount, moment: { kind: 'bust', seat, remaining } };
 		}
-		const max = remaining - liveRemaining === 180;
+		const max = cricket ? view.turnMarks === MAX_MARKS : remaining - liveRemaining === 180;
 		return { n: view.turnCount, moment: max ? { kind: 'max', seat } : null };
 	}
 	const n = view.turnCount - 1;
@@ -73,7 +75,7 @@ function latest({ view, stats }: Scene): { n: number; moment: Moment | null } {
 	if (last?.isBust) {
 		return { n, moment: { kind: 'bust', seat, remaining: view.seats[seat].remaining } };
 	}
-	return { n, moment: last?.scored === 180 ? { kind: 'max', seat } : null };
+	return { n, moment: last?.scored === (cricket ? MAX_MARKS : 180) ? { kind: 'max', seat } : null };
 }
 
 /** What just happened between two looks at the match, or null. Never replays a moment after an undo. */
@@ -82,7 +84,8 @@ export function momentBetween(before: Scene | null, after: Scene): Moment | null
 	const won = after.view.lastLegWinner;
 	if (won !== null) {
 		if (after.view.turnCount <= before.view.turnCount || after.view.matchFinished) return null;
-		return { kind: 'leg', seat: won, checkout: before.view.seats[won].remaining };
+		const checkout = isCricket(after.match.config) ? null : before.view.seats[won].remaining;
+		return { kind: 'leg', seat: won, checkout };
 	}
 	const a = latest(before);
 	const b = latest(after);

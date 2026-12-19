@@ -1,5 +1,6 @@
 /** Match setup state: who throws in which order, the rules, and what is remembered. */
-import type { InRule, MatchConfig, OutRule } from '#lib/api/matches.ts';
+import type { GameMode, InRule, MatchConfig, OutRule } from '#lib/api/matches.ts';
+import type { Scoring } from '#lib/engine/cricket.ts';
 
 export const MAX_PLAYERS = 8;
 export const STARTS = [301, 501, 701] as const;
@@ -9,6 +10,9 @@ export const MAX_SETS = 7;
 export interface SetupState {
 	/** Player ids in throw order. */
 	order: number[];
+	game: GameMode;
+	/** Cricket only. */
+	scoring: Scoring;
 	start: number;
 	legsToWin: number;
 	playSets: boolean;
@@ -33,6 +37,8 @@ export interface PlayerLike {
 export function defaultSetup(): SetupState {
 	return {
 		order: [],
+		game: 'x01',
+		scoring: 'standard',
 		start: 501,
 		legsToWin: 2,
 		playSets: false,
@@ -129,18 +135,17 @@ export function problem(
 }
 
 export function toConfig(state: SetupState): MatchConfig {
-	return {
-		start: state.start,
-		inRule: state.inRule,
-		outRule: state.outRule,
+	const length = {
 		legsToWin: clamp(state.legsToWin, 1, MAX_LEGS),
 		setsToWin: state.playSets ? clamp(state.setsToWin, 1, MAX_SETS) : null
 	};
+	if (state.game === 'cricket') return { scoring: state.scoring, ...length };
+	return { start: state.start, inRule: state.inRule, outRule: state.outRule, ...length };
 }
 
 export function toBody(state: SetupState) {
 	return {
-		mode: 'x01' as const,
+		mode: state.game,
 		config: toConfig(state),
 		playerIds: [...state.order],
 		leagueId: state.leagueId
@@ -180,6 +185,10 @@ export function restore(store: Store | undefined = safeStorage()): SetupState {
 		: [];
 	return {
 		order: order.filter((id, i) => order.indexOf(id) === i),
+		game: r.game === 'cricket' ? 'cricket' : 'x01',
+		scoring: ['standard', 'cutthroat', 'none'].includes(r.scoring as string)
+			? (r.scoring as Scoring)
+			: base.scoring,
 		start: STARTS.includes(r.start as 301) ? (r.start as number) : base.start,
 		legsToWin: int(r.legsToWin, base.legsToWin, 1, MAX_LEGS),
 		playSets: r.playSets === true,

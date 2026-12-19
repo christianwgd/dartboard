@@ -1,9 +1,9 @@
 // Undo without any UI: one press takes back one dart, or a whole total-entry turn, all the way to
 // the first dart of the match. The local state changes first; the outbox carries the undo to the
 // server in order, and never deletes more than was asked for.
+import type { Judge } from '#lib/engine/match.ts';
 import type { Dart } from '#lib/engine/x01.ts';
 import { enterDart } from './input.ts';
-import type { X01Config } from '#lib/engine/x01.ts';
 import type { LocalTurn } from './model.ts';
 import type { Op, SendResult, UndoOp } from './outbox.ts';
 
@@ -72,14 +72,10 @@ export function undoOnce(hand: Hand, queue: UndoQueue, newId: () => string): Und
  * the turn when every one of them is valid, otherwise an empty list. The last one may have ended the
  * turn: it then still waits to be confirmed.
  */
-export function restorePending(
-	saved: readonly Dart[],
-	remaining: number,
-	config: X01Config
-): Dart[] {
+export function restorePending(saved: readonly Dart[], judge: Judge): Dart[] {
 	let current: Dart[] = [];
 	for (const [i, d] of saved.entries()) {
-		const result = enterDart(current, d, remaining, config);
+		const result = enterDart(current, d, judge);
 		if (result.ended !== null && i < saved.length - 1) return [];
 		current = result.darts;
 	}

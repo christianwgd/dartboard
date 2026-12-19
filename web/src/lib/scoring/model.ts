@@ -1,16 +1,11 @@
 // Turns the server's match into engine turns, merges the local queue on top, and computes the
 // match-wide figures the scoreboard shows. No rules live here: everything goes through the engine.
 import type { MatchOut, TurnOut } from '#lib/api/matches.ts';
+import { isCricket, type CricketConfig } from '#lib/engine/cricket.ts';
+import { playCricket } from '#lib/engine/cricketmatch.ts';
 import { suggest, type Suggestion } from '#lib/engine/checkout.ts';
-import { replay, type MatchView, type Turn } from '#lib/engine/match.ts';
-import {
-	applyTurn,
-	isIn,
-	legStarter,
-	matchState,
-	type Dart,
-	type X01Config
-} from '#lib/engine/x01.ts';
+import { replay, type GameConfig, type MatchView, type Turn } from '#lib/engine/match.ts';
+import { applyTurn, isIn, legStarter, matchState, type Dart } from '#lib/engine/x01.ts';
 import type { Op } from './outbox.ts';
 
 /** A committed turn with the id the server knows it by. */
@@ -37,7 +32,7 @@ export function opTurn(op: Op): Turn | null {
 	return op.darts ? { darts: op.darts } : { total: op.total ?? 0 };
 }
 
-function play(config: X01Config, seats: number, turns: LocalTurn[]) {
+function play(config: GameConfig, seats: number, turns: LocalTurn[]) {
 	try {
 		return replay(
 			config,
@@ -94,13 +89,14 @@ export function applyQueue(
 
 /** The turn a seat threw last, for checking it was entered correctly. */
 export interface LastTurn {
-	/** Points it scored; 0 for a bust. */
+	/** Points it scored, 0 for a bust; in Cricket its marks. */
 	scored: number;
 	isBust: boolean;
 	/** Empty when the turn was entered as a total. */
 	darts: readonly Dart[];
 }
 
+/** In Cricket `average` is marks per round and `highestTurn` the most marks in a turn. */
 export interface SeatStats {
 	points: number;
 	darts: number;
@@ -114,9 +110,8 @@ export interface SeatStats {
 	last: LastTurn | null;
 }
 
-/** Match-wide figures per seat. A quick-entry total counts as three darts, a bust as zero points. */
-export function matchStats(config: X01Config, seats: number, turns: readonly Turn[]): SeatStats[] {
-	const stats: SeatStats[] = Array.from({ length: seats }, () => ({
+function noStats(): SeatStats {
+	return {
 		points: 0,
 		darts: 0,
 		average: 0,
@@ -124,7 +119,28 @@ export function matchStats(config: X01Config, seats: number, turns: readonly Tur
 		bestCheckout: null,
 		legsWon: 0,
 		last: null
-	}));
+	};
+}
+
+function cricketStats(config: CricketConfig, seats: number, turns: readonly Turn[]): SeatStats[] {
+	const stats = Array.from({ length: seats }, noStats);
+	playCricket(config, seats, turns, ({ seat, darts, result }) => {
+		const s = stats[seat];
+		const marks = (s.average * s.darts) / 3 + result.marks;
+		s.points += result.points;
+		s.darts += darts.length;
+		s.average = (marks * 3) / s.darts;
+		s.highestTurn = Math.max(s.highestTurn, result.marks);
+		s.last = { scored: result.marks, isBust: false, darts };
+		if (result.state.winner !== null) s.legsWon++;
+	});
+	return stats;
+}
+
+/** Match-wide figures per seat. A quick-entry total counts as three darts, a bust as zero points. */
+export function matchStats(config: GameConfig, seats: number, turns: readonly Turn[]): SeatStats[] {
+	if (isCricket(config)) return cricketStats(config, seats, turns);
+	const stats = Array.from({ length: seats }, noStats);
 	const remaining = new Array<number>(seats).fill(config.start);
 	const winners: number[] = [];
 	let seat = legStarter(0, seats);
@@ -160,7 +176,7 @@ export function matchStats(config: X01Config, seats: number, turns: readonly Tur
 /** What to throw with the darts still in hand, or null when the turn or the match is over. */
 export function suggestFor(view: MatchView): Suggestion | null {
 	const { config, pendingResult, dartsInHand } = view;
-	if (view.matchFinished || dartsInHand === 0) return null;
+	if (isCricket(config) || view.matchFinished || dartsInHand === 0) return null;
 	if (pendingResult?.isBust || pendingResult?.isCheckout) return null;
 	const left = view.seats[view.currentSeat].liveRemaining;
 	return isIn(config, left) ? suggest(left, dartsInHand, config.outRule) : null;

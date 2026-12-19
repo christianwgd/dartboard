@@ -1,4 +1,11 @@
 import type { MatchSummary } from '#lib/api/matches.ts';
+import { isCricket, type Scoring } from '#lib/engine/cricket.ts';
+
+const SCORING: Record<Scoring, string> = {
+	standard: 'standard scoring',
+	cutthroat: 'cutthroat',
+	none: 'no scoring'
+};
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const MONTHS = [
@@ -50,19 +57,20 @@ export function lines(match: MatchSummary): Line[] {
 	}));
 }
 
-/** "First to 2 legs", "First to 3 sets". */
+/** "First to 2 legs", "First to 3 sets", "Cricket, first to 2 legs". */
 export function target(match: MatchSummary): string {
 	const { setsToWin, legsToWin } = match.config;
-	if (setsToWin !== null) return `First to ${setsToWin} ${setsToWin === 1 ? 'set' : 'sets'}`;
-	return `First to ${legsToWin} ${legsToWin === 1 ? 'leg' : 'legs'}`;
+	const first = isCricket(match.config) ? 'Cricket, first' : 'First';
+	if (setsToWin !== null) return `${first} to ${setsToWin} ${setsToWin === 1 ? 'set' : 'sets'}`;
+	return `${first} to ${legsToWin} ${legsToWin === 1 ? 'leg' : 'legs'}`;
 }
 
 /** The rules in one line: "501, double out, first to 2 legs, Tuesday league". */
 export function rules(match: MatchSummary): string {
 	const c = match.config;
-	const parts = [`${c.start}`];
-	if (c.inRule === 'double') parts.push('double in');
-	parts.push(`${c.outRule} out`);
+	const parts = isCricket(c)
+		? ['Cricket', SCORING[c.scoring]]
+		: [`${c.start}`, ...(c.inRule === 'double' ? ['double in'] : []), `${c.outRule} out`];
 	const legs = `${c.legsToWin} ${c.legsToWin === 1 ? 'leg' : 'legs'}`;
 	parts.push(
 		c.setsToWin === null

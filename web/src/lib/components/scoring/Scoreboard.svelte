@@ -14,7 +14,7 @@
 	let seatInfo = $derived(view.seats[active]);
 	let showSets = $derived(match.config.setsToWin !== null);
 	let change = $derived(scorer.change);
-	let digits = $derived(String(match.config.start).length);
+	let digits = $derived('start' in match.config ? String(match.config.start).length : 3);
 
 	// The score takes the room the rest leaves: the row it sits in is measured and the figure is
 	// sized to fit it, so it shrinks instead of overflowing. The size depends on the number of

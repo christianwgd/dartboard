@@ -157,3 +157,77 @@ describe('one-tap entry', () => {
 		localStorage.clear();
 	});
 });
+
+describe('cricket', () => {
+	beforeEach(() => void vi.useFakeTimers());
+	afterEach(() => void vi.useRealTimers());
+
+	async function cricket(seats = 2, scoring: 'standard' | 'cutthroat' | 'none' = 'standard') {
+		const s = new Scorer(0, seats, scoring);
+		await s.load();
+		return s;
+	}
+	const turn = (s: Scorer, ...darts: [number, number][]) => {
+		for (const [segment, multiplier] of darts) {
+			if (segment === 0) s.pressMiss();
+			else s.pressDart(segment, multiplier);
+		}
+		confirm(s);
+	};
+	const miss: [number, number][] = [
+		[0, 0],
+		[0, 0],
+		[0, 0]
+	];
+	function winLeg(s: Scorer) {
+		turn(s, [20, 3], [19, 3], [18, 3]);
+		turn(s, ...miss);
+		turn(s, [17, 3], [16, 3], [15, 3]);
+		turn(s, ...miss);
+		s.pressDart(25, 2);
+		s.pressDart(25, 1);
+	}
+
+	it('plays a match to the end and back again', async () => {
+		const s = await cricket();
+		winLeg(s);
+		expect(s.complete).toBe(true);
+		expect(s.nextLabel).toBe('Next leg');
+		confirm(s);
+		expect(s.flash).toEqual({ kind: 'leg', seat: 0, checkout: null });
+		winLeg(s);
+		confirm(s);
+		winLeg(s);
+		expect(s.nextLabel).toBe('Finish match');
+		confirm(s);
+		expect(s.finished).toBe(true);
+		expect(s.stats.map((x) => x.legsWon)).toEqual([2, 1]);
+		expect(s.stats[0].highestTurn).toBe(9);
+		while (s.undoable) s.undo();
+		expect(s.turns).toHaveLength(0);
+		expect(s.view?.seats[0].marks).toEqual([0, 0, 0, 0, 0, 0, 0]);
+	});
+
+	it('celebrates nine marks and counts them as the turn', async () => {
+		const s = await cricket();
+		s.pressDart(20, 3);
+		s.pressDart(20, 3);
+		expect(s.turnTotal).toBe(6);
+		expect(s.suggestion).toBeNull();
+		s.pressDart(20, 3);
+		expect(s.turnTotal).toBe(9);
+		expect(s.flash).toEqual({ kind: 'max', seat: 0 });
+	});
+
+	it('corrects a dart and takes back points given to others', async () => {
+		const s = await cricket(3, 'cutthroat');
+		s.pressDart(20, 3);
+		s.pressDart(20, 3);
+		expect(s.view?.seats.map((x) => x.liveRemaining)).toEqual([0, 60, 60]);
+		s.selectChip(1);
+		s.pressDart(20, 1);
+		expect(s.view?.seats.map((x) => x.liveRemaining)).toEqual([0, 20, 20]);
+		s.undo();
+		expect(s.view?.seats.map((x) => x.liveRemaining)).toEqual([0, 0, 0]);
+	});
+});

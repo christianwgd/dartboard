@@ -32,6 +32,24 @@ function matchWith(turns: (number | Dart[])[], change: Partial<MatchOut> = {}): 
 const scene = (turns: (number | Dart[])[], darts: Dart[] = [], change?: Partial<MatchOut>) =>
 	sceneOf(matchWith(turns, change), darts);
 
+const CRICKET: Partial<MatchOut> = {
+	mode: 'cricket',
+	config: { scoring: 'standard', legsToWin: 2, setsToWin: null }
+};
+
+describe('watching cricket', () => {
+	const T19: Dart = { segment: 19, multiplier: 3 };
+	it('shows marks, points and nine marks once', () => {
+		const open = scene([], [T20, T20, T19], CRICKET);
+		expect(open.view.seats[0].marks).toEqual([3, 3, 0, 0, 0, 0, 0]);
+		expect(open.view.seats[0].liveRemaining).toBe(60);
+		expect(momentBetween(scene([], [T20, T20], CRICKET), open)).toEqual({ kind: 'max', seat: 0 });
+		const done = scene([[T20, T20, T19]], [], CRICKET);
+		expect(momentBetween(open, done)).toBeNull();
+		expect(done.stats[0]).toMatchObject({ average: 9, last: { scored: 9 } });
+	});
+});
+
 describe('what watchers see', () => {
 	it('counts the darts of the open turn', () => {
 		const s = scene([60], [T20]);

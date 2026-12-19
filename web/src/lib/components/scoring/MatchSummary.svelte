@@ -22,7 +22,7 @@
 	}
 
 	function avg(n: number) {
-		return n.toFixed(1);
+		return n.toFixed(scorer.cricket ? 2 : 1);
 	}
 
 	async function rematch() {
@@ -49,14 +49,24 @@
 				<th scope="col">Player</th>
 				<th scope="col" class="n">Legs</th>
 				<th scope="col" class="n">
-					<span class="short">Avg</span><span class="long">Average</span>
+					{#if scorer.cricket}
+						<span class="short">MPR</span><span class="long">Marks per round</span>
+					{:else}
+						<span class="short">Avg</span><span class="long">Average</span>
+					{/if}
 				</th>
 				<th scope="col" class="n">
-					<span class="short">High</span><span class="long">Highest turn</span>
+					{#if scorer.cricket}
+						<span class="short">Best</span><span class="long">Most marks</span>
+					{:else}
+						<span class="short">High</span><span class="long">Highest turn</span>
+					{/if}
 				</th>
-				<th scope="col" class="n">
-					<span class="short">Out</span><span class="long">Checkout</span>
-				</th>
+				{#if !scorer.cricket}
+					<th scope="col" class="n">
+						<span class="short">Out</span><span class="long">Checkout</span>
+					</th>
+				{/if}
 			</tr>
 		</thead>
 		<tbody>
@@ -67,7 +77,7 @@
 					<td class="n num">{s.legsWon}</td>
 					<td class="n num">{avg(s.average)}</td>
 					<td class="n num">{s.highestTurn}</td>
-					<td class="n num">{s.bestCheckout ?? '–'}</td>
+					{#if !scorer.cricket}<td class="n num">{s.bestCheckout ?? '–'}</td>{/if}
 				</tr>
 			{/each}
 		</tbody>
