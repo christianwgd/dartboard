@@ -197,6 +197,9 @@ importers:
       uplot:
         specifier: 1.6.32
         version: 1.6.32
+      uqr:
+        specifier: 0.1.3
+        version: 0.1.3
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
@@ -1548,6 +1551,9 @@ packages:
   uplot@1.6.32:
     resolution: {integrity: sha512-KIMVnG68zvu5XXUbC4LQEPnhwOxBuLyW1AHtpm6IKTXImkbLgkMy+jabjLgSLMasNuGGzQm/ep3tOkyTxpiQIw==}
 
+  uqr@0.1.3:
+    resolution: {integrity: sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA==}
+
   uri-js-replace@1.0.3:
     resolution: {integrity: sha512-MMvVPvWo7I8nHX2Qn3+cji4YPAvEqBKjBoUqt7Z0RpE5hLdDpRLqaNfJtTwf56m40EQt2fJfptnrQdL2LXR99A==}
 
@@ -2892,6 +2898,8 @@ snapshots:
   undici@8.14.1: {}
 
   uplot@1.6.32: {}
+
+  uqr@0.1.3: {}
 
   uri-js-replace@1.0.3: {}
 

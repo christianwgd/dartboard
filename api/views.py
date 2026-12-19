@@ -3,6 +3,7 @@ from typing import Literal, Optional
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.http import HttpResponse
 from django.middleware.csrf import CsrfViewMiddleware, get_token
 from django.shortcuts import get_object_or_404
 from ninja import NinjaAPI, Query, Status
@@ -13,6 +14,7 @@ from api.schemas import (
     CsrfOut, ErrorOut, HeadToHeadOut, HeadToHeadSideOut,
     LeagueOut, LoginIn, MatchConflictOut, MatchCreateIn, MatchOut,
     MatchSummaryOut, MeOut, PlayerOut, PlayerPatchIn, PlayerStatsOut, StatsFilter, TrendPointOut, TurnIn,
+    WatchDartsIn, WatchLinkOut, WatchOut,
 )
 from api.serializers import (
     avatar_urls, display_name, detail_queryset, league_out, match_out, match_summaries_out, me_out, player_out,
@@ -20,7 +22,7 @@ from api.serializers import (
 )
 from api import people
 from api.people import ensure_player
-from games import services, stats, x01
+from games import services, stats, watch, x01
 from games.models import Match
 from player.models import League, Player
 
@@ -167,6 +169,8 @@ def create_match(request, payload: MatchCreateIn):
         match = services.create_match(request.user, config, payload.playerIds, payload.leagueId)
     except services.ServiceError as error:
         return _service_error(error)
+    if payload.rematchOf is not None:
+        watch.follow_rematch(request.user, payload.rematchOf, match)
     return Status(201, _match_response(match.pk))
 
 
@@ -247,6 +251,91 @@ def abort_match(request, match_id: int):
     except services.ServiceError as error:
         return _service_error(error)
     return Status(200, _match_response(match_id))
+
+
+# Watching
+
+NOT_YOURS = ErrorOut(detail='Only the players of this match can share it.')
+
+
+def _shareable(request, match_id):
+    match = get_object_or_404(Match, pk=match_id)
+    return match, watch.may_share(request.user, match)
+
+
+@api.get(
+    '/matches/{match_id}/watch-link', response={200: WatchLinkOut, 401: ErrorOut, 403: ErrorOut, 404: ErrorOut},
+    tags=['watch'], operation_id='watch_link_get',
+)
+def get_watch_link(request, match_id: int):
+    """The token of the match's watch link, or null when it is not shared."""
+    match, allowed = _shareable(request, match_id)
+    if not allowed:
+        return Status(403, NOT_YOURS)
+    link = watch.current(match)
+    return Status(200, WatchLinkOut(token=link.token if link else None))
+
+
+@api.post(
+    '/matches/{match_id}/watch-link', response={200: WatchLinkOut, 401: ErrorOut, 403: ErrorOut, 404: ErrorOut},
+    tags=['watch'], operation_id='watch_link_create',
+)
+def create_watch_link(request, match_id: int):
+    """Share the match. Answers with the existing link when there is one."""
+    match, allowed = _shareable(request, match_id)
+    if not allowed:
+        return Status(403, NOT_YOURS)
+    return Status(200, WatchLinkOut(token=watch.share(match).token))
+
+
+@api.delete(
+    '/matches/{match_id}/watch-link', response={204: None, 401: ErrorOut, 403: ErrorOut, 404: ErrorOut},
+    tags=['watch'], operation_id='watch_link_delete',
+)
+def delete_watch_link(request, match_id: int):
+    """Stop sharing. The old link never works again; sharing later makes a new one."""
+    match, allowed = _shareable(request, match_id)
+    if not allowed:
+        return Status(403, NOT_YOURS)
+    watch.stop(match)
+    return Status(204, None)
+
+
+@api.put(
+    '/matches/{match_id}/watch-link/darts',
+    response={204: None, 401: ErrorOut, 403: ErrorOut, 404: ErrorOut, 422: ErrorOut},
+    tags=['watch'], operation_id='watch_darts',
+)
+def set_watch_darts(request, match_id: int, payload: WatchDartsIn):
+    """The darts of the turn in progress, for watchers only. They do not count until the turn is recorded."""
+    _, allowed = _shareable(request, match_id)
+    if not allowed:
+        return Status(403, NOT_YOURS)
+    try:
+        for dart in payload.darts:
+            x01.validate_dart((dart.segment, dart.multiplier))
+    except ValueError as error:
+        return Status(422, ErrorOut(detail=str(error)))
+    watch.set_darts(match_id, payload.turnNumber, [d.dict() for d in payload.darts])
+    return Status(204, None)
+
+
+@api.get(
+    '/watch/{token}', auth=None, response={200: WatchOut, 204: None, 404: ErrorOut},
+    tags=['watch'], operation_id='watch',
+)
+def watch_match(request, response: HttpResponse, token: str, since: str = ''):
+    """The match behind a watch link; needs no account. 204 when nothing changed since version `since`."""
+    response['Cache-Control'] = 'no-store'
+    link = watch.find(token)
+    if link is None:
+        return Status(404, ErrorOut(detail='This link does not work any more.'))
+    version = watch.version(link)
+    if version == since:
+        return Status(204, None)
+    match = _match_response(link.match_id)
+    match.createdById = None
+    return Status(200, WatchOut(version=version, match=match, darts=watch.open_darts(link)))
 
 
 # Statistics

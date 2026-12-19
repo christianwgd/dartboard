@@ -57,6 +57,9 @@ Sessions last 90 days. Set `DJANGO_SESSION_DAYS` to change that (see [Configurat
 | `POST /matches/{id}/turns` | Record a turn (idempotent) |
 | `DELETE /matches/{id}/turns/last` | Undo the last turn |
 | `POST /matches/{id}/abort` | Abort a live match |
+| `GET`, `POST`, `DELETE /matches/{id}/watch-link` | The match's watch link: read, create, stop (its players, whoever started it, staff) |
+| `PUT /matches/{id}/watch-link/darts` | Show watchers the darts of the turn in progress |
+| `GET /watch/{token}` | The match behind a watch link, no account needed; `204` when nothing changed since `?since=<version>` |
 | `DELETE /matches/{id}` | Delete a mistaken match (staff or whoever started it) |
 | `GET /stats/players/{id}` | A player's totals and last 20 matches |
 | `GET /stats/players/{id}/trend` | A player's average, first-9 average or checkout % over time |

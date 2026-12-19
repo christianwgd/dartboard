@@ -41,3 +41,8 @@ export function initials(name: string): string {
 			: [words[0], words[1]].map((w) => Array.from(w)[0]);
 	return letters.join('').toLocaleUpperCase();
 }
+
+/** Pages that work without an account, so an answer of 401 must not lead away from them. */
+export function isPublic(path: string): boolean {
+	return /^\/(?:login(?:$|\?)|watch\/)/.test(path);
+}

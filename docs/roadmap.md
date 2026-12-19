@@ -102,8 +102,8 @@ Follow-ups from the first round on the iPad (in the release 1.1 scope):
 
 ### Milestone 3 — Faster entry and watching along
 17. `feat(web): Enter any dart with one tap` — a third entry mode next to Numbers and Total.
-18. `feat(api): Let players follow a live match` — change feed and permissions for watching.
-19. `feat(web): Watch a live match on a big screen` — spectator view.
+18. `feat: Share a link to watch a match live` — view for a big screen or a phone, without an account.
+19. A small scoring page for very old iPads, if still wanted (see below).
 20. `feat: Suggest checkouts the way good players throw them` — better routes, and setup darts when no finish is left.
 
 #### One-tap entry
@@ -119,26 +119,23 @@ All fields pad shows every possible dart as its own key, so each dart is exactly
 - Same engine, undo, chips and outbox as the other modes; only the input component is new. The chosen mode is
   remembered per device.
 
-#### Spectator mode
-A view for a big screen (a PC or TV next to the board) so the waiting players and others can follow the match.
+#### Watching along
+A view for a big screen (a PC or TV next to the board) or a phone, so waiting players and others can follow the match.
 
-- **Who may watch:** only users who play in the match. The API checks that the signed-in user's player has a seat
-  in it; everyone else gets 403. (Writing turns stays open to any signed-in user for now; restricting it to the
-  match's players is part of this change.)
-- **Signing in on a second device works already:** Django stores one session per browser, so the same user can be
-  signed in on the iPad and on the PC at once. Signing out on one does not sign out the other.
-- **Live updates:** every change to a match bumps a version number. The spectator polls
-  `GET /matches/{id}/live?since=<version>` once a second; the server answers `304 Not Modified` when nothing
-  changed, so the poll costs one small indexed query. This works with the current gunicorn setup (no long-lived
-  connections) and a one-second delay is fine for watching darts. Server-sent events can replace polling later
-  without changing the view.
-- **The view** (`/app/match/{id}/watch`, opened from a "Watch on another screen" link on the scoring screen and
-  from Home for live matches): read-only, no keypad, sized for a TV across the room. All players' remaining scores
-  side by side with the active one highlighted, the darts of the current turn, the checkout suggestion, legs and
-  sets, averages, and the last few turns per player. Bust, leg won, 180 and match won get the same moments as on
-  the scoreboard. It keeps the screen awake where the browser allows and switches to the next match those players
-  start (Rematch) by itself.
-- **Day or pub colours** follow the screen's setting like the rest of the app.
+- **A link instead of an account:** the match menu makes a link with a long random token, shown as a QR code too. Whoever
+  has it can watch and nothing else. The match's players, its creator and staff can make or stop it.
+- **When it ends:** when sharing is stopped, a day after the match is over, or after a week. A rematch takes the link
+  along, so the screen moves on by itself.
+- **Live updates:** the watcher asks `GET /watch/{token}?since=<version>` once a second; the server answers 204 when
+  nothing changed, which costs two small queries. This works with the current gunicorn setup (no long-lived
+  connections). Darts of the turn in progress are sent while a link exists and do not count until the turn is confirmed.
+- **The view** (`/app/watch/{token}`): all scores side by side with the active one lit, the darts of the turn, the
+  checkout suggestion, legs, averages and last turns, and the moments for bust, 180 and a won leg. It keeps the screen
+  awake where the browser allows it.
+
+#### Old iPads
+iPads on iOS 9 (Safari 9) cannot run the app: the framework needs browser features from later versions. If it is still
+wanted, a separate small page for them could offer sign-in and one-tap scoring only, with the same engine and API.
 
 #### Better checkout suggestions
 Each suggestion is the dart that needs the fewest visits to finish on average, judged by everywhere it may land and

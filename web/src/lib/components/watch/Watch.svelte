@@ -1,0 +1,552 @@
+<script lang="ts">
+	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
+	import Counter from '#lib/components/scoring/Counter.svelte';
+	import LastTurn from '#lib/components/scoring/LastTurn.svelte';
+	import Pips from '#lib/components/scoring/Pips.svelte';
+	import { dartLabel } from '#lib/engine/checkout.ts';
+	import { dartPoints } from '#lib/engine/x01.ts';
+	import { lines, rules } from '#lib/matchview.ts';
+	import { Watcher } from '#lib/scoring/watcher.svelte.ts';
+
+	let { token }: { token: string } = $props();
+
+	// The page is keyed by token, so one watcher lives as long as one link is shown.
+	// svelte-ignore state_referenced_locally
+	const watcher = new Watcher(token);
+	let w = $state(0);
+	let h = $state(0);
+	let full = $state(false);
+	const canFill = typeof document !== 'undefined' && document.fullscreenEnabled === true;
+
+	let scene = $derived(watcher.scene);
+	let match = $derived(scene?.match ?? null);
+	let view = $derived(scene?.view ?? null);
+	let moment = $derived(watcher.moment);
+	let seats = $derived(match?.players.length ?? 1);
+	let wide = $derived(w > h);
+	let cols = $derived(wide ? Math.min(seats, 4) : seats <= 4 ? 1 : 2);
+	let rows = $derived(Math.ceil(seats / cols));
+	let small = $derived(Math.min(w, h) < 500);
+
+	// Everything is sized for a screen across the room: one unit grows with the panel it stands in.
+	let bar = $derived(small ? 44 : 56);
+	let band = $derived(Math.max(small ? 60 : 84, Math.min(150, Math.round(h * 0.14))));
+	let panelW = $derived(w / cols);
+	let panelH = $derived((h - bar - band) / rows);
+	let unit = $derived(Math.max(11, Math.min(40, panelW / 17, panelH / 9)));
+	let digits = $derived(String(match?.config.start ?? 501).length);
+	let figure = $derived(
+		Math.max(24, Math.min(440, (panelW - unit * 2) / (digits * 0.62), panelH - unit * 5.2))
+	);
+	let chip = $derived(Math.min(band * 0.6, w / (small ? 9 : 12)));
+
+	let before = $derived(
+		watcher.before && match && watcher.before.match.id === match.id ? watcher.before : null
+	);
+	let turnTotal = $derived.by(() => {
+		if (!view) return 0;
+		if (view.pendingResult?.isBust) return 'Bust';
+		return view.pending.reduce((sum, d) => sum + dartPoints(d), 0);
+	});
+	let result = $derived.by(() => {
+		if (!match || match.status !== 'done') return '';
+		const all = lines(match);
+		const winner = all.find((l) => l.won);
+		if (!winner) return 'The match is over.';
+		const others = all.filter((l) => l !== winner).map((l) => l.score);
+		return others.length === 1
+			? `${winner.name} wins ${winner.score} to ${others[0]}`
+			: `${winner.name} wins`;
+	});
+
+	$effect(() => {
+		watcher.start();
+		return () => watcher.stop();
+	});
+
+	// Browsers only allow this on https; elsewhere the screen keeps its own timeout.
+	$effect(() => {
+		let lock: WakeLockSentinel | null = null;
+		let gone = false;
+		const ask = async () => {
+			if (document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
+			try {
+				const got = await navigator.wakeLock.request('screen');
+				if (gone) void got.release();
+				else lock = got;
+			} catch {
+				// Not allowed here (low battery, say).
+			}
+		};
+		void ask();
+		document.addEventListener('visibilitychange', ask);
+		return () => {
+			gone = true;
+			document.removeEventListener('visibilitychange', ask);
+			void lock?.release();
+		};
+	});
+
+	async function fill() {
+		try {
+			if (document.fullscreenElement) await document.exitFullscreen();
+			else await document.documentElement.requestFullscreen();
+		} catch {
+			// The browser said no; the page works in its window too.
+		}
+	}
+</script>
+
+<svelte:window bind:innerWidth={w} bind:innerHeight={h} />
+<svelte:document
+	onvisibilitychange={() =>
+		document.visibilityState === 'visible' ? watcher.start() : watcher.stop()}
+	onfullscreenchange={() => (full = document.fullscreenElement !== null)}
+/>
+
+<svelte:head>
+	<title>{match ? match.players.map((p) => p.displayName).join(' v ') : 'Watch'} - Dartboard</title>
+	<meta name="robots" content="noindex" />
+</svelte:head>
+
+{#if watcher.status === 'gone'}
+	<main class="state">
+		<h1>This link does not work any more</h1>
+		<p>Sharing was stopped, or the match ended a while ago. Ask the players for a new link.</p>
+	</main>
+{:else if scene && match && view}
+	<div
+		class="watch"
+		class:small
+		style:--unit="{unit}px"
+		style:--bar="{bar}px"
+		style:--band="{band}px"
+		style:--chip="{chip}px"
+		style:--cols={cols}
+		style:--rows={rows}
+	>
+		<header class="bar">
+			<p class="what">{rules(match)}</p>
+			<p class="live" role="status" data-lost={watcher.lost}>
+				<span class="dot" aria-hidden="true"></span>
+				{watcher.lost ? 'No connection' : match.status === 'live' ? 'Live' : 'Finished'}
+			</p>
+			<ThemeSwitch />
+			{#if canFill}
+				<button class="fill" type="button" onclick={fill}>
+					{full ? 'Leave full screen' : 'Full screen'}
+				</button>
+			{/if}
+		</header>
+
+		<main class="panels">
+			{#each match.players as player (player.seat)}
+				{@const seat = view.seats[player.seat]}
+				{@const stats = scene.stats[player.seat]}
+				{@const up = match.status === 'live' && view.currentSeat === player.seat}
+				<section class="panel" class:up aria-label={player.displayName} aria-current={up}>
+					<header>
+						<h2>{player.displayName}</h2>
+						{#if match.config.setsToWin !== null}<span class="sets">Sets {seat.sets}</span>{/if}
+						<Pips won={seat.legs} needed={match.config.legsToWin} label="Legs won" />
+					</header>
+					<p class="score figure" style:font-size="{figure}px">
+						<Counter
+							value={seat.liveRemaining}
+							from={before?.view.seats[player.seat]?.liveRemaining}
+						/>
+					</p>
+					<div class="facts">
+						<span>Average <b class="num">{stats.average.toFixed(1)}</b></span>
+						{#if stats.last}<LastTurn last={stats.last} />{/if}
+					</div>
+				</section>
+			{/each}
+			{#if moment}
+				{@const who = match.players[moment.seat].displayName}
+				<div class="moment {moment.kind}" role="status">
+					{#if moment.kind === 'bust'}
+						<p class="word score">Bust</p>
+						<p class="sub">{who} stays on {moment.remaining}</p>
+					{:else if moment.kind === 'max'}
+						<p class="word score">180</p>
+						<p class="sub">{who}</p>
+					{:else}
+						<p class="word score">{who}</p>
+						<p class="sub">wins the leg with a {moment.checkout} checkout</p>
+					{/if}
+				</div>
+			{/if}
+		</main>
+
+		<footer class="band">
+			{#if match.status === 'done'}
+				<p class="end score">{result}</p>
+				<p class="hint">A rematch shows up here by itself.</p>
+			{:else if match.status === 'aborted'}
+				<p class="end score">Ended early</p>
+			{:else}
+				<ul class="darts" aria-label="Darts of this turn">
+					{#each [0, 1, 2] as i (i)}
+						<li class:empty={!view.pending[i]}>
+							{view.pending[i] ? dartLabel(view.pending[i]) : ''}
+						</li>
+					{/each}
+				</ul>
+				<p class="sum score" aria-label="This turn">{turnTotal}</p>
+				{#if watcher.suggestion}
+					{@const { kind, route } = watcher.suggestion}
+					<ul class="route {kind}" aria-label={kind === 'finish' ? 'Checkout route' : 'Setup'}>
+						{#each route as d, i (i)}<li>{dartLabel(d)}</li>{/each}
+					</ul>
+				{/if}
+			{/if}
+		</footer>
+	</div>
+{:else if watcher.lost}
+	<main class="state">
+		<h1>No connection</h1>
+		<p>The server cannot be reached. This page keeps trying.</p>
+	</main>
+{/if}
+
+<style>
+	.watch {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: var(--bar) minmax(0, 1fr) var(--band);
+		overflow: hidden;
+		background: var(--slate);
+		color: var(--chalk);
+	}
+
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-width: 0;
+		padding: 0 var(--space-4);
+		border-bottom: 1px solid var(--line);
+		color: var(--muted);
+		white-space: nowrap;
+	}
+
+	.what {
+		flex: 1 1 0;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.live {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.dot {
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: var(--sisal);
+	}
+
+	.live[data-lost='true'] {
+		color: var(--chalk);
+		font-weight: 600;
+	}
+
+	.live[data-lost='true'] .dot {
+		border: 2px dashed var(--brass);
+		background: transparent;
+	}
+
+	.fill {
+		flex: none;
+		min-height: 44px;
+		padding: 0 var(--space-2);
+		border: 0;
+		background: transparent;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.small {
+		--btn: 40px;
+	}
+
+	.small .fill {
+		display: none;
+	}
+
+	.panels {
+		position: relative;
+		display: grid;
+		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+		grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+		min-height: 0;
+	}
+
+	.panel {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		min-width: 0;
+		min-height: 0;
+		padding: calc(var(--unit) * 0.7) var(--unit) calc(var(--unit) * 0.5);
+		overflow: hidden;
+		border-right: 1px solid var(--line);
+		border-bottom: 1px solid var(--line);
+		--small-fs: calc(var(--unit) * 0.8);
+		--row-fs: calc(var(--unit) * 1.15);
+		--last-dir: row-reverse;
+		--last-align: baseline;
+	}
+
+	/* Whose turn it is: a lit panel with the brass bar the scoring screen uses. */
+	.panel.up {
+		background: var(--slate-2);
+	}
+
+	.panel.up::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		right: 0;
+		left: 0;
+		height: max(5px, calc(var(--unit) * 0.28));
+		background: var(--brass);
+	}
+
+	.panel header {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--unit) * 0.6);
+		min-width: 0;
+	}
+
+	h2 {
+		flex: 1 1 0;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: calc(var(--unit) * 1.6);
+		font-weight: 800;
+		line-height: 1.15;
+	}
+
+	.sets {
+		flex: none;
+		color: var(--muted);
+		font-size: var(--small-fs);
+		font-weight: 600;
+	}
+
+	.figure {
+		font-weight: 800;
+		line-height: 0.94;
+		letter-spacing: -0.03em;
+		white-space: nowrap;
+	}
+
+	.panel:not(.up) .figure {
+		opacity: 0.72;
+	}
+
+	.facts {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-3);
+		min-width: 0;
+		overflow: hidden;
+		color: var(--muted);
+		font-size: var(--small-fs);
+		line-height: 1.3;
+		white-space: nowrap;
+	}
+
+	.facts b {
+		color: var(--chalk);
+		font-size: var(--row-fs);
+	}
+
+	.band {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--chip) * 0.35);
+		min-width: 0;
+		padding: 0 var(--space-4);
+		overflow: hidden;
+		white-space: nowrap;
+	}
+
+	.darts,
+	.route {
+		display: flex;
+		flex: none;
+		gap: calc(var(--chip) * 0.1);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.darts li,
+	.route li {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-width: calc(var(--chip) * 1.3);
+		height: var(--chip);
+		padding: 0 calc(var(--chip) * 0.12);
+		border: 2px solid var(--line);
+		border-radius: calc(var(--chip) * 0.2);
+		background: var(--slate-2);
+		font-family: var(--font-display);
+		font-size: calc(var(--chip) * 0.5);
+		font-weight: 800;
+	}
+
+	.darts li.empty {
+		border-style: dashed;
+		background: transparent;
+	}
+
+	.sum {
+		flex: none;
+		min-width: 2.1ch;
+		font-size: calc(var(--chip) * 0.8);
+		font-weight: 800;
+		line-height: 1;
+	}
+
+	.route {
+		margin-left: auto;
+	}
+
+	.route li {
+		border: 0;
+		background: var(--flight);
+		color: var(--slate);
+	}
+
+	.route.setup li {
+		background: var(--setup);
+		color: var(--on-setup);
+	}
+
+	.small .darts li,
+	.small .route li {
+		min-width: calc(var(--chip) * 1.05);
+		padding: 0 2px;
+	}
+
+	.end {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-size: calc(var(--chip) * 0.7);
+		font-weight: 800;
+		line-height: 1.1;
+	}
+
+	.hint {
+		min-width: 0;
+		margin-left: auto;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		color: var(--muted);
+	}
+
+	.small .hint {
+		display: none;
+	}
+
+	.moment {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: var(--space-4);
+		overflow: hidden;
+		background: var(--slate);
+		text-align: center;
+		animation: arrive 240ms ease-out;
+	}
+
+	@keyframes arrive {
+		from {
+			opacity: 0;
+			transform: scale(0.96);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+
+	.moment.leg {
+		background: var(--brass);
+		color: var(--slate);
+	}
+
+	.word {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: clamp(3rem, min(30vh, 20vw), 22rem);
+		font-weight: 800;
+		line-height: 1.05;
+		letter-spacing: -0.03em;
+	}
+
+	.leg .word {
+		font-size: clamp(2.25rem, min(20vh, 12vw), 14rem);
+	}
+
+	.bust .word {
+		color: var(--flight);
+	}
+
+	.max .word {
+		color: var(--brass);
+	}
+
+	.sub {
+		font-size: clamp(1.125rem, min(6vh, 4vw), 4rem);
+		font-weight: 600;
+		line-height: 1.2;
+	}
+
+	.state {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		max-width: 38rem;
+		margin: 0 auto;
+		padding: var(--space-7) var(--space-5);
+	}
+
+	.state h1 {
+		font-size: 2rem;
+	}
+
+	.state p {
+		color: var(--muted);
+		font-size: 1.125rem;
+	}
+</style>

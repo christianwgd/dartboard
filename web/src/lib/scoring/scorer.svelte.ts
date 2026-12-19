@@ -8,13 +8,13 @@ import {
 	undoLastTurn,
 	type MatchOut
 } from '#lib/api/matches.ts';
-import { suggest, type Suggestion } from '#lib/engine/checkout.ts';
+import { createLink, deleteLink, getLink, sendDarts } from '#lib/api/watch.ts';
+import type { Suggestion } from '#lib/engine/checkout.ts';
 import { replay, type MatchView, type Turn } from '#lib/engine/match.ts';
 import {
 	applyTurn,
 	dart,
 	dartPoints,
-	isIn,
 	MAX_DARTS,
 	type Dart,
 	type X01Config
@@ -31,7 +31,15 @@ import {
 	type Modifier,
 	type TotalCheck
 } from './input.ts';
-import { applyQueue, matchStats, serverTurns, type LocalTurn, type SeatStats } from './model.ts';
+import { LiveDarts } from './livedarts.ts';
+import {
+	applyQueue,
+	matchStats,
+	serverTurns,
+	suggestFor,
+	type LocalTurn,
+	type SeatStats
+} from './model.ts';
 import { Outbox, type Op, type SendResult } from './outbox.ts';
 import { canUndo, restorePending, sendUndo, undoOnce } from './undo.ts';
 
@@ -131,6 +139,10 @@ export class Scorer {
 	#cueCount = 0;
 	#completedAt = 0;
 
+	/** Token of the watch link, null when the match is not shared, undefined when it cannot be. */
+	link = $state<string | null | undefined>(undefined);
+	#live: LiveDarts;
+
 	#outbox: Outbox<MatchOut>;
 	#flashTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -142,6 +154,7 @@ export class Scorer {
 		this.#demoSeats = demoSeats;
 		const saved = recall(`dartboard.mode.${matchId}`) ?? recall('dartboard.mode');
 		this.mode = MODES.find((mode) => mode === saved) ?? 'board';
+		this.#live = new LiveDarts((turn, darts) => sendDarts(matchId, turn, darts));
 		this.#outbox = new Outbox<MatchOut>({
 			key: `dartboard.outbox.${matchId}`,
 			storage: demo ? null : undefined,
@@ -219,11 +232,7 @@ export class Scorer {
 
 	/** What to throw with the darts still in hand: a finish, or a setup for the next visit. */
 	suggestion = $derived.by<Suggestion | null>(() => {
-		const { view, config } = this;
-		if (!view || !config || this.locked || this.complete) return null;
-		const left = view.seats[view.currentSeat].liveRemaining;
-		if (view.pendingResult?.isBust || !isIn(config, left)) return null;
-		return suggest(left, view.dartsInHand, config.outRule);
+		return this.view && !this.locked ? suggestFor(this.view) : null;
 	});
 
 	totalCheck = $derived.by<TotalCheck>(() => {
@@ -260,6 +269,8 @@ export class Scorer {
 		this.#restorePending();
 		this.status = 'ready';
 		void this.#outbox.flush();
+		this.link = this.demo ? null : await getLink(this.matchId);
+		this.#showDarts();
 	}
 
 	#adopt(match: MatchOut, ops: readonly Op[]): number {
@@ -289,11 +300,29 @@ export class Scorer {
 	}
 
 	#savePending() {
+		this.#showDarts();
 		if (this.demo) return;
 		remember(
 			`dartboard.pending.${this.matchId}`,
 			this.pending.length > 0 ? JSON.stringify(this.pending) : null
 		);
+	}
+
+	// Watching --------------------------------------------------------------------------------
+
+	#showDarts() {
+		if (this.link && !this.demo) this.#live.push(this.turns.length, this.pending);
+	}
+
+	async share(): Promise<void> {
+		this.link = this.demo ? 'demo-link-0123456789-0123456789' : await createLink(this.matchId);
+		if (this.link) this.#showDarts();
+		else this.notice = 'The link could not be made. Check the connection and try again.';
+	}
+
+	async unshare(): Promise<void> {
+		if (this.demo || (await deleteLink(this.matchId))) this.link = null;
+		else this.notice = 'Sharing could not be stopped. Check the connection and try again.';
 	}
 
 	// Sync ------------------------------------------------------------------------------------
@@ -547,7 +576,8 @@ export class Scorer {
 			mode: 'x01',
 			config: match.config,
 			playerIds: match.players.map((p) => p.playerId),
-			leagueId: match.league?.id ?? null
+			leagueId: match.league?.id ?? null,
+			rematchOf: Number(match.id)
 		});
 		if (created.ok) return created.data;
 		this.notice = `The rematch could not be started. ${created.message}`;

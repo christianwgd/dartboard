@@ -100,6 +100,8 @@ export interface CreateMatchBody {
 	config: MatchConfig;
 	playerIds: number[];
 	leagueId: number | null;
+	/** The finished match this repeats; its watch link moves along. */
+	rematchOf?: number;
 }
 
 export interface ListMatchesQuery {

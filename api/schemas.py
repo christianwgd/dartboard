@@ -125,6 +125,23 @@ class MatchCreateIn(Schema):
     config: MatchConfig
     playerIds: list[int] = Field(..., min_length=1, max_length=8)
     leagueId: Optional[int] = None
+    # The finished match this one repeats; its watch link then shows the new match.
+    rematchOf: Optional[int] = None
+
+
+class WatchLinkOut(Schema):
+    token: Optional[str] = None
+
+
+class WatchDartsIn(Schema):
+    turnNumber: int = Field(..., ge=0)
+    darts: list[Dart] = Field(..., max_length=3)
+
+
+class WatchOut(Schema):
+    version: str
+    match: MatchOut
+    darts: list[Dart]
 
 
 class TurnIn(Schema):

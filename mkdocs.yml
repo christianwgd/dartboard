@@ -65,6 +65,7 @@ nav:
       - Configuration: configuration.md
       - Players and leagues: players.md
       - Game rules: rules.md
+      - Watching a match: watching.md
       - Statistics: statistics.md
       - Reverse proxy & HTTPS: reverse-proxy.md
       - Backup & upgrades: operations.md
