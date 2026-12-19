@@ -1,8 +1,10 @@
 <script lang="ts">
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
+	import CricketTable from '#lib/components/scoring/CricketTable.svelte';
 	import Counter from '#lib/components/scoring/Counter.svelte';
 	import LastTurn from '#lib/components/scoring/LastTurn.svelte';
 	import Pips from '#lib/components/scoring/Pips.svelte';
+	import { isCricket } from '#lib/engine/cricket.ts';
 	import { dartLabel } from '#lib/engine/checkout.ts';
 	import { dartPoints } from '#lib/engine/x01.ts';
 	import { lines, rules } from '#lib/matchview.ts';
@@ -32,7 +34,8 @@
 	// Everything is sized for a screen across the room: one unit grows with the panel it stands in.
 	let bar = $derived(small ? 44 : 56);
 	let band = $derived(Math.max(small ? 60 : 84, Math.min(150, Math.round(h * 0.14))));
-	let digits = $derived(String(match?.config.start ?? 501).length);
+	let cricket = $derived(match !== null && isCricket(match.config));
+	let digits = $derived(match && 'start' in match.config ? String(match.config.start).length : 3);
 	let fit = $derived(layout(w, h - bar - band, seats, digits, scene !== null && knowsDarts(scene)));
 	let chip = $derived(Math.min(band * 0.6, w / (small ? 9 : 12)));
 
@@ -41,6 +44,7 @@
 	);
 	let turnTotal = $derived.by(() => {
 		if (!view) return 0;
+		if (cricket) return view.turnMarks;
 		if (view.pendingResult?.isBust) return 'Bust';
 		return view.pending.reduce((sum, d) => sum + dartPoints(d), 0);
 	});
@@ -158,8 +162,11 @@
 		</header>
 
 		<main class="stage" class:across={w > h - bar - band}>
-			<div class="panels">
-				{#each match.players as player (player.seat)}
+			<div class="panels" class:table={cricket}>
+				{#if cricket}
+					<CricketTable {match} {view} stats={scene.stats} lively={before !== null} />
+				{/if}
+				{#each cricket ? [] : match.players as player (player.seat)}
 					{@const seat = view.seats[player.seat]}
 					{@const stats = scene.stats[player.seat]}
 					{@const up = match.status === 'live' && view.currentSeat === player.seat}
@@ -190,11 +197,13 @@
 							<p class="word score">Bust</p>
 							<p class="sub">{who} stays on {moment.remaining}</p>
 						{:else if moment.kind === 'max'}
-							<p class="word score">180</p>
+							<p class="word score">{cricket ? '9 marks' : '180'}</p>
 							<p class="sub">{who}</p>
 						{:else}
 							<p class="word score">{who}</p>
-							<p class="sub">wins the leg with a {moment.checkout} checkout</p>
+							<p class="sub">
+								wins the leg{moment.checkout === null ? '' : ` with a ${moment.checkout} checkout`}
+							</p>
 						{/if}
 					</div>
 				{/if}
@@ -218,7 +227,10 @@
 						</li>
 					{/each}
 				</ul>
-				<p class="sum score" aria-label="This turn">{turnTotal}</p>
+				<p class="sum score" aria-label="This turn">
+					{turnTotal}
+					{#if cricket}<small>{turnTotal === 1 ? 'mark' : 'marks'}</small>{/if}
+				</p>
 				{#if watcher.suggestion}
 					{@const { kind, route } = watcher.suggestion}
 					<ul class="route {kind}" aria-label={kind === 'finish' ? 'Checkout route' : 'Setup'}>
@@ -336,6 +348,17 @@
 		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
 		grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
 		min-height: 0;
+	}
+
+	.panels.table {
+		display: flex;
+	}
+
+	.sum small {
+		color: var(--muted);
+		font-family: var(--font-ui);
+		font-size: 0.45em;
+		font-weight: 600;
 	}
 
 	.panel {

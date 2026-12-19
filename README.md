@@ -39,6 +39,7 @@ docker compose up -d
 ## Features
 
 - **X01 matches** — 501/301, first-to-N legs, straight / double / master out
+- **Cricket** — standard, cutthroat or no points, every dart one tap
 - **Players & leagues** with per-league managers
 - **Every turn stored** for long-term statistics
 - **Production-ready image** — multi-arch, auto migrations, health check, single `/data` volume

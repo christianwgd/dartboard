@@ -233,7 +233,7 @@ export function legWinner(turns: Iterable<readonly [number, boolean]>): number |
 
 /** Derive the match score from the winning seat of every finished leg, in order. */
 export function matchState(
-	config: X01Config,
+	config: Pick<X01Config, 'legsToWin' | 'setsToWin'>,
 	numPlayers: number,
 	legWinners: Iterable<number>
 ): MatchState {

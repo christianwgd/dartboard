@@ -13,7 +13,7 @@
 	);
 </script>
 
-<div class="strip">
+<div class="strip" class:cricket={scorer.cricket}>
 	<ul class="darts" aria-label="Darts of this turn">
 		{#each slots as i (i)}
 			{@const d = scorer.pending[i]}
@@ -24,11 +24,13 @@
 						class="chip"
 						class:pop={scorer.touched}
 						aria-pressed={scorer.selected === i}
-						aria-label="{dartLabel(d)}, {dartPoints(d)} points. Tap to change."
+						aria-label="{dartLabel(d)}{scorer.cricket
+							? ''
+							: `, ${dartPoints(d)} points`}. Tap to change."
 						onclick={() => scorer.selectChip(i)}
 					>
 						<span class="what">{dartLabel(d)}</span>
-						<span class="pts num">{dartPoints(d)}</span>
+						{#if !scorer.cricket}<span class="pts num">{dartPoints(d)}</span>{/if}
 					</button>
 				{:else}
 					<span class="empty" aria-hidden="true"></span>
@@ -37,7 +39,9 @@
 					{#key scorer.ghost.n}
 						<span class="chip ghost" aria-hidden="true">
 							<span class="what">{dartLabel(scorer.ghost.dart)}</span>
-							<span class="pts num">{dartPoints(scorer.ghost.dart)}</span>
+							{#if !scorer.cricket}
+								<span class="pts num">{dartPoints(scorer.ghost.dart)}</span>
+							{/if}
 						</span>
 					{/key}
 				{/if}
@@ -48,7 +52,10 @@
 	{#if ownLast}
 		<LastTurn last={ownLast} />
 	{:else if scorer.turnTotal !== null && scorer.pending.length > 0}
-		<p class="turn num" aria-label="This turn">{scorer.turnTotal}</p>
+		<p class="turn num" aria-label="This turn">
+			{scorer.turnTotal}
+			{#if scorer.cricket}<small>{scorer.turnTotal === 1 ? 'mark' : 'marks'}</small>{/if}
+		</p>
 	{/if}
 
 	{#if scorer.suggestion}
@@ -80,6 +87,17 @@
 		min-height: calc(var(--chip-h) + var(--space-2) * 2);
 		padding: var(--space-2) var(--pad-r) var(--space-2) var(--pad-l);
 		border-top: 1px solid var(--line);
+	}
+
+	/* Nothing but the darts and their marks: one line, so the table above never changes its size. */
+	.cricket {
+		flex-wrap: nowrap;
+		overflow: hidden;
+	}
+
+	.cricket .turn {
+		min-width: 0;
+		white-space: nowrap;
 	}
 
 	.darts {
@@ -187,6 +205,19 @@
 		font-size: var(--facts-fs);
 		font-weight: 800;
 		line-height: 1;
+	}
+
+	.turn small {
+		color: var(--muted);
+		font-family: var(--font-ui);
+		font-size: var(--small-fs);
+		font-weight: 600;
+	}
+
+	@media (max-height: 500px) {
+		.turn small {
+			display: none;
+		}
 	}
 
 	.finish {

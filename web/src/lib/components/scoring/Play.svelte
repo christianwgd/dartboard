@@ -4,7 +4,10 @@
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
 	import { rules } from '#lib/matchview.ts';
 	import { Scorer } from '#lib/scoring/scorer.svelte.ts';
+	import type { Scoring } from '#lib/engine/cricket.ts';
 	import BoardPad from './BoardPad.svelte';
+	import CricketPad from './CricketPad.svelte';
+	import CricketTable from './CricketTable.svelte';
 	import DeleteMatch from './DeleteMatch.svelte';
 	import MatchSummary from './MatchSummary.svelte';
 	import SharePanel from './SharePanel.svelte';
@@ -13,11 +16,15 @@
 	import TotalPad from './TotalPad.svelte';
 	import TurnStrip from './TurnStrip.svelte';
 
-	let { id, demo = 0 }: { id: number; demo?: number } = $props();
+	let {
+		id,
+		demo = 0,
+		scoring = null
+	}: { id: number; demo?: number; scoring?: Scoring | null } = $props();
 
 	// The screen is keyed by match id, so one scorer lives exactly as long as one match is shown.
 	// svelte-ignore state_referenced_locally
-	const scorer = new Scorer(id, demo);
+	const scorer = new Scorer(id, demo, scoring);
 	let menu = $state(false);
 	let ending = $state(false);
 	let menuBox = $state<HTMLElement>();
@@ -96,7 +103,8 @@
 
 <div
 	class="oche"
-	class:tap={mode === 'tap' && !aborted && !scorer.finished}
+	class:cricket={scorer.cricket && !scorer.finished}
+	class:tap={!scorer.cricket && mode === 'tap' && !aborted && !scorer.finished}
 	style:--vh={innerHeight > 0 ? `${innerHeight / 100}px` : undefined}
 >
 	<header class="bar">
@@ -125,7 +133,7 @@
 					{scorer.queued}
 				</span>{/if}
 		</p>
-		{#if scorer.status === 'ready' && !scorer.finished && !aborted}
+		{#if scorer.status === 'ready' && !scorer.finished && !aborted && !scorer.cricket}
 			<div class="mode" role="group" aria-label="Input">
 				{#each modes as [key, label] (key)}
 					<button
@@ -186,9 +194,14 @@
 			</main>
 		{:else}
 			<main class="left">
-				<Scoreboard {scorer}>
+				{#if scorer.cricket && match}
+					<CricketTable {match} view={scorer.view} stats={scorer.stats} lively={scorer.touched} />
 					<TurnStrip {scorer} />
-				</Scoreboard>
+				{:else}
+					<Scoreboard {scorer}>
+						<TurnStrip {scorer} />
+					</Scoreboard>
+				{/if}
 				{#if flash}
 					<div class="flash {flash.kind}" role="status" aria-live="assertive">
 						{#if flash.kind === 'bust'}
@@ -208,12 +221,14 @@
 									{#if scorer.view.seats[flash.seat].legs > 0}of {match?.config.legsToWin}{/if}
 								</span>
 							</p>
-							<p class="sub co">
-								Checkout
-								<span class="score">{flash.checkout}</span>
-							</p>
+							{#if flash.checkout !== null}
+								<p class="sub co">
+									Checkout
+									<span class="score">{flash.checkout}</span>
+								</p>
+							{/if}
 						{:else}
-							<p class="word score">180</p>
+							<p class="word score">{scorer.cricket ? '9 marks' : '180'}</p>
 							<p class="sub">{match?.players[flash.seat].displayName}</p>
 						{/if}
 					</div>
@@ -226,6 +241,8 @@
 						<a class="btn" href={href('/')}>Home</a>
 						<DeleteMatch {scorer} />
 					</div>
+				{:else if scorer.cricket}
+					<CricketPad {scorer} />
 				{:else if mode === 'board'}
 					<BoardPad {scorer} />
 				{:else if mode === 'tap'}
@@ -353,6 +370,13 @@
 		--pad-h: clamp(330px, calc(var(--vh) * 46), 620px);
 	}
 
+	/* Cricket needs few keys and a tall table. */
+	.oche.cricket {
+		--pad-h: clamp(216px, calc(var(--vh) * 34), 440px);
+		--pad-now: 100vw;
+		--strip-turn: block;
+	}
+
 	/* Landscape: the keypad stands on the right. */
 	@media (min-aspect-ratio: 5/4) {
 		.oche {
@@ -363,6 +387,11 @@
 
 		.oche.tap {
 			--pad-w: clamp(540px, 56vw, 900px);
+		}
+
+		.oche.cricket {
+			--pad-w: clamp(330px, 46vw, 760px);
+			--pad-now: var(--pad-w);
 		}
 	}
 
@@ -637,6 +666,11 @@
 		font-weight: 800;
 		line-height: 0.95;
 		letter-spacing: -0.03em;
+	}
+
+	/* Two words where X01 shows one figure. */
+	.cricket .max .word {
+		font-size: clamp(2.5rem, min(calc(var(--vh) * 18), calc(var(--bw) / 5)), 11rem);
 	}
 
 	.word.name {

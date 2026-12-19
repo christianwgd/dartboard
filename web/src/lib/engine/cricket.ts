@@ -6,12 +6,19 @@ export const FIELDS = [20, 19, 18, 17, 16, 15, 25] as const;
 /** Marks that close a field. */
 export const CLOSED = 3;
 
+/** The most marks in one turn: three trebles that all count. */
+export const MAX_MARKS = 9;
+
 export type Scoring = 'standard' | 'cutthroat' | 'none';
 
 export interface CricketConfig {
 	scoring: Scoring;
 	legsToWin: number;
 	setsToWin: number | null;
+}
+
+export function isCricket(config: object): config is CricketConfig {
+	return 'scoring' in config;
 }
 
 export interface LegState {

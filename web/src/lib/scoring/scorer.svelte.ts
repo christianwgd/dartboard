@@ -9,8 +9,9 @@ import {
 	type MatchOut
 } from '#lib/api/matches.ts';
 import { createLink, deleteLink, getLink, sendDarts } from '#lib/api/watch.ts';
+import { isCricket, MAX_MARKS, type Scoring } from '#lib/engine/cricket.ts';
 import type { Suggestion } from '#lib/engine/checkout.ts';
-import { replay, type MatchView, type Turn } from '#lib/engine/match.ts';
+import { judgeOf, replay, type MatchView, type Turn } from '#lib/engine/match.ts';
 import {
 	applyTurn,
 	dart,
@@ -48,7 +49,7 @@ export type InputMode = (typeof MODES)[number];
 export type SyncState = 'saved' | 'saving' | 'offline';
 export type Flash =
 	| { kind: 'bust'; seat: number; remaining: number }
-	| { kind: 'leg'; seat: number; checkout: number }
+	| { kind: 'leg'; seat: number; checkout: number | null }
 	| { kind: 'max'; seat: number };
 
 /** The score of one seat moved from `from` to `to`; drives the count. */
@@ -80,15 +81,6 @@ function store(): Storage | null {
 	}
 }
 
-/** Points a turn scored (a bust scores nothing). */
-function turnTotal(turn: Turn, before: number, config: X01Config): number {
-	const r =
-		turn.total !== undefined
-			? applyTurn(before, config, { total: turn.total })
-			: applyTurn(before, config, { darts: turn.darts });
-	return before - r.remainingAfter;
-}
-
 function remember(key: string, value: string | null) {
 	try {
 		if (value === null) store()?.removeItem(key);
@@ -117,6 +109,7 @@ export class Scorer {
 	readonly matchId: number;
 	readonly demo: boolean;
 	#demoSeats: number;
+	#demoScoring: Scoring | null;
 
 	status = $state<'loading' | 'ready' | 'failed'>('loading');
 	failure = $state('');
@@ -147,11 +140,12 @@ export class Scorer {
 	#flashTimer: ReturnType<typeof setTimeout> | undefined;
 
 	/** `demoSeats` above 0 allows the in-memory demo match with that many players when the API fails. */
-	constructor(matchId: number, demoSeats = 0) {
+	constructor(matchId: number, demoSeats = 0, demoScoring: Scoring | null = null) {
 		const demo = demoSeats > 0;
 		this.matchId = matchId;
 		this.demo = demo;
 		this.#demoSeats = demoSeats;
+		this.#demoScoring = demoScoring;
 		const saved = recall(`dartboard.mode.${matchId}`) ?? recall('dartboard.mode');
 		this.mode = MODES.find((mode) => mode === saved) ?? 'board';
 		this.#live = new LiveDarts((turn, darts) => sendDarts(matchId, turn, darts));
@@ -173,6 +167,7 @@ export class Scorer {
 	// Derived state ---------------------------------------------------------------------------
 
 	config = $derived(this.match?.config ?? null);
+	cricket = $derived(this.config !== null && isCricket(this.config));
 	seatCount = $derived(this.match?.players.length ?? 0);
 	committed = $derived(this.turns.map((t) => t.turn));
 
@@ -223,8 +218,9 @@ export class Scorer {
 			canUndo({ turns: this.turns, pending: this.pending })
 	);
 
-	/** Points of the turn so far, or null while a total is typed and no dart is down. */
+	/** Points of the turn so far (marks in Cricket), or null while a total is typed and no dart is down. */
 	turnTotal = $derived.by<number | 'Bust' | null>(() => {
+		if (this.cricket) return this.view?.turnMarks ?? 0;
 		if (this.view?.pendingResult?.isBust) return 'Bust';
 		const sum = this.pending.reduce((total, d) => total + dartPoints(d), 0);
 		return this.mode !== 'total' || sum > 0 ? sum : null;
@@ -237,7 +233,7 @@ export class Scorer {
 
 	totalCheck = $derived.by<TotalCheck>(() => {
 		const { base, config } = this;
-		if (!base || !config) return { ok: false, message: null };
+		if (!base || !config || isCricket(config)) return { ok: false, message: null };
 		return checkTotal(this.digits, base.seats[base.currentSeat].remaining, config);
 	});
 
@@ -258,7 +254,7 @@ export class Scorer {
 		if (loaded.ok) {
 			match = loaded.data;
 		} else if (this.demo) {
-			match = demoMatch(this.#demoSeats);
+			match = demoMatch(this.#demoSeats, this.#demoScoring);
 		} else {
 			this.failure =
 				loaded.status === 404 ? 'This match does not exist.' : `${loaded.message} Try again.`;
@@ -289,11 +285,7 @@ export class Scorer {
 		if (!text || !this.base || !this.config || this.locked) return;
 		try {
 			const saved = JSON.parse(text) as Dart[];
-			this.pending = restorePending(
-				saved,
-				this.base.seats[this.base.currentSeat].remaining,
-				this.config
-			);
+			this.pending = restorePending(saved, judgeOf(this.base));
 		} catch {
 			this.#savePending();
 		}
@@ -484,13 +476,7 @@ export class Scorer {
 		this.#begin();
 		const seat = base.currentSeat;
 		const liveBefore = this.view?.seats[seat].liveRemaining ?? base.seats[seat].remaining;
-		const entered = enterDart(
-			this.pending,
-			d,
-			base.seats[seat].remaining,
-			this.config,
-			this.selected
-		);
+		const entered = enterDart(this.pending, d, judgeOf(base), this.selected);
 		this.selected = null;
 		this.modifier = 'single';
 		this.pending = entered.darts;
@@ -501,7 +487,11 @@ export class Scorer {
 		this.#completedAt = Date.now();
 		const before = base.seats[seat].remaining;
 		if (entered.ended === 'bust') this.#show({ kind: 'bust', seat, remaining: before }, BUST_MS);
-		else if (entered.ended === 'darts' && before - liveAfter === 180) {
+		else if (
+			this.cricket
+				? this.turnTotal === MAX_MARKS
+				: entered.ended === 'darts' && before - liveAfter === 180
+		) {
 			this.#show({ kind: 'max', seat }, MAX_MS);
 		}
 	}
@@ -522,7 +512,8 @@ export class Scorer {
 		this.#begin();
 		const seat = base.currentSeat;
 		const before = base.seats[seat].remaining;
-		const result = applyTurn(before, config, input);
+		const result =
+			'darts' in input ? judgeOf(base)(input.darts) : applyTurn(before, config as X01Config, input);
 		const turn: Turn = 'darts' in input ? { darts: input.darts } : { total: input.total };
 		const id = crypto.randomUUID();
 		this.turns = [...this.turns, { id, turn }];
@@ -552,10 +543,10 @@ export class Scorer {
 						from: before,
 						to: result.remainingAfter
 					};
-		if (legWon) this.#show({ kind: 'leg', seat, checkout: before }, LEG_MS);
+		if (legWon) this.#show({ kind: 'leg', seat, checkout: this.cricket ? null : before }, LEG_MS);
 		else if (shown) return;
 		else if (result.isBust) this.#show({ kind: 'bust', seat, remaining: before }, BUST_MS);
-		else if (!result.isCheckout && turnTotal(turn, before, config) === 180) {
+		else if (!result.isCheckout && before - result.remainingAfter === 180) {
 			this.#show({ kind: 'max', seat }, MAX_MS);
 		}
 	}
@@ -571,9 +562,9 @@ export class Scorer {
 	async rematch(): Promise<MatchOut | null> {
 		const match = this.match;
 		if (!match) return null;
-		if (this.demo) return demoMatch(this.#demoSeats);
+		if (this.demo) return demoMatch(this.#demoSeats, this.#demoScoring);
 		const created = await createMatch({
-			mode: 'x01',
+			mode: match.mode,
 			config: match.config,
 			playerIds: match.players.map((p) => p.playerId),
 			leagueId: match.league?.id ?? null,
@@ -601,7 +592,7 @@ export class Scorer {
 	}
 
 	resetDemo() {
-		this.#adopt(demoMatch(this.#demoSeats), []);
+		this.#adopt(demoMatch(this.#demoSeats, this.#demoScoring), []);
 		this.pending = [];
 		this.flash = null;
 		this.digits = '';

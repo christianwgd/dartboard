@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dart, makeConfig } from '#lib/engine/x01.ts';
+import { applyTurn, dart, makeConfig, type Dart } from '#lib/engine/x01.ts';
 import {
 	checkTotal,
 	dartFor,
@@ -11,6 +11,8 @@ import {
 } from './input.ts';
 
 const config = makeConfig({ start: 501, outRule: 'double' });
+const judge = (remaining: number) => (darts: readonly Dart[]) =>
+	applyTurn(remaining, config, { darts });
 
 describe('modifiers', () => {
 	it.each([
@@ -38,44 +40,44 @@ describe('modifiers', () => {
 
 describe('enterDart', () => {
 	it('appends while darts remain', () => {
-		expect(enterDart([dart(20, 3)], dart(5, 1), 501, config)).toEqual({
+		expect(enterDart([dart(20, 3)], dart(5, 1), judge(501))).toEqual({
 			darts: [dart(20, 3), dart(5, 1)],
 			ended: null
 		});
 	});
 
 	it('ends the turn on the third dart', () => {
-		const r = enterDart([dart(20, 1), dart(20, 1)], dart(20, 1), 501, config);
+		const r = enterDart([dart(20, 1), dart(20, 1)], dart(20, 1), judge(501));
 		expect(r.ended).toBe('darts');
 		expect(r.darts).toHaveLength(3);
 	});
 
 	it('ends the turn on a bust and a checkout', () => {
-		expect(enterDart([dart(20, 3)], dart(20, 3), 100, config).ended).toBe('bust');
-		expect(enterDart([dart(20, 3)], dart(20, 2), 100, config).ended).toBe('checkout');
-		expect(enterDart([], MISS, 40, config)).toEqual({ darts: [MISS], ended: null });
+		expect(enterDart([dart(20, 3)], dart(20, 3), judge(100)).ended).toBe('bust');
+		expect(enterDart([dart(20, 3)], dart(20, 2), judge(100)).ended).toBe('checkout');
+		expect(enterDart([], MISS, judge(40))).toEqual({ darts: [MISS], ended: null });
 	});
 
 	it('replaces the dart being corrected', () => {
-		const r = enterDart([dart(20, 3), dart(1, 1)], dart(5, 1), 501, config, 0);
+		const r = enterDart([dart(20, 3), dart(1, 1)], dart(5, 1), judge(501), 0);
 		expect(r).toEqual({ darts: [dart(5, 1), dart(1, 1)], ended: null });
 	});
 
 	it('drops darts that cannot have been thrown after a corrected dart ends the turn', () => {
 		// 60 left: T20 then 5 is fine, but correcting the first dart to T20 x... makes 20 + 20 + 20 a checkout? no.
 		// 40 left: corrected first dart D20 finishes, so the second dart is dropped.
-		const r = enterDart([dart(20, 1), dart(5, 1)], dart(20, 2), 40, config, 0);
+		const r = enterDart([dart(20, 1), dart(5, 1)], dart(20, 2), judge(40), 0);
 		expect(r).toEqual({ darts: [dart(20, 2)], ended: 'checkout' });
 	});
 
 	it('a correction that causes a bust ends the turn there', () => {
-		const r = enterDart([dart(1, 1), dart(1, 1)], dart(20, 3), 50, config, 0);
+		const r = enterDart([dart(1, 1), dart(1, 1)], dart(20, 3), judge(50), 0);
 		expect(r.ended).toBe('bust');
 		expect(r.darts).toEqual([dart(20, 3)]);
 	});
 
 	it('appends when the corrected index is out of range', () => {
-		expect(enterDart([dart(1, 1)], dart(2, 1), 501, config, 5).darts).toHaveLength(2);
+		expect(enterDart([dart(1, 1)], dart(2, 1), judge(501), 5).darts).toHaveLength(2);
 	});
 });
 

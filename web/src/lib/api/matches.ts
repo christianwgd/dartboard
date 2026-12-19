@@ -5,17 +5,24 @@
 import { api as defaultApi } from './default.ts';
 import type { Api } from './client.ts';
 import { errorText } from './client.ts';
+import type { CricketConfig } from '#lib/engine/cricket.ts';
 
 export type OutRule = 'straight' | 'double' | 'master';
 export type InRule = 'straight' | 'double';
 
-export interface MatchConfig {
+/** The rules of an X01 match. */
+export interface X01Rules {
 	start: number;
 	inRule: InRule;
 	outRule: OutRule;
 	legsToWin: number;
 	setsToWin: number | null;
 }
+
+export type GameMode = 'x01' | 'cricket';
+
+/** Which of the two it is follows from the match's `mode`; `isCricket` tells them apart. */
+export type MatchConfig = X01Rules | CricketConfig;
 
 export interface MatchPlayer {
 	seat: number;
@@ -30,7 +37,7 @@ export type MatchStatus = 'live' | 'done' | 'aborted';
 
 export interface MatchSummary {
 	id: string | number;
-	mode: 'x01';
+	mode: GameMode;
 	config: MatchConfig;
 	status: MatchStatus;
 	league: { id: number; name: string } | null;
@@ -56,6 +63,8 @@ export interface TurnOut {
 	remainingAfter: number;
 	isBust: boolean;
 	isCheckout: boolean;
+	/** Cricket only. */
+	marks?: number | null;
 	dartsUsed: number;
 	/** Empty when the turn was entered as a total. */
 	darts: Dart[];
@@ -96,7 +105,7 @@ export type TurnReply =
 	| { status: 'unavailable' };
 
 export interface CreateMatchBody {
-	mode: 'x01';
+	mode: GameMode;
 	config: MatchConfig;
 	playerIds: number[];
 	leagueId: number | null;

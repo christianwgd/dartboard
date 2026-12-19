@@ -91,8 +91,24 @@
 		const out = { double: 'double out', straight: 'straight out', master: 'master out' }[
 			setup.outRule
 		];
+		if (setup.game === 'cricket') {
+			const scoring = { standard: 'standard scoring', cutthroat: 'cutthroat', none: 'no scoring' };
+			return `${names}. Cricket, ${target}, ${scoring[setup.scoring]}.`;
+		}
 		return `${names}. ${setup.start}, ${target}, ${out}.`;
 	});
+
+	const SCORING_HELP = {
+		standard: 'Extra marks on a field you closed are points for you. Most points win.',
+		cutthroat:
+			'Extra marks are points for everyone who has not closed the field. Fewest points win.',
+		none: 'No points. Whoever closes every field first wins.'
+	};
+
+	function pickGame(value: number | 'cricket') {
+		setup.game = value === 'cricket' ? 'cricket' : 'x01';
+		if (value !== 'cricket') setup.start = value;
+	}
 
 	function position(id: number): number {
 		return setup.order.indexOf(id) + 1;
@@ -402,9 +418,10 @@
 					options={[
 						{ value: 301, label: '301' },
 						{ value: 501, label: '501' },
-						{ value: 701, label: '701' }
+						{ value: 701, label: '701' },
+						{ value: 'cricket', label: 'Cricket' }
 					]}
-					bind:value={setup.start}
+					bind:value={() => (setup.game === 'cricket' ? 'cricket' : setup.start), pickGame}
 				/>
 
 				<div class="group">
@@ -441,51 +458,67 @@
 					{/if}
 				</div>
 
-				<Segmented
-					legend="Finish"
-					name="out"
-					options={[
-						{ value: 'double', label: 'Double out' },
-						{ value: 'straight', label: 'Straight out' },
-						{ value: 'master', label: 'Master out' }
-					]}
-					bind:value={setup.outRule}
-				/>
+				{#if setup.game === 'cricket'}
+					<div>
+						<Segmented
+							legend="Scoring"
+							name="scoring"
+							options={[
+								{ value: 'standard', label: 'Standard' },
+								{ value: 'cutthroat', label: 'Cutthroat' },
+								{ value: 'none', label: 'No points' }
+							]}
+							bind:value={setup.scoring}
+						/>
+						<p class="scoring-help">{SCORING_HELP[setup.scoring]}</p>
+					</div>
+				{:else}
+					<Segmented
+						legend="Finish"
+						name="out"
+						options={[
+							{ value: 'double', label: 'Double out' },
+							{ value: 'straight', label: 'Straight out' },
+							{ value: 'master', label: 'Master out' }
+						]}
+						bind:value={setup.outRule}
+					/>
 
-				<div>
-					<button
-						type="button"
-						class="more"
-						aria-expanded={moreRules}
-						aria-controls="more-rules"
-						onclick={() => (moreRules = !moreRules)}
-					>
-						<svg
-							class:open={moreRules}
-							viewBox="0 0 24 24"
-							width="20"
-							height="20"
-							aria-hidden="true"
+					<div>
+						<button
+							type="button"
+							class="more"
+							aria-expanded={moreRules}
+							aria-controls="more-rules"
+							onclick={() => (moreRules = !moreRules)}
 						>
-							<path d="M9 6l6 6-6 6" />
-						</svg>
-						More rules
-						{#if !moreRules && setup.inRule === 'double'}<span class="sub">Double in</span>{/if}
-					</button>
-					{#if moreRules}
-						<div id="more-rules" class="more-body">
-							<Segmented
-								legend="Start"
-								name="in"
-								options={[
-									{ value: 'straight', label: 'Straight in' },
-									{ value: 'double', label: 'Double in' }
-								]}
-								bind:value={setup.inRule}
-							/>
-						</div>
-					{/if}
-				</div>
+							<svg
+								class:open={moreRules}
+								viewBox="0 0 24 24"
+								width="20"
+								height="20"
+								aria-hidden="true"
+							>
+								<path d="M9 6l6 6-6 6" />
+							</svg>
+							More rules
+							{#if !moreRules && setup.inRule === 'double'}<span class="sub">Double in</span>{/if}
+						</button>
+						{#if moreRules}
+							<div id="more-rules" class="more-body">
+								<Segmented
+									legend="Start"
+									name="in"
+									options={[
+										{ value: 'straight', label: 'Straight in' },
+										{ value: 'double', label: 'Double in' }
+									]}
+									bind:value={setup.inRule}
+								/>
+							</div>
+						{/if}
+					</div>
+				{/if}
 
 				{#if leagues.length > 0}
 					<fieldset class="league">
@@ -553,6 +586,12 @@
 
 	h2 {
 		font-size: 1.5rem;
+	}
+
+	.scoring-help {
+		margin-top: var(--space-2);
+		color: var(--muted);
+		font-size: 1.0625rem;
 	}
 
 	.cols {
