@@ -156,7 +156,20 @@ darts are practically equal, the one on published checkout charts wins, because 
 ### Milestone 4 — Make it outstanding
 - Installable app with an offline shell (PWA); WebKit end-to-end suite and bundle-size gate in CI.
 - ~~A map of where each player's darts land~~ (done).
-- Guests, Cricket and Around the Clock; seasons; achievements; computer opponents; an optional caller voice; CSV/JSON export.
+- ~~Guests~~ (done: *Add player* in Quick play needs only a name).
+- Cricket (see below) and Around the Clock; seasons; achievements; computer opponents; an optional caller voice; CSV/JSON export.
+
+#### Cricket
+Three marks close a field (15 to 20 and the bull); further marks score while someone else is still open. Scoring is
+*standard* (most points), *cutthroat* (the others get the points, fewest wins) or *none* (first to close everything).
+In this order, one pull request each:
+
+1. **Rules** in `games/cricket.py` and `web/src/lib/engine/cricket.ts`, both run on `shared/cricket-vectors.json`.
+2. **Storing matches:** the mode and its rules in the API, turns checked by the server. Every dart is entered, there are
+   no totals. X01 statistics leave these matches out.
+3. **Playing:** Cricket in match setup, a scoreboard with the marks, and a keypad with only the fields in play.
+4. **Watching and looking back:** the watch page, match summary and history.
+5. **Statistics:** marks per round, the average that counts in Cricket.
 
 ## How we work
 - Each pull request is small, has a Conventional Commit title and one commit, and starts its description with "This PR".
