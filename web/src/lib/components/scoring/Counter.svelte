@@ -30,7 +30,8 @@
 		shown = start;
 		const t0 = performance.now();
 		const step = (now: number) => {
-			const p = Math.min(1, (now - t0) / ms);
+			// A frame's time can lie just before t0, which must not count in the wrong direction.
+			const p = Math.max(0, Math.min(1, (now - t0) / ms));
 			const eased = 1 - (1 - p) * (1 - p) * (1 - p);
 			shown = Math.round(start + (target - start) * eased);
 			if (p < 1) frame = requestAnimationFrame(step);

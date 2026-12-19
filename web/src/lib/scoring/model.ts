@@ -1,8 +1,16 @@
 // Turns the server's match into engine turns, merges the local queue on top, and computes the
 // match-wide figures the scoreboard shows. No rules live here: everything goes through the engine.
 import type { MatchOut, TurnOut } from '#lib/api/matches.ts';
-import { replay, type Turn } from '#lib/engine/match.ts';
-import { applyTurn, legStarter, matchState, type Dart, type X01Config } from '#lib/engine/x01.ts';
+import { suggest, type Suggestion } from '#lib/engine/checkout.ts';
+import { replay, type MatchView, type Turn } from '#lib/engine/match.ts';
+import {
+	applyTurn,
+	isIn,
+	legStarter,
+	matchState,
+	type Dart,
+	type X01Config
+} from '#lib/engine/x01.ts';
 import type { Op } from './outbox.ts';
 
 /** A committed turn with the id the server knows it by. */
@@ -147,4 +155,13 @@ export function matchStats(config: X01Config, seats: number, turns: readonly Tur
 	}
 	for (const s of stats) s.average = s.darts > 0 ? (s.points * 3) / s.darts : 0;
 	return stats;
+}
+
+/** What to throw with the darts still in hand, or null when the turn or the match is over. */
+export function suggestFor(view: MatchView): Suggestion | null {
+	const { config, pendingResult, dartsInHand } = view;
+	if (view.matchFinished || dartsInHand === 0) return null;
+	if (pendingResult?.isBust || pendingResult?.isCheckout) return null;
+	const left = view.seats[view.currentSeat].liveRemaining;
+	return isIn(config, left) ? suggest(left, dartsInHand, config.outRule) : null;
 }

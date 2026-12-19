@@ -406,6 +406,17 @@
             "minItems": 1,
             "title": "Playerids",
             "type": "array"
+          },
+          "rematchOf": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rematchof"
           }
         },
         "required": [
@@ -1439,6 +1450,71 @@
         ],
         "title": "TurnOut",
         "type": "object"
+      },
+      "WatchDartsIn": {
+        "properties": {
+          "darts": {
+            "items": {
+              "$ref": "#/components/schemas/Dart"
+            },
+            "maxItems": 3,
+            "title": "Darts",
+            "type": "array"
+          },
+          "turnNumber": {
+            "minimum": 0,
+            "title": "Turnnumber",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turnNumber",
+          "darts"
+        ],
+        "title": "WatchDartsIn",
+        "type": "object"
+      },
+      "WatchLinkOut": {
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "title": "WatchLinkOut",
+        "type": "object"
+      },
+      "WatchOut": {
+        "properties": {
+          "darts": {
+            "items": {
+              "$ref": "#/components/schemas/Dart"
+            },
+            "title": "Darts",
+            "type": "array"
+          },
+          "match": {
+            "$ref": "#/components/schemas/MatchOut"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "match",
+          "darts"
+        ],
+        "title": "WatchOut",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -2433,6 +2509,280 @@
         "summary": "Undo Last Turn",
         "tags": [
           "matches"
+        ]
+      }
+    },
+    "/api/v1/matches/{match_id}/watch-link": {
+      "delete": {
+        "description": "Stop sharing. The old link never works again; sharing later makes a new one.",
+        "operationId": "watch_link_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Delete Watch Link",
+        "tags": [
+          "watch"
+        ]
+      },
+      "get": {
+        "description": "The token of the match's watch link, or null when it is not shared.",
+        "operationId": "watch_link_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchLinkOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Get Watch Link",
+        "tags": [
+          "watch"
+        ]
+      },
+      "post": {
+        "description": "Share the match. Answers with the existing link when there is one.",
+        "operationId": "watch_link_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchLinkOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Create Watch Link",
+        "tags": [
+          "watch"
+        ]
+      }
+    },
+    "/api/v1/matches/{match_id}/watch-link/darts": {
+      "put": {
+        "description": "The darts of the turn in progress, for watchers only. They do not count until the turn is recorded.",
+        "operationId": "watch_darts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchDartsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Set Watch Darts",
+        "tags": [
+          "watch"
         ]
       }
     },
@@ -3746,6 +4096,62 @@
         "summary": "Player Trend",
         "tags": [
           "stats"
+        ]
+      }
+    },
+    "/api/v1/watch/{token}": {
+      "get": {
+        "description": "The match behind a watch link; needs no account. 204 when nothing changed since version `since`.",
+        "operationId": "watch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Since",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Watch Match",
+        "tags": [
+          "watch"
         ]
       }
     }

@@ -56,3 +56,19 @@ export function target(match: MatchSummary): string {
 	if (setsToWin !== null) return `First to ${setsToWin} ${setsToWin === 1 ? 'set' : 'sets'}`;
 	return `First to ${legsToWin} ${legsToWin === 1 ? 'leg' : 'legs'}`;
 }
+
+/** The rules in one line: "501, double out, first to 2 legs, Tuesday league". */
+export function rules(match: MatchSummary): string {
+	const c = match.config;
+	const parts = [`${c.start}`];
+	if (c.inRule === 'double') parts.push('double in');
+	parts.push(`${c.outRule} out`);
+	const legs = `${c.legsToWin} ${c.legsToWin === 1 ? 'leg' : 'legs'}`;
+	parts.push(
+		c.setsToWin === null
+			? `first to ${legs}`
+			: `first to ${c.setsToWin} ${c.setsToWin === 1 ? 'set' : 'sets'}, ${legs} each`
+	);
+	if (match.league) parts.push(match.league.name);
+	return parts.join(', ');
+}

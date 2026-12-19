@@ -1,6 +1,6 @@
 import { goto } from '$app/navigation';
 import { base, href } from '#lib/base.ts';
-import { loginPath, withoutBase } from '#lib/nav.ts';
+import { isPublic, loginPath, withoutBase } from '#lib/nav.ts';
 import { createApi } from './client.ts';
 
 const expiredHandlers: (() => void)[] = [];
@@ -13,7 +13,7 @@ export function onSessionExpired(handler: () => void): void {
 function sendToLogin() {
 	for (const handler of expiredHandlers) handler();
 	const here = withoutBase(location.pathname + location.search, base);
-	if (here === '/login' || here.startsWith('/login?')) return;
+	if (isPublic(here)) return;
 	void goto(href(loginPath(here)), { replaceState: true });
 }
 

@@ -2,10 +2,12 @@
 	import { goto } from '$app/navigation';
 	import { href } from '#lib/base.ts';
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
+	import { rules } from '#lib/matchview.ts';
 	import { Scorer } from '#lib/scoring/scorer.svelte.ts';
 	import BoardPad from './BoardPad.svelte';
 	import DeleteMatch from './DeleteMatch.svelte';
 	import MatchSummary from './MatchSummary.svelte';
+	import SharePanel from './SharePanel.svelte';
 	import Scoreboard from './Scoreboard.svelte';
 	import TapPad from './TapPad.svelte';
 	import TotalPad from './TotalPad.svelte';
@@ -16,7 +18,9 @@
 	// The screen is keyed by match id, so one scorer lives exactly as long as one match is shown.
 	// svelte-ignore state_referenced_locally
 	const scorer = new Scorer(id, demo);
+	let menu = $state(false);
 	let ending = $state(false);
+	let menuBox = $state<HTMLElement>();
 	// iOS Safari reports 100vh for the tallest the page can be, so sizes come from the real height.
 	let innerHeight = $state(0);
 	let innerWidth = $state(0);
@@ -43,18 +47,7 @@
 	let flash = $derived(scorer.flash);
 	let aborted = $derived(scorer.match?.status === 'aborted');
 
-	let description = $derived.by(() => {
-		if (!match) return '';
-		const c = match.config;
-		const parts = [`${c.start}`];
-		if (c.inRule === 'double') parts.push('double in');
-		parts.push(`${c.outRule} out`);
-		const goal =
-			c.setsToWin === null
-				? `first to ${c.legsToWin} ${c.legsToWin === 1 ? 'leg' : 'legs'}`
-				: `first to ${c.setsToWin} ${c.setsToWin === 1 ? 'set' : 'sets'}, ${c.legsToWin} ${c.legsToWin === 1 ? 'leg' : 'legs'} each`;
-		return [...parts, goal, ...(match.league ? [match.league.name] : [])].join(', ');
-	});
+	let description = $derived(match ? rules(match) : '');
 
 	let syncText = $derived(
 		scorer.sync === 'offline'
@@ -73,11 +66,26 @@
 
 	async function endMatch() {
 		if (await scorer.abort()) await goto(href('/'));
+		closeMenu();
+	}
+
+	function closeMenu() {
+		menu = false;
 		ending = false;
 	}
 </script>
 
-<svelte:window ononline={() => scorer.flush()} bind:innerHeight bind:innerWidth />
+<svelte:window
+	ononline={() => scorer.flush()}
+	bind:innerHeight
+	bind:innerWidth
+	onpointerdown={(event) => {
+		if (menu && !menuBox?.contains(event.target as Node)) closeMenu();
+	}}
+	onkeydown={(event) => {
+		if (menu && event.key === 'Escape') closeMenu();
+	}}
+/>
 <svelte:document
 	onvisibilitychange={() => document.visibilityState === 'visible' && scorer.flush()}
 />
@@ -132,21 +140,41 @@
 			</div>
 		{/if}
 		<ThemeSwitch />
-		{#if scorer.status === 'ready' && !scorer.locked}
-			<button
-				class="btn leave"
-				type="button"
-				aria-expanded={ending}
-				onclick={() => (ending = !ending)}
-			>
-				<span class="long">End match</span><span class="short">End</span>
-			</button>
-		{/if}
-		{#if ending}
-			<div class="confirm" role="group" aria-label="End the match">
-				<p>End this match for good?</p>
-				<button class="btn" type="button" onclick={() => (ending = false)}>Keep playing</button>
-				<button class="btn" type="button" onclick={endMatch}>End for good</button>
+		{#if scorer.status === 'ready' && !aborted && (!scorer.locked || scorer.link !== undefined)}
+			<div class="more" bind:this={menuBox}>
+				<button
+					class="btn leave"
+					type="button"
+					aria-label="Match menu"
+					aria-expanded={menu}
+					onclick={() => (menu ? closeMenu() : (menu = true))}
+				>
+					<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true">
+						<circle cx="5" cy="12" r="2.2" /><circle cx="12" cy="12" r="2.2" /><circle
+							cx="19"
+							cy="12"
+							r="2.2"
+						/>
+					</svg>
+				</button>
+				{#if menu}
+					<div class="menu" role="group" aria-label="Match menu">
+						{#if scorer.link !== undefined}<SharePanel {scorer} />{/if}
+						{#if !scorer.locked}
+							<div class="finish" class:split={scorer.link !== undefined}>
+								{#if ending}
+									<p>End this match for good? It will not count in the statistics.</p>
+									<button class="btn" type="button" onclick={closeMenu}>Keep playing</button>
+									<button class="btn" type="button" onclick={endMatch}>End for good</button>
+								{:else}
+									<button class="btn" type="button" onclick={() => (ending = true)}>
+										End match
+									</button>
+								{/if}
+							</div>
+						{/if}
+					</div>
+				{/if}
 			</div>
 		{/if}
 	</header>
@@ -446,15 +474,11 @@
 
 	.leave {
 		flex: none;
+		min-width: var(--btn);
 		min-height: var(--btn);
-		padding: 0 var(--space-3);
+		padding: 0;
 		border-color: transparent;
 		color: var(--muted);
-		font-size: 1rem;
-	}
-
-	.short {
-		display: inline;
 	}
 
 	.long {
@@ -471,10 +495,6 @@
 	@media (min-width: 520px) {
 		.long {
 			display: inline;
-		}
-
-		.short {
-			display: none;
 		}
 
 		.label {
@@ -507,26 +527,46 @@
 		}
 	}
 
-	/* The question to end the match opens under the bar, over the board only. */
-	.confirm {
+	.more {
+		flex: none;
+	}
+
+	/* Opens under the bar and scrolls by itself on low screens. */
+	.menu {
 		position: absolute;
 		top: 100%;
 		right: var(--space-2);
 		z-index: 3;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
+		width: 34rem;
 		max-width: calc(100vw - 16px);
-		padding: var(--space-3);
+		max-height: calc(var(--vh) * 100 - var(--bar-h) - 12px);
+		padding: var(--space-4);
+		overflow-y: auto;
 		border: 2px solid var(--line);
 		border-top: 0;
 		background: var(--slate-2);
-		font-size: 1.0625rem;
+		font-size: 1rem;
 	}
 
-	.confirm .btn {
-		min-height: 48px;
+	.finish {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.finish.split {
+		margin-top: var(--space-4);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--line);
+	}
+
+	.finish p {
+		flex: 1 1 100%;
+	}
+
+	.finish .btn {
+		min-height: 44px;
 		padding: 0 var(--space-4);
 		font-size: 1rem;
 	}

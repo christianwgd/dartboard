@@ -1,3 +1,4 @@
+import secrets
 import uuid
 
 from django.conf import settings
@@ -203,6 +204,28 @@ class Dart(models.Model):
     segment = models.PositiveSmallIntegerField(_('Segment'))
     multiplier = models.PositiveSmallIntegerField(_('Multiplier'))
     points = models.PositiveSmallIntegerField(_('Points'), default=0, editable=False)
+
+
+def watch_token():
+    return secrets.token_urlsafe(24)
+
+
+class WatchLink(models.Model):
+    """The public, read-only link to a match. See ``games.watch``."""
+
+    class Meta:
+        verbose_name = _('Watch link')
+        verbose_name_plural = _('Watch links')
+
+    def __str__(self):
+        return str(self.match)
+
+    token = models.CharField(max_length=64, unique=True, default=watch_token, editable=False)
+    match = models.OneToOneField(Match, verbose_name=_('Match'), on_delete=models.CASCADE, related_name='watch_link')
+    created_at = models.DateTimeField(_('Created'), default=timezone.now)
+    # The turn in progress as [{segment, multiplier}], and how many turns the match had before it.
+    darts = models.JSONField(default=list, blank=True, editable=False)
+    darts_turn = models.PositiveIntegerField(default=0, editable=False)
 
 
 class LegStat(models.Model):

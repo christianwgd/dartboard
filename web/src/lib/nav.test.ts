@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initials, loginPath, safeNext, withoutBase } from './nav.ts';
+import { initials, isPublic, loginPath, safeNext, withoutBase } from './nav.ts';
 
 describe('safeNext', () => {
 	it.each([
@@ -51,5 +51,19 @@ describe('initials', () => {
 		['', '?']
 	] as const)('%j -> %j', (name, expected) => {
 		expect(initials(name)).toBe(expected);
+	});
+});
+
+describe('isPublic', () => {
+	it.each([
+		['/login', true],
+		['/login?next=%2Fplayers', true],
+		['/watch/5Nj9Zz9_sMtclbvSZrXONVZxrL2R0wXo', true],
+		['/', false],
+		['/match/3', false],
+		['/players?next=/watch/x', false],
+		['/watchers', false]
+	])('%s: %s', (path, expected) => {
+		expect(isPublic(path)).toBe(expected);
 	});
 });
