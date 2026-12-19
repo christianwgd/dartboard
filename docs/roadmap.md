@@ -132,6 +132,9 @@ A view for a big screen (a PC or TV next to the board) or a phone, so waiting pl
 - **The view** (`/app/watch/{token}`): all scores side by side with the active one lit, the darts of the turn, the
   checkout suggestion, legs, averages and last turns, and the moments for bust, 180 and a won leg. It keeps the screen
   awake where the browser allows it.
+- **The dartboard** lights up the field of every dart as it comes in. Only the field is known, so the dart stands in the
+  middle of it. Scores come first: the board shrinks or goes when they would get too small, and it is not shown while
+  everyone enters only totals.
 
 #### Old iPads
 iPads on iOS 9 (Safari 9) cannot run the app: the framework needs browser features from later versions. If it is still

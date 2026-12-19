@@ -39,6 +39,21 @@ export function sceneOf(match: MatchOut, darts: readonly Dart[]): Scene {
 	return { match, view, stats };
 }
 
+/** The darts in the board: those of the turn in progress, else of the turn before it. */
+export function inBoard({ match, view }: Scene): { turn: string; darts: readonly Dart[] } {
+	const pending = view.pending.length > 0;
+	return {
+		turn: `${match.id}-${view.turnCount - (pending ? 0 : 1)}`,
+		darts: pending ? view.pending : (serverTurns(match).at(-1)?.turn.darts ?? [])
+	};
+}
+
+/** False once everyone enters only totals: then nobody knows where the darts went. */
+export function knowsDarts({ match, view }: Scene): boolean {
+	const round = serverTurns(match).slice(-match.players.length);
+	return view.pending.length > 0 || round.length === 0 || round.some((t) => t.turn.darts);
+}
+
 /** The latest turn with darts in it: its number, who threw it, and whether it was special. */
 function latest({ view, stats }: Scene): { n: number; moment: Moment | null } {
 	const seats = view.seats.length;

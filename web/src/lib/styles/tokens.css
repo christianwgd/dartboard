@@ -13,6 +13,15 @@
 	--setup: #e3b341;
 	--on-setup: #1b2420;
 	--flight: #e2563b;
+	/* The drawn dartboard: the colours of a real one, toned down. The same in both themes. */
+	--board-surround: #101613;
+	--board-wire: #8d968f;
+	--board-dark: #1d2622;
+	--board-light: #d9d0b8;
+	--board-red: #ad4532;
+	--board-green: #3d7551;
+	--board-number: #d5d8d2;
+	--board-lit: #ffc83d;
 	--sisal: #7fb069;
 	--line: #3d4d44;
 	--muted: #a9b3ab;
