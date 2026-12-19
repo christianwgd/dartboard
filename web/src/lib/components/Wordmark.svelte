@@ -12,12 +12,17 @@
 <style>
 	.wordmark {
 		display: inline-block;
+		max-width: 100%;
 		line-height: 0;
 	}
 
 	img {
 		height: 100%;
 		width: auto;
+		/* On narrow phones the whole word shrinks instead of running off the screen. */
+		max-width: 100%;
+		object-fit: contain;
+		object-position: left center;
 	}
 
 	.day {
