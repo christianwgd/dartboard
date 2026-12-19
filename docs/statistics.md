@@ -34,6 +34,14 @@ scores nothing, so it is never counted.
 
 **Busts** is how often you went over (or left yourself on 1 with a double finish).
 
+## Where the darts land
+
+The hit map colours every field of the board by how often you hit it: the brighter, the more darts. Tap a field to see
+its number. Next to it are your most hit fields and the share of trebles, doubles, bulls and misses.
+
+It counts darts entered one by one, including those of a bust. Turns entered as a total are left out, because nobody
+knows where their darts went.
+
 ## Trends
 
 The chart shows your 3-dart average per match, with a smooth line over the last matches to see the direction.

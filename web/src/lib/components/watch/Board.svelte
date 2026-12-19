@@ -14,7 +14,7 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
 	import { dartLabel } from '#lib/engine/checkout.ts';
-	import { at, field, ORDER, R, ring, spot } from './board.ts';
+	import { at, field, ORDER, R, ring, spot } from '#lib/board.ts';
 
 	let { hits, mood = null }: { hits: readonly Hit[]; mood?: 'bust' | 'max' | 'leg' | null } =
 		$props();

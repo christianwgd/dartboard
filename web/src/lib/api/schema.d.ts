@@ -487,6 +487,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/players/{player_id}/hits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Player Hits
+         * @description How often each field was hit, most first. Only darts entered one by one; a miss is segment 0.
+         */
+        get: operations["stats_player_hits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stats/players/{player_id}/trend": {
         parameters: {
             query?: never;
@@ -547,6 +567,15 @@ export interface components {
         ErrorOut: {
             /** Detail */
             detail: string;
+        };
+        /** FieldHitsOut */
+        FieldHitsOut: {
+            /** Multiplier */
+            multiplier: number;
+            /** N */
+            n: number;
+            /** Segment */
+            segment: number;
         };
         /** HeadToHeadOut */
         HeadToHeadOut: {
@@ -2693,6 +2722,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlayerStatsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    stats_player_hits: {
+        parameters: {
+            query?: {
+                leagueId?: number | null;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldHitsOut"][];
                 };
             };
             /** @description Unauthorized */
