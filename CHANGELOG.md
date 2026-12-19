@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.0](https://github.com/christianwgd/dartboard/compare/v1.3.0...v1.4.0) (2026-12-19)
+
+
+### 🎯 Features
+
+* **api:** Store Cricket matches ([#78](https://github.com/christianwgd/dartboard/issues/78)) ([c09acec](https://github.com/christianwgd/dartboard/commit/c09acec7e22ccfdb24db8f3202ffe495ae570a2d))
+* **stats:** Show where each player's darts land ([#75](https://github.com/christianwgd/dartboard/issues/75)) ([56dbb5d](https://github.com/christianwgd/dartboard/commit/56dbb5d03998f53942e63c07b8487e843f47b654))
+* **web:** Play and watch Cricket ([#79](https://github.com/christianwgd/dartboard/issues/79)) ([b261004](https://github.com/christianwgd/dartboard/commit/b2610046391debe33440003b07969c8aaa7084e0))
+
 ## [1.3.0](https://github.com/christianwgd/dartboard/compare/v1.2.0...v1.3.0) (2026-12-19)
 
 
