@@ -7,6 +7,7 @@
 	import DeleteMatch from './DeleteMatch.svelte';
 	import MatchSummary from './MatchSummary.svelte';
 	import Scoreboard from './Scoreboard.svelte';
+	import TapPad from './TapPad.svelte';
 	import TotalPad from './TotalPad.svelte';
 	import TurnStrip from './TurnStrip.svelte';
 
@@ -18,6 +19,20 @@
 	let ending = $state(false);
 	// iOS Safari reports 100vh for the tallest the page can be, so sizes come from the real height.
 	let innerHeight = $state(0);
+	let innerWidth = $state(0);
+	// The one-tap pad has 63 keys. Where they would get too small it is not offered, and a device
+	// that remembers it (a tablet in split view, say) shows the board keypad until there is room.
+	let roomy = $derived(
+		innerWidth * 4 >= innerHeight * 5
+			? innerWidth >= 960 && innerHeight >= 500
+			: innerWidth >= 600 && innerHeight >= 760
+	);
+	let mode = $derived(scorer.mode === 'tap' && !roomy ? 'board' : scorer.mode);
+	let modes = $derived([
+		['board', 'Numbers'] as const,
+		...(roomy ? [['tap', 'All fields'] as const] : []),
+		['total', 'Total'] as const
+	]);
 
 	$effect(() => {
 		void scorer.load();
@@ -62,7 +77,7 @@
 	}
 </script>
 
-<svelte:window ononline={() => scorer.flush()} bind:innerHeight />
+<svelte:window ononline={() => scorer.flush()} bind:innerHeight bind:innerWidth />
 <svelte:document
 	onvisibilitychange={() => document.visibilityState === 'visible' && scorer.flush()}
 />
@@ -71,7 +86,11 @@
 	<title>{match ? match.players.map((p) => p.displayName).join(' v ') : 'Match'} - Dartboard</title>
 </svelte:head>
 
-<div class="oche" style:--vh={innerHeight > 0 ? `${innerHeight / 100}px` : undefined}>
+<div
+	class="oche"
+	class:tap={mode === 'tap' && !aborted && !scorer.finished}
+	style:--vh={innerHeight > 0 ? `${innerHeight / 100}px` : undefined}
+>
 	<header class="bar">
 		<a class="home" href={href('/')} aria-label="Home">
 			<svg
@@ -100,22 +119,16 @@
 		</p>
 		{#if scorer.status === 'ready' && !scorer.finished && !aborted}
 			<div class="mode" role="group" aria-label="Input">
-				<button
-					type="button"
-					disabled={scorer.complete}
-					aria-pressed={scorer.mode === 'board'}
-					onclick={() => scorer.setMode('board')}
-				>
-					Board
-				</button>
-				<button
-					type="button"
-					disabled={scorer.complete}
-					aria-pressed={scorer.mode === 'total'}
-					onclick={() => scorer.setMode('total')}
-				>
-					Total
-				</button>
+				{#each modes as [key, label] (key)}
+					<button
+						type="button"
+						disabled={scorer.complete}
+						aria-pressed={mode === key}
+						onclick={() => scorer.setMode(key)}
+					>
+						{label}
+					</button>
+				{/each}
 			</div>
 		{/if}
 		<ThemeSwitch />
@@ -185,8 +198,10 @@
 						<a class="btn" href={href('/')}>Home</a>
 						<DeleteMatch {scorer} />
 					</div>
-				{:else if scorer.mode === 'board'}
+				{:else if mode === 'board'}
 					<BoardPad {scorer} />
+				{:else if mode === 'tap'}
+					<TapPad {scorer} />
 				{:else}
 					<TotalPad {scorer} />
 				{/if}
@@ -297,12 +312,29 @@
 		}
 	}
 
+	/* Low windows that still stack, nearly square ones: the keypad gives room to the score. */
+	@media (min-width: 481px) and (min-height: 501px) and (max-height: 760px) {
+		.oche {
+			--k: 46px;
+			--pad-min: 280px;
+			--pad-h: var(--pad-min);
+		}
+	}
+
+	.oche.tap {
+		--pad-h: clamp(330px, calc(var(--vh) * 46), 620px);
+	}
+
 	/* Landscape: the keypad stands on the right. */
 	@media (min-aspect-ratio: 5/4) {
 		.oche {
 			--bw: calc(100vw - var(--pad-w));
 			grid-template-columns: minmax(0, 1fr) var(--pad-w);
 			grid-template-rows: calc(var(--bar-h) + env(safe-area-inset-top, 0px)) minmax(0, 1fr);
+		}
+
+		.oche.tap {
+			--pad-w: clamp(540px, 56vw, 900px);
 		}
 	}
 
@@ -397,13 +429,14 @@
 	.mode button {
 		min-width: 56px;
 		min-height: calc(var(--btn) - 4px);
-		padding: 0 var(--space-3);
+		padding: 0 var(--space-2);
 		border: 0;
 		background: transparent;
 		font-size: 1rem;
 		font-weight: 600;
 		cursor: pointer;
 		touch-action: manipulation;
+		white-space: nowrap;
 	}
 
 	.mode button[aria-pressed='true'] {
@@ -428,6 +461,13 @@
 		display: none;
 	}
 
+	@media (max-width: 359px) {
+		.mode button {
+			padding: 0 4px;
+			font-size: 0.875rem;
+		}
+	}
+
 	@media (min-width: 520px) {
 		.long {
 			display: inline;
@@ -447,6 +487,7 @@
 
 		.mode button {
 			min-width: 76px;
+			padding: 0 var(--space-3);
 			font-size: 1.0625rem;
 		}
 	}

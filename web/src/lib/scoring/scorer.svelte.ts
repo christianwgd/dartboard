@@ -12,6 +12,7 @@ import { suggest, type Suggestion } from '#lib/engine/checkout.ts';
 import { replay, type MatchView, type Turn } from '#lib/engine/match.ts';
 import {
 	applyTurn,
+	dart,
 	dartPoints,
 	isIn,
 	MAX_DARTS,
@@ -34,7 +35,8 @@ import { applyQueue, matchStats, serverTurns, type LocalTurn, type SeatStats } f
 import { Outbox, type Op, type SendResult } from './outbox.ts';
 import { canUndo, restorePending, sendUndo, undoOnce } from './undo.ts';
 
-export type InputMode = 'board' | 'total';
+const MODES = ['board', 'tap', 'total'] as const;
+export type InputMode = (typeof MODES)[number];
 export type SyncState = 'saved' | 'saving' | 'offline';
 export type Flash =
 	| { kind: 'bust'; seat: number; remaining: number }
@@ -138,11 +140,8 @@ export class Scorer {
 		this.matchId = matchId;
 		this.demo = demo;
 		this.#demoSeats = demoSeats;
-		this.mode =
-			recall(`dartboard.mode.${matchId}`) === 'total' ||
-			(recall(`dartboard.mode.${matchId}`) === null && recall('dartboard.mode') === 'total')
-				? 'total'
-				: 'board';
+		const saved = recall(`dartboard.mode.${matchId}`) ?? recall('dartboard.mode');
+		this.mode = MODES.find((mode) => mode === saved) ?? 'board';
 		this.#outbox = new Outbox<MatchOut>({
 			key: `dartboard.outbox.${matchId}`,
 			storage: demo ? null : undefined,
@@ -215,7 +214,7 @@ export class Scorer {
 	turnTotal = $derived.by<number | 'Bust' | null>(() => {
 		if (this.view?.pendingResult?.isBust) return 'Bust';
 		const sum = this.pending.reduce((total, d) => total + dartPoints(d), 0);
-		return this.mode === 'board' || sum > 0 ? sum : null;
+		return this.mode !== 'total' || sum > 0 ? sum : null;
 	});
 
 	/** What to throw with the darts still in hand: a finish, or a setup for the next visit. */
@@ -374,6 +373,11 @@ export class Scorer {
 	pressNumber(segment: number) {
 		const d = dartFor(segment, this.modifier);
 		if (d) this.#enter(d);
+	}
+
+	/** A dart with its ring already chosen, as on the one-tap pad. */
+	pressDart(segment: number, multiplier: number) {
+		this.#enter(dart(segment, multiplier));
 	}
 
 	pressMiss() {

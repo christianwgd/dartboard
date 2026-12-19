@@ -114,3 +114,46 @@ describe('confirming a turn', () => {
 		expect(s.flash?.kind).toBe('max');
 	});
 });
+
+describe('one-tap entry', () => {
+	beforeEach(() => void vi.useFakeTimers());
+	afterEach(() => void vi.useRealTimers());
+
+	it('enters any dart directly, whatever modifier was armed before', async () => {
+		const s = await start();
+		s.setMode('tap');
+		s.toggle('double');
+		s.pressDart(20, 3);
+		s.pressDart(25, 2);
+		s.pressDart(5, 1);
+		expect(s.pending.map((d) => [d.segment, d.multiplier])).toEqual([
+			[20, 3],
+			[25, 2],
+			[5, 1]
+		]);
+		expect(s.turnTotal).toBe(115);
+		expect(s.complete).toBe(true);
+		confirm(s);
+		expect(s.view?.seats[0].remaining).toBe(386);
+	});
+
+	it('corrects a chosen dart and undoes one at a time', async () => {
+		const s = await start();
+		s.setMode('tap');
+		s.pressDart(20, 3);
+		s.pressDart(1, 1);
+		s.selectChip(1);
+		s.pressDart(19, 3);
+		expect(s.turnTotal).toBe(117);
+		s.undo();
+		expect(s.turnTotal).toBe(60);
+	});
+
+	it('remembers the mode, and ignores one it does not know', async () => {
+		(await start()).setMode('tap');
+		expect((await start()).mode).toBe('tap');
+		localStorage.setItem('dartboard.mode.0', 'nonsense');
+		expect((await start()).mode).toBe('board');
+		localStorage.clear();
+	});
+});

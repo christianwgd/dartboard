@@ -12,7 +12,7 @@
 	);
 </script>
 
-<div class="pad" role="group" aria-label="Board keypad">
+<div class="pad" role="group" aria-label="Number keypad">
 	{#each numbers as n (n)}
 		<Key
 			onpress={() => scorer.pressNumber(n)}
