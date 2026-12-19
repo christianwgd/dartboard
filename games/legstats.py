@@ -1,5 +1,5 @@
 """
-Per-leg statistics: one ``LegStat`` row per player and finished leg.
+Per-leg statistics of X01: one ``LegStat`` row per player and finished leg. Other games have none.
 
 The rows are a snapshot of the ``Turn`` rows, written when a leg ends (``write_leg``), removed when its checkout
 is undone, and rebuilt from the turns by ``rebuild`` (management command ``rebuild_legstats`` and the data
@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from django.db import transaction
 
 CHUNK = 500
+MODE = 'x01'
 FIRST_NINE = 9
 
 
@@ -64,11 +65,11 @@ def leg_rows(leg, turns):
 
 
 def write_leg(leg, models=None):
-    """(Re)write the rows of one leg. A leg that has not ended has none."""
+    """(Re)write the rows of one leg. A leg that has not ended, or is not X01, has none."""
     models = models or current_models()
     with transaction.atomic():
         models.LegStat.objects.filter(leg_id=leg.pk).delete()
-        if leg.ended_at is None:
+        if leg.ended_at is None or leg.match.mode != MODE:
             return
         turns = list(models.Turn.objects.filter(leg_id=leg.pk).order_by('ord'))
         models.LegStat.objects.bulk_create(models.LegStat(**row) for row in leg_rows(leg, turns))
@@ -86,7 +87,8 @@ def rebuild(models=None):
         models.LegStat.objects.all().delete()
         last_pk = 0
         while True:
-            legs = list(models.Leg.objects.filter(pk__gt=last_pk, ended_at__isnull=False).order_by('pk')[:CHUNK])
+            ended = models.Leg.objects.filter(pk__gt=last_pk, ended_at__isnull=False, match__mode=MODE)
+            legs = list(ended.order_by('pk')[:CHUNK])
             if not legs:
                 break
             last_pk = legs[-1].pk

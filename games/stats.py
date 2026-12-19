@@ -1,6 +1,6 @@
 """
 Statistics as ORM aggregates over ``LegStat``. Every function runs a fixed number of queries, however many
-matches exist. Only finished matches count; aborted and live matches are left out.
+matches exist. Only finished X01 matches count; aborted and live matches and other games are left out.
 """
 from django.db.models import Count, Max, Min, Q, Sum
 from django.db.models.functions import TruncMonth, TruncWeek
@@ -115,7 +115,9 @@ def trend(player_id, metric, bucket, league_id=None, since=None, until=None):  #
 
 def field_hits(player_id, league_id=None, since=None, until=None):
     """How often each field was hit, most first: ``(segment, multiplier, n)``. Totals have no darts."""
-    darts = Dart.objects.filter(turn__player_id=player_id, turn__leg__match__status=Match.Status.DONE)
+    darts = Dart.objects.filter(
+        turn__player_id=player_id, turn__leg__match__status=Match.Status.DONE, turn__leg__match__mode=Match.Mode.X01,
+    )
     if league_id is not None:
         darts = darts.filter(turn__leg__match__league_id=league_id)
     if since is not None:
@@ -130,7 +132,7 @@ def field_hits(player_id, league_id=None, since=None, until=None):
 def head_to_head(a, b):
     """Matches both players threw in (finished only): who won how many matches and legs, and each average."""
     shared = (
-        Match.objects.filter(status=Match.Status.DONE, players__player_id=a)
+        Match.objects.filter(status=Match.Status.DONE, mode=Match.Mode.X01, players__player_id=a)
         .filter(players__player_id=b).values('pk')
     )
     totals = Match.objects.filter(pk__in=shared).aggregate(

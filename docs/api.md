@@ -109,8 +109,9 @@ valid, `403` for something you may not do, `409` when the state does not allow i
 
 ## Matches
 
-A match has a `config` (`start` 101 to 1001, `inRule` and `outRule`, `legsToWin` 1 to 11, `setsToWin`
-1 to 7 or `null` for no sets), players in throwing order (`playerIds`, 1 to 8, distinct; the position is
+A match has a `mode`, `x01` or `cricket`, and the `config` of that game. For X01 that is `start` (101 to 1001), `inRule` and
+`outRule`; for Cricket `scoring` (`standard`, `cutthroat` or `none`). Both have `legsToWin` (1 to 11) and
+`setsToWin` (1 to 7, or `null` for no sets). Rules of the other game answer `400`. A match also has players in throwing order (`playerIds`, 1 to 8, distinct; the position is
 the seat) and optionally a `leagueId`. Without a league it is a quick-play match. With one, every player
 must be a member of that league, otherwise the answer is `400`.
 
@@ -131,6 +132,11 @@ The server applies the X01 rules: remaining score, bust (a bust stores `total` 0
 score), checkout, and for darts the number of darts thrown at a double (empty for totals and with
 straight-out). A checkout closes the leg, updates the legs and sets won, and either opens the next leg
 (the starter rotates every leg) or finishes the match (`status` `done`, `winnerPlayerId`, `finishedAt`).
+
+In Cricket a turn always needs its `darts`; a `total` answers `422`. The server works out the `marks` that counted
+(those that closed a field or scored) and stores the points scored as `total`, in cutthroat counted once however many
+players get them. `isCheckout` marks the turn that won the leg, `isBust` is never set and `remainingAfter` is always 0.
+The marks and points of everyone follow from the darts of the leg.
 
 Seats throw in order, starting with the leg's `starterSeat`.
 

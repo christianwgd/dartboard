@@ -20,6 +20,8 @@ class CricketRulesTests(SimpleTestCase):
                 self.assertEqual(list(state.points), game['points'])
                 self.assertEqual(state.winner, game['winner'])
                 self.assertEqual([r.marks for r in results], game['counted'])
+                if 'scored' in game:
+                    self.assertEqual([r.points for r in results], game['scored'])
 
     def test_shared_errors(self):
         for game in VECTORS['errors']:

@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 
 from ninja import Schema
 from pydantic import Field
@@ -56,8 +56,14 @@ class MatchConfig(Schema):
     setsToWin: Optional[int] = Field(..., ge=1, le=7)
 
 
+class CricketMatchConfig(Schema):
+    scoring: Literal['standard', 'cutthroat', 'none']
+    legsToWin: int = Field(..., ge=1, le=11)
+    setsToWin: Optional[int] = Field(..., ge=1, le=7)
+
+
 class Dart(Schema):
-    # Ranges are checked by the X01 rules so the error is a plain `detail` message.
+    # Ranges are checked by the rules of the game so the error is a plain `detail` message.
     segment: int
     multiplier: int
 
@@ -84,6 +90,7 @@ class TurnOut(Schema):
     remainingAfter: int
     isBust: bool
     isCheckout: bool
+    marks: Optional[int] = None  # Cricket only
     dartsUsed: int
     darts: list[Dart]
 
@@ -100,8 +107,8 @@ class LegOut(Schema):
 
 class MatchSummaryOut(Schema):
     id: int
-    mode: Literal['x01']
-    config: MatchConfig
+    mode: Literal['x01', 'cricket']
+    config: Union[MatchConfig, CricketMatchConfig]  # the one that belongs to `mode`
     status: Literal['live', 'done', 'aborted']
     league: Optional[MatchLeagueOut] = None
     createdAt: datetime
@@ -121,8 +128,8 @@ class MatchConflictOut(Schema):
 
 
 class MatchCreateIn(Schema):
-    mode: Literal['x01']
-    config: MatchConfig
+    mode: Literal['x01', 'cricket']
+    config: Union[MatchConfig, CricketMatchConfig]  # the one that belongs to `mode`
     playerIds: list[int] = Field(..., min_length=1, max_length=8)
     leagueId: Optional[int] = None
     # The finished match this one repeats; its watch link then shows the new match.

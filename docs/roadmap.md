@@ -164,8 +164,8 @@ Three marks close a field (15 to 20 and the bull); further marks score while som
 *standard* (most points), *cutthroat* (the others get the points, fewest wins) or *none* (first to close everything).
 In this order, one pull request each:
 
-1. **Rules** in `games/cricket.py` and `web/src/lib/engine/cricket.ts`, both run on `shared/cricket-vectors.json`.
-2. **Storing matches:** the mode and its rules in the API, turns checked by the server. Every dart is entered, there are
+1. ~~**Rules**~~ (done) in `games/cricket.py` and `web/src/lib/engine/cricket.ts`, both run on `shared/cricket-vectors.json`.
+2. ~~**Storing matches**~~ (done): the mode and its rules in the API, turns checked by the server. Every dart is entered, there are
    no totals. X01 statistics leave these matches out.
 3. **Playing:** Cricket in match setup, a scoreboard with the marks, and a keypad with only the fields in play.
 4. **Watching and looking back:** the watch page, match summary and history.

@@ -551,6 +551,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CricketMatchConfig */
+        CricketMatchConfig: {
+            /** Legstowin */
+            legsToWin: number;
+            /**
+             * Scoring
+             * @enum {string}
+             */
+            scoring: "standard" | "cutthroat" | "none";
+            /** Setstowin */
+            setsToWin: number | null;
+        };
         /** CsrfOut */
         CsrfOut: {
             /** Csrftoken */
@@ -677,14 +689,15 @@ export interface components {
         };
         /** MatchCreateIn */
         MatchCreateIn: {
-            config: components["schemas"]["MatchConfig"];
+            /** Config */
+            config: components["schemas"]["MatchConfig"] | components["schemas"]["CricketMatchConfig"];
             /** Leagueid */
             leagueId?: number | null;
             /**
              * Mode
-             * @constant
+             * @enum {string}
              */
-            mode: "x01";
+            mode: "x01" | "cricket";
             /** Playerids */
             playerIds: number[];
             /** Rematchof */
@@ -699,7 +712,8 @@ export interface components {
         };
         /** MatchOut */
         MatchOut: {
-            config: components["schemas"]["MatchConfig"];
+            /** Config */
+            config: components["schemas"]["MatchConfig"] | components["schemas"]["CricketMatchConfig"];
             /**
              * Createdat
              * Format: date-time
@@ -716,9 +730,9 @@ export interface components {
             legs: components["schemas"]["LegOut"][];
             /**
              * Mode
-             * @constant
+             * @enum {string}
              */
-            mode: "x01";
+            mode: "x01" | "cricket";
             /** Players */
             players: components["schemas"]["MatchPlayerOut"][];
             /**
@@ -746,7 +760,8 @@ export interface components {
         };
         /** MatchSummaryOut */
         MatchSummaryOut: {
-            config: components["schemas"]["MatchConfig"];
+            /** Config */
+            config: components["schemas"]["MatchConfig"] | components["schemas"]["CricketMatchConfig"];
             /**
              * Createdat
              * Format: date-time
@@ -761,9 +776,9 @@ export interface components {
             league?: components["schemas"]["MatchLeagueOut"] | null;
             /**
              * Mode
-             * @constant
+             * @enum {string}
              */
-            mode: "x01";
+            mode: "x01" | "cricket";
             /** Players */
             players: components["schemas"]["MatchPlayerOut"][];
             /**
@@ -1006,6 +1021,8 @@ export interface components {
             isBust: boolean;
             /** Ischeckout */
             isCheckout: boolean;
+            /** Marks */
+            marks?: number | null;
             /** Ord */
             ord: number;
             /** Remainingafter */

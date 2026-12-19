@@ -58,7 +58,7 @@ class LegState(NamedTuple):
 class TurnResult(NamedTuple):
     state: LegState
     marks: int  # marks that counted: they closed a field or scored
-    points: int  # points the turn handed out, to the thrower or (cutthroat) to the others together
+    points: int  # points scored; in cutthroat counted once, however many players get them
 
 
 def new_leg(num_players):
@@ -93,7 +93,7 @@ def apply_turn(state, seat, config, darts):
 
     marks = [list(row) for row in state.marks]
     points = list(state.points)
-    counted = handed_out = 0
+    counted = scored = 0
     winner = None
     for segment, multiplier in darts:
         if winner is not None:
@@ -108,13 +108,13 @@ def apply_turn(state, seat, config, darts):
             still_open = [s for s, row in enumerate(marks) if row[field] < CLOSED]
             if extra and still_open and config.scoring != 'none':
                 counted += extra
+                scored += extra * segment
                 for s in still_open if config.scoring == 'cutthroat' else (seat,):
                     points[s] += extra * segment
-                    handed_out += extra * segment
         # Checked after every dart, a miss too: in cutthroat another player's points can put the thrower ahead.
         if _has_won(config, marks, points, seat):
             winner = seat
-    return TurnResult(LegState(tuple(map(tuple, marks)), tuple(points), winner), counted, handed_out)
+    return TurnResult(LegState(tuple(map(tuple, marks)), tuple(points), winner), counted, scored)
 
 
 def play_leg(config, num_players, turns, starter=0):

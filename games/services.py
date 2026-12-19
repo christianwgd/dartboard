@@ -2,16 +2,17 @@
 State transitions of a match: create, record a turn, undo the last turn, abort.
 
 Every function runs in one transaction and locks the match row first, so two scoreboards writing to
-the same match are applied one after the other. The scoring rules come from ``games.x01``; this module
-only stores their results and keeps the leg and match bookkeeping (darts thrown, winners, legs and
-sets won) consistent. All of that bookkeeping is recomputed from the legs, so an undo restores it exactly.
+the same match are applied one after the other. The scoring rules come from ``games.x01`` and
+``games.cricket``; this module only stores their results and keeps the leg and match bookkeeping (darts
+thrown, winners, legs and sets won) consistent. All of that bookkeeping is recomputed from the legs, so an
+undo restores it exactly.
 """
 from dataclasses import dataclass
 
 from django.db import transaction
 from django.utils import timezone
 
-from games import legstats, x01
+from games import cricket, legstats, x01
 from games.models import Dart, Leg, Match, MatchPlayer, Turn
 from player.models import League, Player
 
@@ -54,10 +55,17 @@ class TurnInput:
 
 
 def config_dict(config):
+    if isinstance(config, cricket.CricketConfig):
+        return {'scoring': config.scoring, 'legs_to_win': config.legs_to_win, 'sets_to_win': config.sets_to_win}
     return {
         'start': config.start, 'in_rule': config.in_rule, 'out_rule': config.out_rule,
         'legs_to_win': config.legs_to_win, 'sets_to_win': config.sets_to_win,
     }
+
+
+def config_of(match):
+    rules = cricket.CricketConfig if match.mode == Match.Mode.CRICKET else x01.X01Config
+    return rules.from_dict(match.config or {})
 
 
 def _lock(match_id):
@@ -99,7 +107,7 @@ def darts_at_double(config, remaining, darts):
 
 def _sync_score(match, seats, legs):
     """Recompute legs/sets won from the finished legs. Returns the ``x01.MatchState``."""
-    config = x01.X01Config.from_dict(match.config)
+    config = config_of(match)
     seat_of = {mp.player_id: seat for seat, mp in seats.items()}
     state = x01.match_state(config, len(seats), [seat_of[leg.winner_id] for leg in legs if leg.ended_at])
     for seat, mp in seats.items():
@@ -111,7 +119,7 @@ def _sync_score(match, seats, legs):
 
 @transaction.atomic
 def create_match(user, config, player_ids, league_id=None):
-    """Create a live match with its first leg. ``config`` is an ``x01.X01Config``."""
+    """Create a live match with its first leg. The type of ``config`` decides the game."""
     if not 1 <= len(player_ids) <= x01.MAX_SEATS:
         msg = 'A match has 1 to 8 players.'
         raise BadRequestError(msg)
@@ -132,8 +140,9 @@ def create_match(user, config, player_ids, league_id=None):
         if not set(player_ids) <= members:
             msg = 'All players must be members of the league.'
             raise BadRequestError(msg)
+    mode = Match.Mode.CRICKET if isinstance(config, cricket.CricketConfig) else Match.Mode.X01
     match = Match.objects.create(
-        league=league, mode=Match.Mode.X01, config=config_dict(config), created_by=user,
+        league=league, mode=mode, config=config_dict(config), created_by=user,
     )
     MatchPlayer.objects.bulk_create(
         MatchPlayer(match=match, player=players[pk], seat=seat) for seat, pk in enumerate(player_ids)
@@ -143,6 +152,30 @@ def create_match(user, config, player_ids, league_id=None):
         starter_seat=x01.leg_starter(0, len(player_ids)),
     )
     return match
+
+
+def _x01_turn(config, turns, data, darts):
+    """The stored fields of an X01 turn."""
+    remaining = next((t.remaining_after for t in reversed(turns) if t.seat == data.seat), config.start)
+    result = x01.apply_turn(remaining, config, darts=darts, total=data.total)
+    return {
+        'total': remaining - result.remaining_after, 'remaining_after': result.remaining_after,
+        'is_bust': result.is_bust, 'is_checkout': result.is_checkout,
+        'darts_at_double': darts_at_double(config, remaining, darts) if darts is not None else None,
+    }
+
+
+def _cricket_turn(config, leg, count, turns, darts):
+    """The stored fields of a Cricket turn; the marks so far follow from the darts of the leg."""
+    if darts is None:
+        msg = 'Cricket needs the darts, not a total.'
+        raise ValueError(msg)
+    thrown = [[(d.segment, d.multiplier) for d in t.darts.all()] for t in turns]
+    result = cricket.play_leg(config, count, [*thrown, darts], leg.starter_seat)[-1]
+    return {
+        'total': result.points, 'remaining_after': 0, 'is_checkout': result.state.winner is not None,
+        'marks': result.marks,
+    }
 
 
 def _expected_seat(leg, turns, count):
@@ -163,37 +196,37 @@ def record_turn(match_id, data):
         msg = 'The match is not live.'
         raise ConflictError(msg, match.pk)
 
-    config = x01.X01Config.from_dict(match.config)
+    config = config_of(match)
     seats = _seat_players(match)
     legs = _legs(match)
     leg = legs[-1]
     if data.leg_index != len(legs) - 1:
         msg = 'That leg is not the open leg.'
         raise ConflictError(msg, match.pk)
-    turns = list(leg.turns.order_by('ord'))
+    turns = leg.turns.order_by('ord')
+    is_cricket = match.mode == Match.Mode.CRICKET
+    turns = list(turns.prefetch_related('darts') if is_cricket else turns)
     if data.seat != _expected_seat(leg, turns, len(seats)):
         msg = "It is not that seat's turn."
         raise ConflictError(msg, match.pk)
 
-    remaining = next((t.remaining_after for t in reversed(turns) if t.seat == data.seat), config.start)
     if (data.darts is None) == (data.total is None):
         msg = 'Give either darts or total.'
         raise InvalidTurnError(msg, match.pk)
     try:
         darts = [tuple(d) for d in data.darts] if data.darts is not None else None
-        result = x01.apply_turn(remaining, config, darts=darts, total=data.total)
-        at_double = darts_at_double(config, remaining, darts) if darts is not None else None
+        if is_cricket:
+            scored = _cricket_turn(config, leg, len(seats), turns, darts)
+        else:
+            scored = _x01_turn(config, turns, data, darts)
     except ValueError as exc:
         raise InvalidTurnError(str(exc), match.pk) from exc
 
     now = timezone.now()
     player = seats[data.seat].player
-    scored = remaining - result.remaining_after
     turn = Turn.objects.create(
         id=data.id, leg=leg, seat=data.seat, player=player, ord=len(turns) + 1,
-        total=scored, remaining_after=result.remaining_after, is_bust=result.is_bust,
-        is_checkout=result.is_checkout, darts_used=len(darts) if darts is not None else 3,
-        darts_at_double=at_double, created_at=now, client_ts=data.client_ts,
+        darts_used=len(darts) if darts is not None else 3, created_at=now, client_ts=data.client_ts, **scored,
     )
     if darts is not None:
         Dart.objects.bulk_create(
@@ -201,7 +234,7 @@ def record_turn(match_id, data):
             for i, (s, m) in enumerate(darts, start=1)
         )
     leg.darts_total += turn.darts_used
-    if result.is_checkout:
+    if turn.is_checkout:
         leg.winner, leg.ended_at = player, now
         _close_leg(match, seats, legs, leg)
     else:

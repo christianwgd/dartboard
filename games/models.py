@@ -17,7 +17,8 @@ class Match(models.Model):
 
     class Mode(models.TextChoices):
         X01 = 'x01', _('X01')
-        # Room for more: 'cricket', 'atc' (Around the Clock).
+        CRICKET = 'cricket', _('Cricket')
+        # Room for more: 'atc' (Around the Clock).
 
     class Status(models.TextChoices):
         LIVE = 'live', _('Live')
@@ -125,6 +126,9 @@ class Turn(models.Model):
     """
     One turn (up to three darts) and the source of truth for scoring.
 
+    In Cricket ``total`` is the points scored, ``marks`` the marks that counted and ``is_checkout`` the turn that
+    won the leg. There is no remaining score (always 0); the state of the leg follows from its darts.
+
     The primary key is a UUID that the client supplies, so a retried upload is recognised as the same turn.
     The default only serves the admin and server-side code.
     """
@@ -159,6 +163,7 @@ class Turn(models.Model):
     is_checkout = models.BooleanField(_('Checkout'), default=False)
     darts_used = models.PositiveSmallIntegerField(_('Darts used'), default=3)
     darts_at_double = models.PositiveSmallIntegerField(_('Darts at a double'), null=True, blank=True)
+    marks = models.PositiveSmallIntegerField(_('Marks'), null=True, blank=True)
     legacy = models.BooleanField(_('Imported from old match'), default=False)
     created_at = models.DateTimeField(_('Created'), default=timezone.now)
     client_ts = models.DateTimeField(_('Client time'), null=True, blank=True)
@@ -231,7 +236,7 @@ class WatchLink(models.Model):
 class LegStat(models.Model):
     """
     What one player did in one finished leg. Written when the leg ends and rebuilt from the turns
-    (``manage.py rebuild_legstats``); all statistics are aggregates over these rows.
+    (``manage.py rebuild_legstats``); all statistics are aggregates over these rows. X01 only.
     """
 
     class Meta:

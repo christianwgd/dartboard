@@ -1,6 +1,45 @@
 {
   "components": {
     "schemas": {
+      "CricketMatchConfig": {
+        "properties": {
+          "legsToWin": {
+            "maximum": 11,
+            "minimum": 1,
+            "title": "Legstowin",
+            "type": "integer"
+          },
+          "scoring": {
+            "enum": [
+              "standard",
+              "cutthroat",
+              "none"
+            ],
+            "title": "Scoring",
+            "type": "string"
+          },
+          "setsToWin": {
+            "anyOf": [
+              {
+                "maximum": 7,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setstowin"
+          }
+        },
+        "required": [
+          "scoring",
+          "legsToWin",
+          "setsToWin"
+        ],
+        "title": "CricketMatchConfig",
+        "type": "object"
+      },
       "CsrfOut": {
         "properties": {
           "csrfToken": {
@@ -403,7 +442,15 @@
       "MatchCreateIn": {
         "properties": {
           "config": {
-            "$ref": "#/components/schemas/MatchConfig"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchConfig"
+              },
+              {
+                "$ref": "#/components/schemas/CricketMatchConfig"
+              }
+            ],
+            "title": "Config"
           },
           "leagueId": {
             "anyOf": [
@@ -417,7 +464,10 @@
             "title": "Leagueid"
           },
           "mode": {
-            "const": "x01",
+            "enum": [
+              "x01",
+              "cricket"
+            ],
             "title": "Mode",
             "type": "string"
           },
@@ -471,7 +521,15 @@
       "MatchOut": {
         "properties": {
           "config": {
-            "$ref": "#/components/schemas/MatchConfig"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchConfig"
+              },
+              {
+                "$ref": "#/components/schemas/CricketMatchConfig"
+              }
+            ],
+            "title": "Config"
           },
           "createdAt": {
             "format": "date-time",
@@ -523,7 +581,10 @@
             "type": "array"
           },
           "mode": {
-            "const": "x01",
+            "enum": [
+              "x01",
+              "cricket"
+            ],
             "title": "Mode",
             "type": "string"
           },
@@ -614,7 +675,15 @@
       "MatchSummaryOut": {
         "properties": {
           "config": {
-            "$ref": "#/components/schemas/MatchConfig"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchConfig"
+              },
+              {
+                "$ref": "#/components/schemas/CricketMatchConfig"
+              }
+            ],
+            "title": "Config"
           },
           "createdAt": {
             "format": "date-time",
@@ -659,7 +728,10 @@
             ]
           },
           "mode": {
-            "const": "x01",
+            "enum": [
+              "x01",
+              "cricket"
+            ],
             "title": "Mode",
             "type": "string"
           },
@@ -1442,6 +1514,17 @@
           "isCheckout": {
             "title": "Ischeckout",
             "type": "boolean"
+          },
+          "marks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marks"
           },
           "ord": {
             "title": "Ord",
