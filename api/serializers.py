@@ -2,10 +2,10 @@ from avatar.models import Avatar
 from django.db.models import Prefetch
 
 from api.schemas import (
-    Dart, LeagueOut, LegOut, MatchConfig, MatchLeagueOut, MatchOut, MatchPlayerOut, MatchSummaryOut, MeOut,
-    PlayerOut, TurnOut,
+    CricketMatchConfig, Dart, LeagueOut, LegOut, MatchConfig, MatchLeagueOut, MatchOut, MatchPlayerOut,
+    MatchSummaryOut, MeOut, PlayerOut, TurnOut,
 )
-from games import x01
+from games import services
 from games.models import Leg, Match, MatchPlayer, Turn
 
 
@@ -79,8 +79,12 @@ def detail_queryset(queryset=None):
     )
 
 
-def config_out(config_data):
-    config = x01.X01Config.from_dict(config_data or {})
+def config_out(match):
+    config = services.config_of(match)
+    if match.mode == Match.Mode.CRICKET:
+        return CricketMatchConfig(
+            scoring=config.scoring, legsToWin=config.legs_to_win, setsToWin=config.sets_to_win,
+        )
     return MatchConfig(
         start=config.start, inRule=config.in_rule, outRule=config.out_rule,
         legsToWin=config.legs_to_win, setsToWin=config.sets_to_win,
@@ -92,7 +96,7 @@ def _summary_fields(match, urls):
     return {
         'id': match.pk,
         'mode': match.mode,
-        'config': config_out(match.config),
+        'config': config_out(match),
         'status': match.status,
         'league': MatchLeagueOut(id=league.pk, name=league.name) if league else None,
         'createdAt': match.created_at,
@@ -127,7 +131,7 @@ def match_out(match):
         turns = [
             TurnOut(
                 id=t.pk, seat=t.seat, ord=t.ord, total=t.total, remainingAfter=t.remaining_after,
-                isBust=t.is_bust, isCheckout=t.is_checkout, dartsUsed=t.darts_used,
+                isBust=t.is_bust, isCheckout=t.is_checkout, marks=t.marks, dartsUsed=t.darts_used,
                 darts=[Dart(segment=d.segment, multiplier=d.multiplier) for d in t.darts.all()],
             )
             for t in leg.turns.all()

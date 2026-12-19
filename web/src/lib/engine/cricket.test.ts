@@ -7,11 +7,15 @@ const darts = (turns: number[][][]): Dart[][] =>
 	turns.map((t) => t.map(([segment, multiplier]) => ({ segment, multiplier })));
 
 describe('shared cricket games', () => {
-	it.each(vectors.games)('$name', ({ scoring, seats, turns, marks, points, winner, counted }) => {
-		const results = playLeg({ scoring: scoring as Scoring }, seats, darts(turns));
-		expect(results.at(-1)!.state).toEqual({ marks, points, winner });
-		expect(results.map((r) => r.marks)).toEqual(counted);
-	});
+	it.each(vectors.games)(
+		'$name',
+		({ scoring, seats, turns, marks, points, winner, counted, scored }) => {
+			const results = playLeg({ scoring: scoring as Scoring }, seats, darts(turns));
+			expect(results.at(-1)!.state).toEqual({ marks, points, winner });
+			expect(results.map((r) => r.marks)).toEqual(counted);
+			if (scored) expect(results.map((r) => r.points)).toEqual(scored);
+		}
+	);
 
 	it.each(vectors.errors)('rejects: $name', ({ scoring, seats, turns }) => {
 		expect(() => playLeg({ scoring: scoring as Scoring }, seats, darts(turns))).toThrow();

@@ -25,7 +25,7 @@ export interface CricketTurn {
 	state: LegState;
 	/** Marks that counted: they closed a field or scored. */
 	marks: number;
-	/** Points the turn handed out, to the thrower or (cutthroat) to the others together. */
+	/** Points scored; in cutthroat counted once, however many players get them. */
 	points: number;
 }
 
@@ -67,7 +67,7 @@ export function applyCricketTurn(
 	const marks = state.marks.map((row) => [...row]);
 	const points = [...state.points];
 	let counted = 0;
-	let handedOut = 0;
+	let scored = 0;
 	let winner: number | null = null;
 	for (const { segment, multiplier } of darts) {
 		if (winner !== null) throw new Error('darts thrown after the turn was already over');
@@ -80,16 +80,15 @@ export function applyCricketTurn(
 			const open = marks.flatMap((row, s) => (row[field] < CLOSED ? [s] : []));
 			if (extra > 0 && open.length > 0 && config.scoring !== 'none') {
 				counted += extra;
-				for (const s of config.scoring === 'cutthroat' ? open : [seat]) {
+				scored += extra * segment;
+				for (const s of config.scoring === 'cutthroat' ? open : [seat])
 					points[s] += extra * segment;
-					handedOut += extra * segment;
-				}
 			}
 		}
 		// After every dart, a miss too: in cutthroat another player's points can put the thrower ahead.
 		if (hasWon(config.scoring, marks, points, seat)) winner = seat;
 	}
-	return { state: { marks, points, winner }, marks: counted, points: handedOut };
+	return { state: { marks, points, winner }, marks: counted, points: scored };
 }
 
 /** Replay a leg from its turns, in order. Returns every turn's result. */

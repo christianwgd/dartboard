@@ -11,7 +11,7 @@ from ninja.security import django_auth
 
 import dartboard
 from api.schemas import (
-    CsrfOut, ErrorOut, FieldHitsOut, HeadToHeadOut, HeadToHeadSideOut,
+    CricketMatchConfig, CsrfOut, ErrorOut, FieldHitsOut, HeadToHeadOut, HeadToHeadSideOut,
     LeagueOut, LoginIn, MatchConflictOut, MatchCreateIn, MatchOut,
     MatchSummaryOut, MeOut, PlayerOut, PlayerPatchIn, PlayerStatsOut, StatsFilter, TrendPointOut, TurnIn,
     WatchDartsIn, WatchLinkOut, WatchOut,
@@ -22,7 +22,7 @@ from api.serializers import (
 )
 from api import people
 from api.people import ensure_player
-from games import services, stats, watch, x01
+from games import cricket, services, stats, watch, x01
 from games.models import Match
 from player.models import League, Player
 
@@ -161,10 +161,13 @@ def _match_response(match_id):
     tags=['matches'], operation_id='matches_create',
 )
 def create_match(request, payload: MatchCreateIn):
-    config = x01.X01Config(
-        start=payload.config.start, in_rule=payload.config.inRule, out_rule=payload.config.outRule,
-        legs_to_win=payload.config.legsToWin, sets_to_win=payload.config.setsToWin,
-    )
+    rules = payload.config
+    if isinstance(rules, CricketMatchConfig) != (payload.mode == Match.Mode.CRICKET):
+        return Status(400, ErrorOut(detail='These rules belong to another game.'))
+    if payload.mode == Match.Mode.CRICKET:
+        config = cricket.CricketConfig(rules.scoring, rules.legsToWin, rules.setsToWin)
+    else:
+        config = x01.X01Config(rules.start, rules.inRule, rules.outRule, rules.legsToWin, rules.setsToWin)
     try:
         match = services.create_match(request.user, config, payload.playerIds, payload.leagueId)
     except services.ServiceError as error:
