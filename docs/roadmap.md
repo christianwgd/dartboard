@@ -101,21 +101,21 @@ Follow-ups from the first round on the iPad (in the release 1.1 scope):
 16. `feat(web): Show league standings` — only for groups that use leagues.
 
 ### Milestone 3 — Faster entry and watching along
-17. `feat(web): Enter any dart with one tap` — a third entry mode next to Board and Total.
+17. `feat(web): Enter any dart with one tap` — a third entry mode next to Numbers and Total.
 18. `feat(api): Let players follow a live match` — change feed and permissions for watching.
 19. `feat(web): Watch a live match on a big screen` — spectator view.
 20. `feat: Suggest checkouts the way good players throw them` — better routes, and setup darts when no finish is left.
 
 #### One-tap entry
-Board needs two taps for a double or treble (modifier, then number) and Total enters three darts at once. The
-one-tap pad shows every possible dart as its own key, so each dart is exactly one tap:
+Numbers needs two taps for a double or treble (modifier, then number) and Total enters three darts at once. The
+All fields pad shows every possible dart as its own key, so each dart is exactly one tap:
 
-- 20 singles, 20 doubles, 20 trebles, 25, Bull and Miss: 63 keys. In landscape a 3 × 21 grid (singles, doubles,
-  trebles in rows, numbers in columns, bull keys and Miss at the end); in portrait the rows wrap into a 6 × 11 grid.
+- 20 singles, 20 doubles, 20 trebles, 25, Bull and Miss: 63 keys plus Undo. All singles come first, then all
+  doubles, then all trebles, each in two rows (1-10 and 11-20).
 - Doubles and trebles are tinted differently from singles (subtle, not dartboard red and green) and keep the
   letter prefix (D16, T20) so they can be told apart without colour.
-- Keys are about 50 px on a 1024 px wide iPad, the smallest size we accept for this mode; the score panel shrinks
-  to make room. On screens too small for 63 keys the mode is not offered.
+- The score panel shrinks to make room. On screens too small for 63 keys (below 600 px wide in portrait or 960 px in
+  landscape) the mode is not offered.
 - Same engine, undo, chips and outbox as the other modes; only the input component is new. The chosen mode is
   remembered per device.
 

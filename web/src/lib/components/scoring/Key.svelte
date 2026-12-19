@@ -12,7 +12,7 @@
 		onpress: () => void;
 		children: Snippet;
 		label?: string;
-		kind?: 'num' | 'mod' | 'act' | 'main' | 'next';
+		kind?: 'num' | 'double' | 'treble' | 'mod' | 'act' | 'main' | 'next';
 		pressed?: boolean;
 		disabled?: boolean;
 	} = $props();
@@ -85,6 +85,14 @@
 		transition:
 			transform 80ms ease-out,
 			background-color 80ms ease-out;
+	}
+
+	.double {
+		background: var(--key-double);
+	}
+
+	.treble {
+		background: var(--key-treble);
 	}
 
 	.key.hit,
