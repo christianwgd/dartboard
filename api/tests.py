@@ -855,6 +855,31 @@ class StatsApiTest(ApiTestCase):
         self.assertEqual(self.get(path)['matchesPlayed'], 3)
         self.get(path, expect=422, leagueId='x')
 
+    def test_field_hits(self):
+        def hits(**params):
+            return [(h['segment'], h['multiplier'], h['n']) for h in self.get(path, **params)]
+        path = f'/stats/players/{self.player.pk}/hits'
+        self.assertEqual(hits(), [])
+        # Totals have no darts, so only the checkout counts; a live match does not count yet.
+        old = self.play()[0]
+        quick_match([self.player, self.other], [(0, [(20, 1), (0, 0), (0, 0)])])
+        self.assertEqual(hits(), [(20, 3, 1), (19, 3, 1), (12, 2, 1)])
+        self.assertEqual(self.get(f'/stats/players/{self.other.pk}/hits'), [])
+        now = timezone.now()
+        move_to(old, now - timedelta(days=100))
+        league = League.objects.create(name='Pub')
+        league.players.add(self.player, self.other)
+        quick_match(
+            [self.player, self.other],
+            [(0, [(20, 3), (20, 3), (0, 0)]), (1, 45)], league_id=league.pk,
+        )
+        self.assertEqual(hits(leagueId=league.pk), [])
+        self.play(league_id=league.pk)
+        self.assertEqual(hits(leagueId=league.pk), [(20, 3, 1), (19, 3, 1), (12, 2, 1)])
+        self.assertEqual(hits()[0], (20, 3, 2))
+        self.assertEqual(hits(to=(now - timedelta(days=30)).isoformat())[0], (20, 3, 1))
+        self.get('/stats/players/999999/hits', expect=404)
+
     def test_player_stats_errors(self):
         self.get('/stats/players/999999', expect=404)
         self.get('/stats/players/999999/trend', expect=404)
@@ -909,6 +934,7 @@ class StatsApiTest(ApiTestCase):
         endpoints = [
             (f'/stats/players/{self.player.pk}', {}),
             (f'/stats/players/{self.player.pk}/trend', {'bucket': 'match'}),
+            (f'/stats/players/{self.player.pk}/hits', {}),
             (f'/stats/players/{self.player.pk}/trend', {'bucket': 'week', 'metric': 'first9'}),
             ('/stats/head-to-head', {'a': self.player.pk, 'b': self.other.pk}),
         ]

@@ -5,7 +5,7 @@ matches exist. Only finished matches count; aborted and live matches are left ou
 from django.db.models import Count, Max, Min, Q, Sum
 from django.db.models.functions import TruncMonth, TruncWeek
 
-from games.models import LegStat, Match, MatchPlayer
+from games.models import Dart, LegStat, Match, MatchPlayer
 
 RECENT_MATCHES = 20
 TREND_POINTS = 200
@@ -111,6 +111,20 @@ def trend(player_id, metric, bucket, league_id=None, since=None, until=None):  #
         if value is not None:
             out.append({'t': r['t'], 'value': value, 'n': r['n']})
     return out[-TREND_POINTS:]
+
+
+def field_hits(player_id, league_id=None, since=None, until=None):
+    """How often each field was hit, most first: ``(segment, multiplier, n)``. Totals have no darts."""
+    darts = Dart.objects.filter(turn__player_id=player_id, turn__leg__match__status=Match.Status.DONE)
+    if league_id is not None:
+        darts = darts.filter(turn__leg__match__league_id=league_id)
+    if since is not None:
+        darts = darts.filter(turn__leg__ended_at__gte=since)
+    if until is not None:
+        darts = darts.filter(turn__leg__ended_at__lte=until)
+    return list(
+        darts.values('segment', 'multiplier').annotate(n=Count('pk')).order_by('-n', '-segment', '-multiplier'),
+    )
 
 
 def head_to_head(a, b):

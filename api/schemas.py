@@ -196,6 +196,12 @@ class TrendPointOut(Schema):
     n: int
 
 
+class FieldHitsOut(Schema):
+    segment: int
+    multiplier: int
+    n: int
+
+
 class HeadToHeadSideOut(Schema):
     playerId: int
     matchesWon: int

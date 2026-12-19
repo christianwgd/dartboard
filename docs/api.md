@@ -63,6 +63,7 @@ Sessions last 90 days. Set `DJANGO_SESSION_DAYS` to change that (see [Configurat
 | `DELETE /matches/{id}` | Delete a mistaken match (staff or whoever started it) |
 | `GET /stats/players/{id}` | A player's totals and last 20 matches |
 | `GET /stats/players/{id}/trend` | A player's average, first-9 average or checkout % over time |
+| `GET /stats/players/{id}/hits` | How often a player hit each field |
 | `GET /stats/head-to-head` | Two players against each other |
 
 Player display names are the nickname, else the first name, else the username.
@@ -171,6 +172,9 @@ A number that cannot be computed yet (no darts, no double thrown) is `null`.
 returns `[{t, value, n}]`, oldest first and at most the latest 200 points. `t` is the end of the match, or the
 start of the week (Monday) or month; `n` is the number of legs behind the point. Points without a value (for
 example a month with no double thrown at in `checkoutPct`) are left out.
+
+`GET /stats/players/{id}/hits` (plus the same filters) lists `{segment, multiplier, n}`, most hit first. It counts the
+darts that were entered one by one; a miss is segment 0.
 
 `GET /stats/head-to-head?a=&b=` looks at finished matches both players took part in and returns `matches` and,
 for each side (`a`, `b`), `matchesWon`, `legsWon` and `avg` (measured in those matches only). The same player

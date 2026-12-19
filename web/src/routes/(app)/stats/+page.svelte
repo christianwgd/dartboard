@@ -6,6 +6,7 @@
 	import { api } from '#lib/api/default.ts';
 	import type { components } from '#lib/api/schema.d.ts';
 	import { href } from '#lib/base.ts';
+	import HitMap from '#lib/components/HitMap.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import { plainDate } from '#lib/matchview.ts';
@@ -29,6 +30,7 @@
 	type PlayerStats = components['schemas']['PlayerStatsOut'];
 	type TrendPoint = components['schemas']['TrendPointOut'];
 	type HeadToHead = components['schemas']['HeadToHeadOut'];
+	type FieldHits = components['schemas']['FieldHitsOut'];
 
 	const params = page.url.searchParams;
 	let players = $state<Player[] | null>(null);
@@ -41,6 +43,7 @@
 	let stats = $state<PlayerStats | null>(null);
 	let trend = $state<TrendPoint[] | null>(null);
 	let h2h = $state<HeadToHead | null>(null);
+	let hits = $state.raw<FieldHits[] | null>(null);
 	let failed = $state(false);
 	let Chart = $state<Component<{
 		data: ReturnType<typeof chartData>;
@@ -108,6 +111,24 @@
 			})
 			.catch(() => {
 				if (mine === loadId) failed = true;
+			});
+	});
+
+	let loadHits = 0;
+	$effect(() => {
+		const id = playerId;
+		if (id === null) return;
+		const query = { leagueId: leagueId ?? undefined, from: periodFrom(period) };
+		const mine = ++loadHits;
+		api
+			.GET('/api/v1/stats/players/{player_id}/hits', {
+				params: { path: { player_id: id }, query }
+			})
+			.then(({ data }) => {
+				if (mine === loadHits) hits = data ?? null;
+			})
+			.catch(() => {
+				if (mine === loadHits) hits = null;
 			});
 	});
 
@@ -260,6 +281,17 @@
 					<p class="muted">Two finished matches are enough to draw a trend.</p>
 				{/if}
 			</section>
+
+			{#if hits}
+				<section aria-labelledby="hits">
+					<h2 id="hits">Where the darts land</h2>
+					{#if hits.some((h) => h.segment > 0)}
+						<HitMap {hits} name={player?.displayName ?? ''} />
+					{:else}
+						<p class="muted">This needs darts entered one by one, with Numbers or All fields.</p>
+					{/if}
+				</section>
+			{/if}
 
 			<section aria-labelledby="recent">
 				<h2 id="recent">Recent matches</h2>

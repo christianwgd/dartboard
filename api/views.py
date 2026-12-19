@@ -11,7 +11,7 @@ from ninja.security import django_auth
 
 import dartboard
 from api.schemas import (
-    CsrfOut, ErrorOut, HeadToHeadOut, HeadToHeadSideOut,
+    CsrfOut, ErrorOut, FieldHitsOut, HeadToHeadOut, HeadToHeadSideOut,
     LeagueOut, LoginIn, MatchConflictOut, MatchCreateIn, MatchOut,
     MatchSummaryOut, MeOut, PlayerOut, PlayerPatchIn, PlayerStatsOut, StatsFilter, TrendPointOut, TurnIn,
     WatchDartsIn, WatchLinkOut, WatchOut,
@@ -382,6 +382,18 @@ def player_trend(
     _stats_player(player_id)
     points = stats.trend(player_id, metric, bucket, filters.leagueId, filters.from_, filters.to)
     return Status(200, [TrendPointOut(**p) for p in points])
+
+
+@api.get(
+    '/stats/players/{player_id}/hits',
+    response={200: list[FieldHitsOut], 401: ErrorOut, 404: ErrorOut},
+    tags=['stats'], operation_id='stats_player_hits',
+)
+def player_hits(request, player_id: int, filters: Query[StatsFilter]):
+    """How often each field was hit, most first. Only darts entered one by one; a miss is segment 0."""
+    _stats_player(player_id)
+    hits = stats.field_hits(player_id, filters.leagueId, filters.from_, filters.to)
+    return Status(200, [FieldHitsOut(**h) for h in hits])
 
 
 @api.get(

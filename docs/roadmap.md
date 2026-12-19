@@ -155,6 +155,7 @@ darts are practically equal, the one on published checkout charts wins, because 
 
 ### Milestone 4 — Make it outstanding
 - Installable app with an offline shell (PWA); WebKit end-to-end suite and bundle-size gate in CI.
+- ~~A map of where each player's darts land~~ (done).
 - Guests, Cricket and Around the Clock; seasons; achievements; computer opponents; an optional caller voice; CSV/JSON export.
 
 ## How we work
