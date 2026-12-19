@@ -3,7 +3,7 @@ import type { MatchOut, TurnOut } from '#lib/api/matches.ts';
 import type { WatchReply } from '#lib/api/watch.ts';
 import type { Dart } from '#lib/engine/x01.ts';
 import { demoMatch } from './demo.ts';
-import { momentBetween, sceneOf, Watcher } from './watcher.svelte.ts';
+import { inBoard, knowsDarts, momentBetween, sceneOf, Watcher } from './watcher.svelte.ts';
 
 const T20: Dart = { segment: 20, multiplier: 3 };
 const CHECKOUT: Dart[] = [T20, { segment: 19, multiplier: 3 }, { segment: 12, multiplier: 2 }];
@@ -47,6 +47,21 @@ describe('what watchers see', () => {
 		const open = scene([], [T20, T20, T20]);
 		expect(momentBetween(scene([], [T20, T20]), open)).toEqual({ kind: 'max', seat: 0 });
 		expect(momentBetween(open, scene([[T20, T20, T20]]))).toBeNull();
+	});
+
+	it('keeps the darts in the board when their turn is recorded', () => {
+		const open = inBoard(scene([60], [T20, T20]));
+		expect(open.darts).toHaveLength(2);
+		expect(inBoard(scene([60, [T20, T20]]))).toEqual(open);
+		expect(inBoard(scene([60, [T20, T20]], [T20])).turn).not.toBe(open.turn);
+		expect(inBoard(scene([60])).darts).toEqual([]);
+	});
+
+	it('knows where darts went until a whole round is entered as totals', () => {
+		expect(knowsDarts(scene([]))).toBe(true);
+		expect(knowsDarts(scene([[T20], 60]))).toBe(true);
+		expect(knowsDarts(scene([[T20], 60, 60]))).toBe(false);
+		expect(knowsDarts(scene([60, 60], [T20]))).toBe(true);
 	});
 
 	it('shows a 180 that was entered as a total', () => {

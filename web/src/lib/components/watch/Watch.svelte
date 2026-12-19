@@ -6,7 +6,11 @@
 	import { dartLabel } from '#lib/engine/checkout.ts';
 	import { dartPoints } from '#lib/engine/x01.ts';
 	import { lines, rules } from '#lib/matchview.ts';
-	import { Watcher } from '#lib/scoring/watcher.svelte.ts';
+	import { inBoard, knowsDarts, Watcher } from '#lib/scoring/watcher.svelte.ts';
+	import Board from './Board.svelte';
+	import { layout } from './layout.ts';
+
+	const LINGER_MS = 3200;
 
 	let { token }: { token: string } = $props();
 
@@ -23,21 +27,13 @@
 	let view = $derived(scene?.view ?? null);
 	let moment = $derived(watcher.moment);
 	let seats = $derived(match?.players.length ?? 1);
-	let wide = $derived(w > h);
-	let cols = $derived(wide ? Math.min(seats, 4) : seats <= 4 ? 1 : 2);
-	let rows = $derived(Math.ceil(seats / cols));
 	let small = $derived(Math.min(w, h) < 500);
 
 	// Everything is sized for a screen across the room: one unit grows with the panel it stands in.
 	let bar = $derived(small ? 44 : 56);
 	let band = $derived(Math.max(small ? 60 : 84, Math.min(150, Math.round(h * 0.14))));
-	let panelW = $derived(w / cols);
-	let panelH = $derived((h - bar - band) / rows);
-	let unit = $derived(Math.max(11, Math.min(40, panelW / 17, panelH / 9)));
 	let digits = $derived(String(match?.config.start ?? 501).length);
-	let figure = $derived(
-		Math.max(24, Math.min(440, (panelW - unit * 2) / (digits * 0.62), panelH - unit * 5.2))
-	);
+	let fit = $derived(layout(w, h - bar - band, seats, digits, scene !== null && knowsDarts(scene)));
 	let chip = $derived(Math.min(band * 0.6, w / (small ? 9 : 12)));
 
 	let before = $derived(
@@ -47,6 +43,25 @@
 		if (!view) return 0;
 		if (view.pendingResult?.isBust) return 'Bust';
 		return view.pending.reduce((sum, d) => sum + dartPoints(d), 0);
+	});
+	// The darts of a finished turn stay for a moment, then the board is cleared for the next player.
+	let thrown = $derived(scene ? inBoard(scene) : null);
+	let turnKey = $derived(thrown?.turn);
+	let throwing = $derived((view?.pending.length ?? 0) > 0);
+	let cleared = $state<string | undefined>();
+	let hits = $derived(
+		thrown && (throwing || cleared !== thrown.turn)
+			? thrown.darts.map((dart, i) => ({
+					key: `${thrown.turn}-${i}-${dart.segment}x${dart.multiplier}`,
+					dart
+				}))
+			: []
+	);
+	$effect(() => {
+		if (throwing || match?.status !== 'live') return;
+		const key = turnKey;
+		const timer = setTimeout(() => (cleared = key), LINGER_MS);
+		return () => clearTimeout(timer);
 	});
 	let result = $derived.by(() => {
 		if (!match || match.status !== 'done') return '';
@@ -118,12 +133,15 @@
 	<div
 		class="watch"
 		class:small
-		style:--unit="{unit}px"
+		style:--unit="{fit.unit}px"
 		style:--bar="{bar}px"
 		style:--band="{band}px"
 		style:--chip="{chip}px"
-		style:--cols={cols}
-		style:--rows={rows}
+		style:--last-darts={fit.details ? undefined : 'none'}
+		style:--cols={fit.cols}
+		style:--rows={fit.rows}
+		style:--board="{fit.board}px"
+		style:--word="{(w > h - bar - band ? w - fit.board : w) * 0.28}px"
 	>
 		<header class="bar">
 			<p class="what">{rules(match)}</p>
@@ -139,43 +157,50 @@
 			{/if}
 		</header>
 
-		<main class="panels">
-			{#each match.players as player (player.seat)}
-				{@const seat = view.seats[player.seat]}
-				{@const stats = scene.stats[player.seat]}
-				{@const up = match.status === 'live' && view.currentSeat === player.seat}
-				<section class="panel" class:up aria-label={player.displayName} aria-current={up}>
-					<header>
-						<h2>{player.displayName}</h2>
-						{#if match.config.setsToWin !== null}<span class="sets">Sets {seat.sets}</span>{/if}
-						<Pips won={seat.legs} needed={match.config.legsToWin} label="Legs won" />
-					</header>
-					<p class="score figure" style:font-size="{figure}px">
-						<Counter
-							value={seat.liveRemaining}
-							from={before?.view.seats[player.seat]?.liveRemaining}
-						/>
-					</p>
-					<div class="facts">
-						<span>Average <b class="num">{stats.average.toFixed(1)}</b></span>
-						{#if stats.last}<LastTurn last={stats.last} />{/if}
+		<main class="stage" class:across={w > h - bar - band}>
+			<div class="panels">
+				{#each match.players as player (player.seat)}
+					{@const seat = view.seats[player.seat]}
+					{@const stats = scene.stats[player.seat]}
+					{@const up = match.status === 'live' && view.currentSeat === player.seat}
+					<section class="panel" class:up aria-label={player.displayName} aria-current={up}>
+						<header>
+							<h2>{player.displayName}</h2>
+							{#if match.config.setsToWin !== null}<span class="sets">Sets {seat.sets}</span>{/if}
+							<Pips won={seat.legs} needed={match.config.legsToWin} label="Legs won" />
+						</header>
+						<p class="score figure" style:font-size="{fit.figure}px">
+							<Counter
+								value={seat.liveRemaining}
+								from={before?.view.seats[player.seat]?.liveRemaining}
+							/>
+						</p>
+						<div class="facts">
+							<span>
+								{fit.tight ? 'Avg' : 'Average'} <b class="num">{stats.average.toFixed(1)}</b>
+							</span>
+							{#if stats.last}<LastTurn last={stats.last} />{/if}
+						</div>
+					</section>
+				{/each}
+				{#if moment}
+					{@const who = match.players[moment.seat].displayName}
+					<div class="moment {moment.kind}" role="status">
+						{#if moment.kind === 'bust'}
+							<p class="word score">Bust</p>
+							<p class="sub">{who} stays on {moment.remaining}</p>
+						{:else if moment.kind === 'max'}
+							<p class="word score">180</p>
+							<p class="sub">{who}</p>
+						{:else}
+							<p class="word score">{who}</p>
+							<p class="sub">wins the leg with a {moment.checkout} checkout</p>
+						{/if}
 					</div>
-				</section>
-			{/each}
-			{#if moment}
-				{@const who = match.players[moment.seat].displayName}
-				<div class="moment {moment.kind}" role="status">
-					{#if moment.kind === 'bust'}
-						<p class="word score">Bust</p>
-						<p class="sub">{who} stays on {moment.remaining}</p>
-					{:else if moment.kind === 'max'}
-						<p class="word score">180</p>
-						<p class="sub">{who}</p>
-					{:else}
-						<p class="word score">{who}</p>
-						<p class="sub">wins the leg with a {moment.checkout} checkout</p>
-					{/if}
-				</div>
+				{/if}
+			</div>
+			{#if fit.board > 0}
+				<div class="target"><Board {hits} mood={moment?.kind ?? null} /></div>
 			{/if}
 		</main>
 
@@ -285,8 +310,28 @@
 		display: none;
 	}
 
+	.stage {
+		display: flex;
+		flex-direction: column-reverse;
+		min-height: 0;
+	}
+
+	.stage.across {
+		flex-direction: row;
+	}
+
+	.target {
+		flex: none;
+		align-self: center;
+		width: var(--board);
+		height: var(--board);
+		padding: calc(var(--board) * 0.025);
+	}
+
 	.panels {
 		position: relative;
+		flex: 1 1 0;
+		min-width: 0;
 		display: grid;
 		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
 		grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
@@ -508,14 +553,14 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: clamp(3rem, min(30vh, 20vw), 22rem);
+		font-size: clamp(3rem, min(30vh, 20vw, var(--word)), 22rem);
 		font-weight: 800;
 		line-height: 1.05;
 		letter-spacing: -0.03em;
 	}
 
 	.leg .word {
-		font-size: clamp(2.25rem, min(20vh, 12vw), 14rem);
+		font-size: clamp(2rem, min(20vh, 12vw, calc(var(--word) * 0.75)), 14rem);
 	}
 
 	.bust .word {
@@ -527,7 +572,7 @@
 	}
 
 	.sub {
-		font-size: clamp(1.125rem, min(6vh, 4vw), 4rem);
+		font-size: clamp(1rem, min(6vh, 4vw, calc(var(--word) * 0.24)), 4rem);
 		font-weight: 600;
 		line-height: 1.2;
 	}
