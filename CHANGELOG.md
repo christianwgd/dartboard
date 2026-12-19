@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.3.0](https://github.com/christianwgd/dartboard/compare/v1.2.0...v1.3.0) (2026-12-19)
+
+
+### 🎯 Features
+
+* Share a link to watch a match live ([#72](https://github.com/christianwgd/dartboard/issues/72)) ([1b2fb00](https://github.com/christianwgd/dartboard/commit/1b2fb00b9e2b53dec2eb619a7ee5d257154a0a6e))
+* **web:** Enter any dart with one tap ([#70](https://github.com/christianwgd/dartboard/issues/70)) ([f013b75](https://github.com/christianwgd/dartboard/commit/f013b7519afbbf23d467b8927d5a5a65767c6214))
+* **web:** Show where the darts land on the watch page ([#74](https://github.com/christianwgd/dartboard/issues/74)) ([d6d650e](https://github.com/christianwgd/dartboard/commit/d6d650e10e4f7bd5bca98533ce4bfd0293988bac))
+
+
+### 🐛 Bug Fixes
+
+* **web:** Keep the logo inside the login page on phones ([#71](https://github.com/christianwgd/dartboard/issues/71)) ([e28b990](https://github.com/christianwgd/dartboard/commit/e28b99081fa78737a411e8ecdb648f2ec2e41280))
+
 ## [1.2.0](https://github.com/christianwgd/dartboard/compare/v1.1.0...v1.2.0) (2026-12-18)
 
 
