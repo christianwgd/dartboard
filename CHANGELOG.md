@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/christianwgd/dartboard/compare/v1.8.0...v1.9.0) (2026-12-23)
+
+
+### 🎯 Features
+
+* Collect achievements for every player ([#98](https://github.com/christianwgd/dartboard/issues/98)) ([a0cb912](https://github.com/christianwgd/dartboard/commit/a0cb912f73e29c46ea28b4a4a04a0e6bba91a704))
+
 ## [1.8.0](https://github.com/christianwgd/dartboard/compare/v1.7.0...v1.8.0) (2026-12-23)
 
 
