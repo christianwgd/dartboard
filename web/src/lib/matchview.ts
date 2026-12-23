@@ -1,10 +1,17 @@
 import type { MatchSummary } from '#lib/api/matches.ts';
+import { isAtc, type Advance } from '#lib/engine/atc.ts';
 import { isCricket, type Scoring } from '#lib/engine/cricket.ts';
 
 const SCORING: Record<Scoring, string> = {
 	standard: 'standard scoring',
 	cutthroat: 'cutthroat',
 	none: 'no scoring'
+};
+
+const ADVANCE: Record<Advance, string> = {
+	one: 'any hit',
+	multiplier: 'doubles and trebles skip ahead',
+	doubles: 'doubles only'
 };
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -60,7 +67,11 @@ export function lines(match: MatchSummary): Line[] {
 /** "First to 2 legs", "First to 3 sets", "Cricket, first to 2 legs". */
 export function target(match: MatchSummary): string {
 	const { setsToWin, legsToWin } = match.config;
-	const first = isCricket(match.config) ? 'Cricket, first' : 'First';
+	const first = isCricket(match.config)
+		? 'Cricket, first'
+		: isAtc(match.config)
+			? 'Around the Clock, first'
+			: 'First';
 	if (setsToWin !== null) return `${first} to ${setsToWin} ${setsToWin === 1 ? 'set' : 'sets'}`;
 	return `${first} to ${legsToWin} ${legsToWin === 1 ? 'leg' : 'legs'}`;
 }
@@ -70,7 +81,9 @@ export function rules(match: MatchSummary): string {
 	const c = match.config;
 	const parts = isCricket(c)
 		? ['Cricket', SCORING[c.scoring]]
-		: [`${c.start}`, ...(c.inRule === 'double' ? ['double in'] : []), `${c.outRule} out`];
+		: isAtc(c)
+			? ['Around the Clock', ADVANCE[c.advance], ...(c.bull ? [] : ['no bull'])]
+			: [`${c.start}`, ...(c.inRule === 'double' ? ['double in'] : []), `${c.outRule} out`];
 	const legs = `${c.legsToWin} ${c.legsToWin === 1 ? 'leg' : 'legs'}`;
 	parts.push(
 		c.setsToWin === null

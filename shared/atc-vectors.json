@@ -1,0 +1,28 @@
+{
+  "turns": [
+    {"name": "single, double and treble each move on by one", "advance": "one", "bull": true, "left": 21, "darts": [[1, 1], [2, 2], [3, 3]], "after": 18, "hits": 3},
+    {"name": "another number or a miss does nothing", "advance": "one", "bull": true, "left": 21, "darts": [[0, 0], [2, 1], [1, 1]], "after": 20, "hits": 1},
+    {"name": "a number that was already hit does nothing", "advance": "one", "bull": true, "left": 21, "darts": [[1, 1], [1, 1], [1, 3]], "after": 20, "hits": 1},
+    {"name": "the outer bull finishes", "advance": "one", "bull": true, "left": 1, "darts": [[20, 1], [25, 1]], "after": 0, "hits": 1},
+    {"name": "the inner bull finishes", "advance": "one", "bull": true, "left": 2, "darts": [[20, 1], [25, 2]], "after": 0, "hits": 2},
+    {"name": "without the bull, 20 finishes", "advance": "one", "bull": false, "left": 1, "darts": [[20, 1]], "after": 0, "hits": 1},
+    {"name": "without the bull, everyone starts with 20 left", "advance": "one", "bull": false, "left": 20, "darts": [[1, 1]], "after": 19, "hits": 1},
+    {"name": "multipliers move on by two and three", "advance": "multiplier", "bull": true, "left": 21, "darts": [[1, 3], [4, 2], [6, 1]], "after": 15, "hits": 3},
+    {"name": "after a treble the numbers in between do not count", "advance": "multiplier", "bull": true, "left": 21, "darts": [[1, 3], [2, 1], [3, 1]], "after": 18, "hits": 1},
+    {"name": "a treble never moves past the bull", "advance": "multiplier", "bull": true, "left": 3, "darts": [[19, 3]], "after": 1, "hits": 1},
+    {"name": "the inner bull is one step", "advance": "multiplier", "bull": true, "left": 2, "darts": [[20, 2], [25, 2]], "after": 0, "hits": 2},
+    {"name": "without the bull a treble can finish early", "advance": "multiplier", "bull": false, "left": 3, "darts": [[18, 3]], "after": 0, "hits": 1},
+    {"name": "without the bull a double 20 finishes", "advance": "multiplier", "bull": false, "left": 1, "darts": [[20, 2]], "after": 0, "hits": 1},
+    {"name": "only doubles count", "advance": "doubles", "bull": true, "left": 21, "darts": [[1, 1], [1, 3], [1, 2]], "after": 20, "hits": 1},
+    {"name": "with doubles only the inner bull counts", "advance": "doubles", "bull": true, "left": 1, "darts": [[25, 1], [25, 2]], "after": 0, "hits": 1}
+  ],
+  "errors": [
+    {"name": "a dart after the last number", "advance": "one", "bull": true, "left": 1, "darts": [[25, 1], [20, 1]]},
+    {"name": "a turn after the leg is over", "advance": "one", "bull": true, "left": 0, "darts": [[1, 1]]},
+    {"name": "more left than there is to hit", "advance": "one", "bull": false, "left": 21, "darts": [[1, 1]]},
+    {"name": "no darts", "advance": "one", "bull": true, "left": 21, "darts": []},
+    {"name": "four darts", "advance": "one", "bull": true, "left": 21, "darts": [[0, 0], [0, 0], [0, 0], [0, 0]]},
+    {"name": "a treble bull", "advance": "one", "bull": true, "left": 1, "darts": [[25, 3]]},
+    {"name": "a number that does not exist", "advance": "one", "bull": true, "left": 21, "darts": [[21, 1]]}
+  ]
+}

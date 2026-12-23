@@ -170,6 +170,23 @@ describe('toBody', () => {
 		expect(restore(store)).toEqual(state);
 		expect(restore(memory('{"game":"golf","scoring":"most"}'))).toEqual(defaultSetup());
 	});
+	it('sends and remembers the rules of Around the Clock', () => {
+		const state = {
+			...defaultSetup(),
+			order: [1],
+			game: 'atc' as const,
+			advance: 'doubles' as const,
+			bull: false
+		};
+		expect(toBody(state)).toMatchObject({
+			mode: 'atc',
+			config: { advance: 'doubles', bull: false, legsToWin: 2, setsToWin: null }
+		});
+		const store = memory();
+		save(state, store);
+		expect(restore(store)).toEqual(state);
+		expect(restore(memory('{"advance":"all"}'))).toEqual(defaultSetup());
+	});
 	it('sends sets only when playing sets and clamps', () => {
 		const state = { ...defaultSetup(), order: [1], playSets: true, setsToWin: 99, legsToWin: 0 };
 		expect(toBody(state).config).toMatchObject({ setsToWin: 7, legsToWin: 1 });

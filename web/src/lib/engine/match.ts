@@ -1,5 +1,6 @@
 // Replayable match model. State is never stored: it is derived by replaying the ordered list of
 // committed turns (plus the darts of the turn in progress). Everything here is immutable.
+import { applyAtcTurn, atcStart, isAtc, type AtcConfig } from './atc.ts';
 import { applyCricketTurn, isCricket, type CricketConfig, type LegState } from './cricket.ts';
 import { replayCricket } from './cricketmatch.ts';
 import {
@@ -12,7 +13,36 @@ import {
 	type X01Config
 } from './x01.ts';
 
-export type GameConfig = X01Config | CricketConfig;
+export type GameConfig = X01Config | CricketConfig | AtcConfig;
+
+export function isX01(config: GameConfig): config is X01Config {
+	return 'start' in config;
+}
+
+/** The games in which every player counts down on their own: X01 and Around the Clock. */
+export type CountdownConfig = X01Config | AtcConfig;
+
+export function startOf(config: CountdownConfig): number {
+	return isAtc(config) ? atcStart(config) : config.start;
+}
+
+/** One turn from `left`: the result, the darts thrown, and what counts for the average. */
+export function countdownTurn(config: CountdownConfig, left: number, turn: Turn) {
+	if (isAtc(config)) {
+		if (!turn.darts) throw new Error('Around the Clock needs the darts, not a total');
+		const { left: after, hits } = applyAtcTurn(left, config, turn.darts);
+		const result: TurnResult = { remainingAfter: after, isBust: false, isCheckout: after === 0 };
+		return { result, darts: turn.darts.length, counted: hits };
+	}
+	const result = applyTurn(left, config, turn);
+	const darts = turn.darts ? turn.darts.length : MAX_DARTS;
+	return { result, darts, counted: left - result.remainingAfter };
+}
+
+/** Points for three darts in X01, darts that hit out of a hundred in Around the Clock. */
+export function averageOf(config: CountdownConfig, counted: number, darts: number): number {
+	return darts > 0 ? (counted * (isAtc(config) ? 100 : 3)) / darts : 0;
+}
 
 /** A committed turn: either the darts thrown (1-3) or a quick-entry total. The seat is implied by order. */
 export type Turn =
@@ -24,7 +54,10 @@ export interface Pending {
 
 export const EMPTY_PENDING: Pending = { darts: [] };
 
-/** In Cricket `remaining` and `liveRemaining` are the points, and averages are marks per round. */
+/**
+ * In Cricket `remaining` and `liveRemaining` are the points, and averages are marks per round. In
+ * Around the Clock they are the numbers left, and averages are the hit rate in percent.
+ */
 export interface SeatView {
 	/** Score left after committed turns. */
 	remaining: number;
@@ -62,8 +95,9 @@ export interface MatchView {
 	winner: number | null;
 	matchFinished: boolean;
 	turnCount: number;
-	/** Cricket: the leg after the committed turns, and the marks of the turn in progress. */
+	/** Cricket: the leg after the committed turns. */
 	leg: LegState | null;
+	/** Cricket: marks of the turn in progress. Around the Clock: numbers it moved on. */
 	turnMarks: number;
 }
 
@@ -85,8 +119,10 @@ export function replay(
 	pending: Pending = EMPTY_PENDING
 ): MatchView {
 	if (isCricket(config)) return replayCricket(config, seats, turns, pending);
-	const remaining = new Array<number>(seats).fill(config.start);
+	const start = startOf(config);
+	const remaining = new Array<number>(seats).fill(start);
 	const darts = new Array<number>(seats).fill(0);
+	const counted = new Array<number>(seats).fill(0);
 	const winners: number[] = [];
 	let starter = legStarter(0, seats);
 	let seat = starter;
@@ -95,11 +131,9 @@ export function replay(
 
 	for (const turn of turns) {
 		if (decided !== null) throw new Error('turn recorded after the match was decided');
-		const r =
-			turn.total !== undefined
-				? applyTurn(remaining[seat], config, { total: turn.total })
-				: applyTurn(remaining[seat], config, { darts: turn.darts });
-		darts[seat] += turn.total !== undefined ? MAX_DARTS : turn.darts.length;
+		const { result: r, ...thrown } = countdownTurn(config, remaining[seat], turn);
+		darts[seat] += thrown.darts;
+		counted[seat] += thrown.counted;
 		remaining[seat] = r.remainingAfter;
 		lastLegWinner = null;
 		if (r.isCheckout) {
@@ -109,8 +143,9 @@ export function replay(
 				decided = seat;
 				continue;
 			}
-			remaining.fill(config.start);
+			remaining.fill(start);
 			darts.fill(0);
+			counted.fill(0);
 			starter = legStarter(winners.length, seats);
 			seat = starter;
 		} else {
@@ -124,12 +159,11 @@ export function replay(
 	let pendingResult: TurnResult | null = null;
 	if (pending.darts.length > 0) {
 		if (decided !== null) throw new Error('darts entered after the match was decided');
-		pendingResult = applyTurn(remaining[seat], config, { darts: pending.darts });
+		pendingResult = countdownTurn(config, remaining[seat], pending).result;
 	}
 
 	const seatViews: SeatView[] = remaining.map((left, i) => {
-		const points = config.start - left;
-		const average = darts[i] > 0 ? (points * 3) / darts[i] : 0;
+		const points = start - left;
 		return {
 			remaining: left,
 			liveRemaining: i === seat && pendingResult ? pendingResult.remainingAfter : left,
@@ -138,7 +172,7 @@ export function replay(
 			sets: state.sets[i],
 			darts: darts[i],
 			points,
-			average
+			average: averageOf(config, counted[i], darts[i])
 		};
 	});
 
@@ -156,7 +190,7 @@ export function replay(
 		matchFinished: state.winner !== null,
 		turnCount: turns.length,
 		leg: null,
-		turnMarks: 0
+		turnMarks: isAtc(config) && pendingResult ? remaining[seat] - pendingResult.remainingAfter : 0
 	};
 }
 
@@ -168,7 +202,7 @@ export function judgeOf(view: MatchView): Judge {
 	const { config, currentSeat: seat, leg } = view;
 	if (!isCricket(config)) {
 		const { remaining } = view.seats[seat];
-		return (darts) => applyTurn(remaining, config, { darts });
+		return (darts) => countdownTurn(config, remaining, { darts }).result;
 	}
 	return (darts) => {
 		const { state } = applyCricketTurn(leg!, seat, config, darts);

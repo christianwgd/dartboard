@@ -58,6 +58,12 @@ export function field({ segment, multiplier }: Dart): string | null {
 	return ring(R.outer, R.trebleIn, middle) + ring(R.trebleOut, R.doubleIn, middle);
 }
 
+/** Everything that counts for a number: the whole wedge or bull, or only its double. */
+export function whole(segment: number, doubles = false): string {
+	if (doubles) return field({ segment, multiplier: 2 })!;
+	return segment === 25 ? disc(R.outer) : ring(R.outer, R.doubleOut, angle(segment));
+}
+
 /**
  * Where to draw a dart. Only its field is known, so it stands in the middle of it; `nth` (0-2) counts
  * the darts in the same field and keeps them apart. Misses stand in the corner, off the board.

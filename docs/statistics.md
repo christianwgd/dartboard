@@ -1,7 +1,7 @@
 # Statistics
 
 Dartboard keeps statistics for every player across all the matches they threw: quick play and league matches
-alike. X01 and Cricket have their own numbers: pick the game at the top of the page. You can narrow them to one league or to a period (all time, this year, the last 90 days).
+alike. X01, Cricket and Around the Clock have their own numbers: pick the game at the top of the page. You can narrow them to one league or to a period (all time, this year, the last 90 days).
 
 Only **finished matches** count. A match you aborted, or one that is still being played, is left out until it ends.
 If you undo a match's last checkout the match is live again and drops out of the numbers until it is finished.
@@ -48,6 +48,16 @@ that everyone has closed is worth nothing, and so is a dart outside 15 to 20 and
 
 **Best leg** is the fewest darts in a leg you won. **Marks** and **Darts thrown** are your totals.
 
+## Around the Clock
+
+**Hit rate** is the share of your darts that hit the number you were on. With *Doubles* only the doubles count as hits.
+
+**Best turn** is the most numbers you moved on in one turn, and **Three hits in a turn** counts the turns without a miss.
+**Best leg** is the fewest darts in a leg you won. All three ways to play count together, with and without the bull.
+
+**Hit rate per number** shows for every number how many of the darts you threw at it hit, so you see where to practise.
+It takes the place of the hit map, because the scoreboard only asks whether a dart hit.
+
 ## Where the darts land
 
 The hit map colours every field of the board by how often you hit it: the brighter, the more darts. Tap a field to see
@@ -58,7 +68,7 @@ knows where their darts went.
 
 ## Trends
 
-The chart shows your 3-dart average per match (in Cricket your marks per round), with a smooth line over the last matches to see the direction.
+The chart shows your 3-dart average per match (in Cricket your marks per round, in Around the Clock your hit rate), with a smooth line over the last matches to see the direction.
 Weeks start on Monday. The API can also give the first-9 average and checkout % per match, week or month.
 
 ## Head to head
@@ -74,8 +84,8 @@ checkout %, best leg or darts at a double.
 
 ## Keeping the numbers right
 
-X01 statistics are stored per leg and player when a leg ends, and removed again if you undo the checkout. Cricket
-numbers always come straight from the turns. To recreate all of them from the stored turns (for example after restoring a backup or repairing data), run:
+X01 statistics are stored per leg and player when a leg ends, and removed again if you undo the checkout. The
+numbers of the other games always come straight from the turns. To recreate all of them from the stored turns (for example after restoring a backup or repairing data), run:
 
 ```bash
 docker exec dartboard /entrypoint.sh rebuild_legstats    # or: python manage.py rebuild_legstats

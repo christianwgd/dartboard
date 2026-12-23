@@ -36,7 +36,7 @@ How Dartboard is built, for anyone who wants to work on it. How to run it from s
 
 - Rules live in a **pure TypeScript engine** (`web/src/lib/engine`): state is derived by replaying turns, so undo
   is "replay all but the last". The Python side validates submitted turns with the same rules. Both run the
-  same test vectors (`shared/x01-vectors.json`, `shared/cricket-vectors.json`) so they cannot drift.
+  same test vectors (`shared/x01-vectors.json`, `shared/cricket-vectors.json`, `shared/atc-vectors.json`) so they cannot drift.
 - The client never waits for the network: every turn is applied locally, saved to `localStorage`, and sent through
   an outbox that retries until the server acknowledges it.
 - Input: a number keypad with double and treble toggles, a keypad with one key per field, and a turn-total pad that
@@ -49,6 +49,7 @@ How Dartboard is built, for anyone who wants to work on it. How to run it from s
 - **First-9 average** = 3 × points in the first nine darts ÷ darts used (fewer than nine if the leg ended sooner).
 - **Checkout %** = checkouts ÷ darts at a double (only from per-dart turns); **finishing rate** = legs won ÷ legs where the player had a finish left.
 - Counts of 100+, 140+ and 180 turns; highest finish; best leg in darts; win rates; head-to-head; rolling last 10 / 30 / 100 legs.
-- X01 statistics are aggregates over one row per player and leg (`LegStat`); Cricket statistics are aggregates over
+- X01 statistics are aggregates over one row per player and leg (`LegStat`); Cricket and Around the Clock
+  statistics are aggregates over
   the turns, which store their marks.
 - Matches from before per-dart entry are marked as score-only in the UI.

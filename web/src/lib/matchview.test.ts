@@ -69,3 +69,13 @@ describe('cricket', () => {
 		expect(rules(match({}))).toBe('501, double out, first to 2 legs');
 	});
 });
+
+describe('around the clock', () => {
+	const clock = (bull: boolean) =>
+		match({ mode: 'atc', config: { advance: 'doubles', bull, legsToWin: 1, setsToWin: null } });
+	it('is named in the rules and the list', () => {
+		expect(rules(clock(true))).toBe('Around the Clock, doubles only, first to 1 leg');
+		expect(rules(clock(false))).toBe('Around the Clock, doubles only, no bull, first to 1 leg');
+		expect(target(clock(true))).toBe('Around the Clock, first to 1 leg');
+	});
+});

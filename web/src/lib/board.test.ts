@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Dart } from '#lib/engine/x01.ts';
-import { field, ORDER, R, spot } from './board.ts';
+import { field, ORDER, R, spot, whole } from './board.ts';
 
 const d = (segment: number, multiplier: number): Dart => ({ segment, multiplier });
 
@@ -33,5 +33,14 @@ describe('the drawn board', () => {
 
 	it('has 20 at the top, 6 right, 3 at the bottom and 11 left', () => {
 		expect([0, 5, 10, 15].map((i) => ORDER[i])).toEqual([20, 6, 3, 11]);
+	});
+});
+
+describe('the number to aim at', () => {
+	it('is the whole wedge or bull, or only its double', () => {
+		expect(whole(20, true)).toBe(field(d(20, 2)));
+		expect(whole(25, true)).toBe(field(d(25, 2)));
+		expect(whole(25)).toContain(`A${R.outer} ${R.outer}`);
+		expect(whole(20)).toContain(`A${R.doubleOut} ${R.doubleOut}`);
 	});
 });

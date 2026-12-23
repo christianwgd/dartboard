@@ -460,7 +460,7 @@ export interface paths {
          * Head To Head
          * @description Finished matches both players threw in: matches and legs won by each, and each one's average there.
          *
-         *     In Cricket `avg` is marks per round.
+         *     In Cricket `avg` is marks per round, in Around the Clock the hit rate in percent.
          */
         get: operations["stats_head_to_head"];
         put?: never;
@@ -483,6 +483,26 @@ export interface paths {
          * @description X01 totals over finished matches, plus the last 20 matches. `from` and `to` bound the time a leg ended.
          */
         get: operations["stats_player"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/players/{player_id}/atc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Player Atc Stats
+         * @description Around the Clock totals over finished matches, the hit rate per number, and the last 20 matches.
+         */
+        get: operations["stats_player_atc"];
         put?: never;
         post?: never;
         delete?: never;
@@ -542,7 +562,7 @@ export interface paths {
          * Player Trend
          * @description One point per match, week or month, oldest first (at most the latest 200). `n` is the legs behind it.
          *
-         *     `mpr` is about Cricket, the others about X01.
+         *     `mpr` is about Cricket, `hitRate` about Around the Clock, the others about X01.
          */
         get: operations["stats_player_trend"];
         put?: never;
@@ -577,6 +597,67 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AtcMatchConfig
+         * @description Around the Clock: what a hit is worth, and whether the bull comes after 20.
+         */
+        AtcMatchConfig: {
+            /**
+             * Advance
+             * @enum {string}
+             */
+            advance: "one" | "multiplier" | "doubles";
+            /** Bull */
+            bull: boolean;
+            /** Legstowin */
+            legsToWin: number;
+            /** Setstowin */
+            setsToWin: number | null;
+        };
+        /**
+         * AtcNumberOut
+         * @description Darts thrown at a number (25 is the bull) and how many of them hit.
+         */
+        AtcNumberOut: {
+            /** Darts */
+            darts: number;
+            /** Hits */
+            hits: number;
+            /** Number */
+            number: number;
+        };
+        /**
+         * AtcStatsOut
+         * @description `hitRate` is the percentage of darts that hit; `recent` carries it as `avg`.
+         */
+        AtcStatsOut: {
+            /** Bestleg */
+            bestLeg?: number | null;
+            /** Bestturn */
+            bestTurn: number;
+            /** Darts */
+            darts: number;
+            /** Hitrate */
+            hitRate?: number | null;
+            /** Hits */
+            hits: number;
+            /** Legsplayed */
+            legsPlayed: number;
+            /** Legswon */
+            legsWon: number;
+            /** Matchesplayed */
+            matchesPlayed: number;
+            /** Matcheswon */
+            matchesWon: number;
+            /** Numbers */
+            numbers: components["schemas"]["AtcNumberOut"][];
+            /** Perfectturns */
+            perfectTurns: number;
+            /** Playerid */
+            playerId: number;
+            /** Recent */
+            recent: components["schemas"]["RecentMatchOut"][];
+        };
         /** CricketMatchConfig */
         CricketMatchConfig: {
             /** Legstowin */
@@ -748,14 +829,14 @@ export interface components {
         /** MatchCreateIn */
         MatchCreateIn: {
             /** Config */
-            config: components["schemas"]["MatchConfig"] | components["schemas"]["CricketMatchConfig"];
+            config: components["schemas"]["MatchConfig"] | components["schemas"]["CricketMatchConfig"] | components["schemas"]["AtcMatchConfig"];
             /** Leagueid */
             leagueId?: number | null;
             /**
              * Mode
              * @enum {string}
              */
-            mode: "x01" | "cricket";
+            mode: "x01" | "cricket" | "atc";
             /** Playerids */
             playerIds: number[];
             /** Rematchof */
@@ -771,7 +852,7 @@ export interface components {
         /** MatchOut */
         MatchOut: {
             /** Config */
-            config: components["schemas"]["MatchConfig"] | components["schemas"]["CricketMatchConfig"];
+            config: components["schemas"]["MatchConfig"] | components["schemas"]["CricketMatchConfig"] | components["schemas"]["AtcMatchConfig"];
             /**
              * Createdat
              * Format: date-time
@@ -790,7 +871,7 @@ export interface components {
              * Mode
              * @enum {string}
              */
-            mode: "x01" | "cricket";
+            mode: "x01" | "cricket" | "atc";
             /** Players */
             players: components["schemas"]["MatchPlayerOut"][];
             /**
@@ -821,7 +902,7 @@ export interface components {
         /** MatchSummaryOut */
         MatchSummaryOut: {
             /** Config */
-            config: components["schemas"]["MatchConfig"] | components["schemas"]["CricketMatchConfig"];
+            config: components["schemas"]["MatchConfig"] | components["schemas"]["CricketMatchConfig"] | components["schemas"]["AtcMatchConfig"];
             /**
              * Createdat
              * Format: date-time
@@ -838,7 +919,7 @@ export interface components {
              * Mode
              * @enum {string}
              */
-            mode: "x01" | "cricket";
+            mode: "x01" | "cricket" | "atc";
             /** Players */
             players: components["schemas"]["MatchPlayerOut"][];
             /**
@@ -2741,7 +2822,7 @@ export interface operations {
             query: {
                 a: number;
                 b: number;
-                mode?: "x01" | "cricket";
+                mode?: "x01" | "cricket" | "atc";
             };
             header?: never;
             path?: never;
@@ -2809,6 +2890,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlayerStatsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    stats_player_atc: {
+        parameters: {
+            query?: {
+                leagueId?: number | null;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtcStatsOut"];
                 };
             };
             /** @description Unauthorized */
@@ -2926,7 +3051,7 @@ export interface operations {
                 leagueId?: number | null;
                 from?: string | null;
                 to?: string | null;
-                metric?: "avg" | "first9" | "checkoutPct" | "mpr";
+                metric?: "avg" | "first9" | "checkoutPct" | "mpr" | "hitRate";
                 bucket?: "match" | "week" | "month";
             };
             header?: never;

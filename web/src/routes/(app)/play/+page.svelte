@@ -91,6 +91,9 @@
 		const out = { double: 'double out', straight: 'straight out', master: 'master out' }[
 			setup.outRule
 		];
+		if (setup.game === 'atc') {
+			return `${names}. Around the Clock, ${target}, ${setup.bull ? 'with' : 'without'} the bull.`;
+		}
 		if (setup.game === 'cricket') {
 			const scoring = { standard: 'standard scoring', cutthroat: 'cutthroat', none: 'no scoring' };
 			return `${names}. Cricket, ${target}, ${scoring[setup.scoring]}.`;
@@ -105,9 +108,17 @@
 		none: 'No points. Whoever closes every field first wins.'
 	};
 
-	function pickGame(value: number | 'cricket') {
-		setup.game = value === 'cricket' ? 'cricket' : 'x01';
-		if (value !== 'cricket') setup.start = value;
+	const ADVANCE_HELP = {
+		one: 'Hit 1 to 20 in order. Any part of the number counts, and moves you on by one.',
+		multiplier: 'Hit 1 to 20 in order. A double moves you on by two numbers, a treble by three.',
+		doubles: 'Hit 1 to 20 in order, with doubles only.'
+	};
+
+	function pickGame(value: number | 'cricket' | 'atc') {
+		if (typeof value === 'number') {
+			setup.game = 'x01';
+			setup.start = value;
+		} else setup.game = value;
 	}
 
 	function position(id: number): number {
@@ -419,9 +430,10 @@
 						{ value: 301, label: '301' },
 						{ value: 501, label: '501' },
 						{ value: 701, label: '701' },
-						{ value: 'cricket', label: 'Cricket' }
+						{ value: 'cricket', label: 'Cricket' },
+						{ value: 'atc', label: 'Clock' }
 					]}
-					bind:value={() => (setup.game === 'cricket' ? 'cricket' : setup.start), pickGame}
+					bind:value={() => (setup.game === 'x01' ? setup.start : setup.game), pickGame}
 				/>
 
 				<div class="group">
@@ -471,6 +483,27 @@
 							bind:value={setup.scoring}
 						/>
 						<p class="scoring-help">{SCORING_HELP[setup.scoring]}</p>
+					</div>
+				{:else if setup.game === 'atc'}
+					<div>
+						<Segmented
+							legend="What counts"
+							name="advance"
+							options={[
+								{ value: 'one', label: 'Any hit' },
+								{ value: 'multiplier', label: 'Skip ahead' },
+								{ value: 'doubles', label: 'Doubles' }
+							]}
+							bind:value={setup.advance}
+						/>
+						<p class="scoring-help">{ADVANCE_HELP[setup.advance]}</p>
+					</div>
+					<div class="group">
+						<label class="switch">
+							<input type="checkbox" role="switch" bind:checked={setup.bull} />
+							<span class="track" aria-hidden="true"><span class="thumb"></span></span>
+							<span class="sw-text">Finish on the bull</span>
+						</label>
 					</div>
 				{:else}
 					<Segmented

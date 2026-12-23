@@ -7,14 +7,17 @@
 	import type { components } from '#lib/api/schema.d.ts';
 	import { href } from '#lib/base.ts';
 	import HitMap from '#lib/components/HitMap.svelte';
+	import NumberRates from '#lib/components/NumberRates.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import { plainDate } from '#lib/matchview.ts';
 	import { session, type Player } from '#lib/session.svelte.ts';
 	import {
 		GAMES,
+		GAME_NAMES,
 		METRICS,
 		PERIODS,
+		atcSheet,
 		chartData,
 		cricketSheet,
 		fmtAvg,
@@ -65,7 +68,8 @@
 		avg: fmtAvg,
 		first9: fmtAvg,
 		checkoutPct: fmtPct,
-		mpr: fmtMpr
+		mpr: fmtMpr,
+		hitRate: fmtPct
 	};
 	const metricLabel = $derived(
 		METRICS[game].find((m) => m.value === trend?.metric)?.label ?? 'Average'
@@ -110,6 +114,10 @@
 			const { data } = await api.GET('/api/v1/stats/players/{player_id}/cricket', { params });
 			return data ? cricketSheet(data) : null;
 		}
+		if (of === 'atc') {
+			const { data } = await api.GET('/api/v1/stats/players/{player_id}/atc', { params });
+			return data ? atcSheet(data) : null;
+		}
 		const { data } = await api.GET('/api/v1/stats/players/{player_id}', { params });
 		return data ? x01Sheet(data) : null;
 	}
@@ -145,8 +153,10 @@
 	let loadHits = 0;
 	$effect(() => {
 		const id = playerId;
-		if (id === null) return;
-		const query = { leagueId: leagueId ?? undefined, from: periodFrom(period), mode: game };
+		const mode = game;
+		// Around the Clock has a hit rate per number instead.
+		if (id === null || mode === 'atc') return;
+		const query = { leagueId: leagueId ?? undefined, from: periodFrom(period), mode };
 		const mine = ++loadHits;
 		api
 			.GET('/api/v1/stats/players/{player_id}/hits', {
@@ -285,7 +295,12 @@
 				{/if}
 			</section>
 
-			{#if hits}
+			{#if sheet.game === 'atc'}
+				<section aria-labelledby="numbers">
+					<h2 id="numbers">Hit rate per number</h2>
+					<NumberRates numbers={sheet.numbers} />
+				</section>
+			{:else if hits}
 				<section aria-labelledby="hits">
 					<h2 id="hits">Where the darts land</h2>
 					{#if hits.some((h) => h.segment > 0)}
@@ -336,7 +351,7 @@
 				{#if h2h && opponent && player}
 					{#if h2h.matches === 0}
 						<p class="muted">
-							No finished {sheet.game === 'cricket' ? 'Cricket' : 'X01'} matches between {player.displayName}
+							No finished {GAME_NAMES[sheet.game]} matches between {player.displayName}
 							and {opponent.displayName} yet.
 						</p>
 					{:else}

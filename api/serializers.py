@@ -2,7 +2,7 @@ from avatar.models import Avatar
 from django.db.models import Prefetch
 
 from api.schemas import (
-    CricketMatchConfig, Dart, LeagueOut, LegOut, MatchConfig, MatchLeagueOut, MatchOut, MatchPlayerOut,
+    AtcMatchConfig, CricketMatchConfig, Dart, LeagueOut, LegOut, MatchConfig, MatchLeagueOut, MatchOut, MatchPlayerOut,
     MatchSummaryOut, MeOut, PlayerOut, TurnOut,
 )
 from games import services
@@ -82,6 +82,10 @@ def detail_queryset(queryset=None):
 
 def config_out(match):
     config = services.config_of(match)
+    if match.mode == Match.Mode.ATC:
+        return AtcMatchConfig(
+            advance=config.advance, bull=config.bull, legsToWin=config.legs_to_win, setsToWin=config.sets_to_win,
+        )
     if match.mode == Match.Mode.CRICKET:
         return CricketMatchConfig(
             scoring=config.scoring, legsToWin=config.legs_to_win, setsToWin=config.sets_to_win,

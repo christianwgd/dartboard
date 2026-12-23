@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	atcSheet,
 	axisDates,
 	chartData,
 	cricketSheet,
@@ -174,6 +175,22 @@ describe('the sheet of a game', () => {
 		});
 		expect(value(sheet.detail, 'Best leg')).toBe('15 darts');
 		expect(sheet.average(60.62)).toBe('60.6');
+	});
+
+	it('shows hit rates in Around the Clock', () => {
+		const numbers = [{ number: 1, darts: 4, hits: 2 }];
+		const sheet = atcSheet({
+			...base,
+			hitRate: 43.5,
+			bestLeg: 48,
+			bestTurn: 9,
+			perfectTurns: 2,
+			hits: 87,
+			numbers
+		});
+		expect(sheet.headline.map((f) => f.value)).toEqual(['43.5%', '+9', '48', '75%']);
+		expect(sheet.numbers).toEqual(numbers);
+		expect(sheet.average(50)).toBe('50%');
 	});
 
 	it('knows the games of the address, and X01 otherwise', () => {

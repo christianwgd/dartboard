@@ -11,10 +11,10 @@ from ninja.security import django_auth
 
 import dartboard
 from api.schemas import (
-    CricketMatchConfig, CricketStatsOut, CsrfOut, ErrorOut, FieldHitsOut, HeadToHeadOut, HeadToHeadSideOut,
-    LeagueOut, LoginIn, MatchConflictOut, MatchCreateIn, MatchOut,
-    MatchSummaryOut, MeOut, PlayerOut, PlayerPatchIn, PlayerStatsOut, StatsFilter, TrendPointOut, TurnIn,
-    WatchDartsIn, WatchLinkOut, WatchOut,
+    AtcMatchConfig, AtcNumberOut, AtcStatsOut, CricketMatchConfig, CricketStatsOut, CsrfOut, ErrorOut,
+    FieldHitsOut, HeadToHeadOut, HeadToHeadSideOut, LeagueOut, LoginIn, MatchConfig, MatchConflictOut,
+    MatchCreateIn, MatchOut, MatchSummaryOut, MeOut, PlayerOut, PlayerPatchIn, PlayerStatsOut, StatsFilter,
+    TrendPointOut, TurnIn, WatchDartsIn, WatchLinkOut, WatchOut,
 )
 from api.serializers import (
     avatar_urls, display_name, detail_queryset, league_out, match_out, match_summaries_out, me_out, player_out,
@@ -22,7 +22,7 @@ from api.serializers import (
 )
 from api import people
 from api.people import ensure_player
-from games import cricket, services, stats, turnstats, watch, x01
+from games import atc, cricket, services, stats, turnstats, watch, x01
 from games.models import Match
 from player.models import League, Player
 
@@ -156,16 +156,23 @@ def _match_response(match_id):
     return match_out(detail_queryset().get(pk=match_id))
 
 
+MATCH_RULES = {Match.Mode.X01: MatchConfig, Match.Mode.CRICKET: CricketMatchConfig, Match.Mode.ATC: AtcMatchConfig}
+
+
 @api.post(
     '/matches', response={201: MatchOut, 400: ErrorOut, 401: ErrorOut, 403: ErrorOut},
     tags=['matches'], operation_id='matches_create',
 )
 def create_match(request, payload: MatchCreateIn):
     rules = payload.config
-    if isinstance(rules, CricketMatchConfig) != (payload.mode == Match.Mode.CRICKET):
+    if not isinstance(rules, MATCH_RULES[payload.mode]):
         return Status(400, ErrorOut(detail='These rules belong to another game.'))
     if payload.mode == Match.Mode.CRICKET:
         config = cricket.CricketConfig(rules.scoring, rules.legsToWin, rules.setsToWin)
+    elif payload.mode == Match.Mode.ATC:
+        config = atc.AtcConfig(
+            rules.advance, bull=rules.bull, legs_to_win=rules.legsToWin, sets_to_win=rules.setsToWin,
+        )
     else:
         config = x01.X01Config(rules.start, rules.inRule, rules.outRule, rules.legsToWin, rules.setsToWin)
     try:
@@ -393,22 +400,41 @@ def player_cricket_stats(request, player_id: int, filters: Query[StatsFilter]):
 
 
 @api.get(
+    '/stats/players/{player_id}/atc', response={200: AtcStatsOut, 401: ErrorOut, 404: ErrorOut},
+    tags=['stats'], operation_id='stats_player_atc',
+)
+def player_atc_stats(request, player_id: int, filters: Query[StatsFilter]):
+    """Around the Clock totals over finished matches, the hit rate per number, and the last 20 matches."""
+    _stats_player(player_id)
+    t = turnstats.atc_totals(player_id, filters.leagueId, filters.from_, filters.to)
+    return Status(200, AtcStatsOut(
+        playerId=player_id, matchesPlayed=t['matches_played'], matchesWon=t['matches_won'],
+        legsPlayed=t['legs_played'], legsWon=t['legs_won'], hitRate=t['hit_rate'], bestLeg=t['best_leg'],
+        bestTurn=t['best_turn'], perfectTurns=t['perfect_turns'], hits=t['hits'], darts=t['darts'],
+        numbers=[AtcNumberOut(**n) for n in t['numbers']], recent=_recent(t['recent']),
+    ))
+
+
+@api.get(
     '/stats/players/{player_id}/trend',
     response={200: list[TrendPointOut], 401: ErrorOut, 404: ErrorOut},
     tags=['stats'], operation_id='stats_player_trend',
 )
 def player_trend(
     request, player_id: int, filters: Query[StatsFilter],
-    metric: Literal['avg', 'first9', 'checkoutPct', 'mpr'] = 'avg', bucket: Literal['match', 'week', 'month'] = 'match',
+    metric: Literal['avg', 'first9', 'checkoutPct', 'mpr', 'hitRate'] = 'avg',
+    bucket: Literal['match', 'week', 'month'] = 'match',
 ):
     """One point per match, week or month, oldest first (at most the latest 200). `n` is the legs behind it.
 
-    `mpr` is about Cricket, the others about X01.
+    `mpr` is about Cricket, `hitRate` about Around the Clock, the others about X01.
     """
     _stats_player(player_id)
     period = (filters.leagueId, filters.from_, filters.to)
     if metric == 'mpr':
         points = turnstats.trend(Match.Mode.CRICKET, player_id, turnstats.marks_per_round, bucket, *period)
+    elif metric == 'hitRate':
+        points = turnstats.trend(Match.Mode.ATC, player_id, turnstats.hit_rate, bucket, *period)
     else:
         points = stats.trend(player_id, metric, bucket, *period)
     return Status(200, [TrendPointOut(**p) for p in points])
@@ -430,10 +456,10 @@ def player_hits(request, player_id: int, filters: Query[StatsFilter], mode: Lite
     '/stats/head-to-head', response={200: HeadToHeadOut, 400: ErrorOut, 401: ErrorOut, 404: ErrorOut},
     tags=['stats'], operation_id='stats_head_to_head',
 )
-def head_to_head(request, a: int, b: int, mode: Literal['x01', 'cricket'] = 'x01'):
+def head_to_head(request, a: int, b: int, mode: Literal['x01', 'cricket', 'atc'] = 'x01'):
     """Finished matches both players threw in: matches and legs won by each, and each one's average there.
 
-    In Cricket `avg` is marks per round.
+    In Cricket `avg` is marks per round, in Around the Clock the hit rate in percent.
     """
     if a == b:
         return Status(400, ErrorOut(detail='Pick two different players.'))
@@ -441,6 +467,8 @@ def head_to_head(request, a: int, b: int, mode: Literal['x01', 'cricket'] = 'x01
         return Status(404, ErrorOut(detail='Not Found'))
     if mode == Match.Mode.CRICKET:
         result = turnstats.head_to_head(mode, a, b, turnstats.marks_per_round)
+    elif mode == Match.Mode.ATC:
+        result = turnstats.head_to_head(mode, a, b, turnstats.hit_rate)
     else:
         result = stats.head_to_head(a, b)
 

@@ -50,6 +50,29 @@ describe('watching cricket', () => {
 	});
 });
 
+const CLOCK: Partial<MatchOut> = {
+	mode: 'atc',
+	config: { advance: 'one', bull: false, legsToWin: 2, setsToWin: null }
+};
+
+describe('watching around the clock', () => {
+	const run = (from: number, to: number): Dart[] =>
+		Array.from({ length: to - from + 1 }, (_, i) => ({ segment: from + i, multiplier: 1 }));
+	const MISS: Dart = { segment: 0, multiplier: 0 };
+	const missed = [MISS, MISS, MISS];
+	const almost = [1, 4, 7, 10, 13, 16].flatMap((n) => [run(n, n + 2), missed]);
+
+	it('shows how far everyone is, and the leg that was won', () => {
+		const before = scene(almost, run(19, 19), CLOCK);
+		expect(before.view.seats.map((s) => s.liveRemaining)).toEqual([1, 20]);
+		expect(before.view.turnMarks).toBe(1);
+		const won = scene([...almost, run(19, 20)], [], CLOCK);
+		expect(momentBetween(before, won)).toEqual({ kind: 'leg', seat: 0, checkout: null });
+		expect(won.stats[0]).toMatchObject({ average: 100, highestTurn: 3, bestLeg: 20, legsWon: 1 });
+		expect(won.stats[1]).toMatchObject({ average: 0, bestLeg: null, last: { scored: 0 } });
+	});
+});
+
 describe('what watchers see', () => {
 	it('counts the darts of the open turn', () => {
 		const s = scene([60], [T20]);

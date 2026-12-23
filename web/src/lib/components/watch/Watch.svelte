@@ -1,11 +1,13 @@
 <script lang="ts">
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
+	import AtcTable from '#lib/components/scoring/AtcTable.svelte';
 	import CricketTable from '#lib/components/scoring/CricketTable.svelte';
 	import Counter from '#lib/components/scoring/Counter.svelte';
 	import LastTurn from '#lib/components/scoring/LastTurn.svelte';
 	import Pips from '#lib/components/scoring/Pips.svelte';
 	import Starter from '#lib/components/scoring/Starter.svelte';
 	import { keepAwake, type Awake } from '#lib/awake.ts';
+	import { atcTarget, isAtc } from '#lib/engine/atc.ts';
 	import { isCricket } from '#lib/engine/cricket.ts';
 	import { dartLabel } from '#lib/engine/checkout.ts';
 	import { dartPoints } from '#lib/engine/x01.ts';
@@ -39,6 +41,14 @@
 	let bar = $derived(small ? 44 : 56);
 	let band = $derived(Math.max(small ? 60 : 84, Math.min(150, Math.round(h * 0.14))));
 	let cricket = $derived(match !== null && isCricket(match.config));
+	let atc = $derived(match !== null && isAtc(match.config));
+	// Where the player who is up has to aim, marked on the board.
+	let aim = $derived.by(() => {
+		if (!match || !view || !isAtc(match.config) || match.status !== 'live') return null;
+		const segment = atcTarget(match.config, view.seats[view.currentSeat].liveRemaining);
+		if (segment === null) return null;
+		return { segment, doubles: match.config.advance === 'doubles' };
+	});
 	let digits = $derived(match && 'start' in match.config ? String(match.config.start).length : 3);
 	let fit = $derived(layout(w, h - bar - band, seats, digits, scene !== null && knowsDarts(scene)));
 	let chip = $derived(Math.min(band * 0.6, w / (small ? 9 : 12)));
@@ -48,7 +58,7 @@
 	);
 	let turnTotal = $derived.by(() => {
 		if (!view) return 0;
-		if (cricket) return view.turnMarks;
+		if (cricket || atc) return view.turnMarks;
 		if (view.pendingResult?.isBust) return 'Bust';
 		return view.pending.reduce((sum, d) => sum + dartPoints(d), 0);
 	});
@@ -151,11 +161,13 @@
 		</header>
 
 		<main class="stage" class:across={w > h - bar - band}>
-			<div class="panels" class:table={cricket}>
+			<div class="panels" class:table={cricket || atc}>
 				{#if cricket}
 					<CricketTable {match} {view} stats={scene.stats} lively={before !== null} />
+				{:else if atc}
+					<AtcTable {match} {view} stats={scene.stats} />
 				{/if}
-				{#each cricket ? [] : match.players as player (player.seat)}
+				{#each cricket || atc ? [] : match.players as player (player.seat)}
 					{@const seat = view.seats[player.seat]}
 					{@const stats = scene.stats[player.seat]}
 					{@const up = match.status === 'live' && view.currentSeat === player.seat}
@@ -204,7 +216,7 @@
 			</div>
 			{#if fit.board > 0}
 				<div class="target">
-					<Board {hits} mood={moment?.kind === 'match' ? 'leg' : (moment?.kind ?? null)} />
+					<Board {hits} {aim} mood={moment?.kind === 'match' ? 'leg' : (moment?.kind ?? null)} />
 				</div>
 			{/if}
 			{#if match.status === 'done' && view.winner !== null && !moment}
@@ -226,7 +238,7 @@
 					{/each}
 				</ul>
 				<p class="sum score" aria-label="This turn">
-					{turnTotal}
+					{atc ? '+' : ''}{turnTotal}
 					{#if cricket}<small>{turnTotal === 1 ? 'mark' : 'marks'}</small>{/if}
 				</p>
 				{#if watcher.suggestion}

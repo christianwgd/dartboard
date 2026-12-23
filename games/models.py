@@ -18,7 +18,7 @@ class Match(models.Model):
     class Mode(models.TextChoices):
         X01 = 'x01', _('X01')
         CRICKET = 'cricket', _('Cricket')
-        # Room for more: 'atc' (Around the Clock).
+        ATC = 'atc', _('Around the Clock')
 
     class Status(models.TextChoices):
         LIVE = 'live', _('Live')
@@ -128,6 +128,9 @@ class Turn(models.Model):
 
     In Cricket ``total`` is the points scored, ``marks`` the marks that counted and ``is_checkout`` the turn that
     won the leg. There is no remaining score (always 0); the state of the leg follows from its darts.
+
+    In Around the Clock ``total`` is how many numbers the turn moved on, ``marks`` the darts that hit and
+    ``remaining_after`` how many numbers are left.
 
     The primary key is a UUID that the client supplies, so a retried upload is recognised as the same turn.
     The default only serves the admin and server-side code.

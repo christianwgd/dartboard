@@ -1,5 +1,6 @@
 /** Match setup state: who throws in which order, the rules, and what is remembered. */
 import type { GameMode, InRule, MatchConfig, OutRule } from '#lib/api/matches.ts';
+import type { Advance } from '#lib/engine/atc.ts';
 import type { Scoring } from '#lib/engine/cricket.ts';
 
 export const MAX_PLAYERS = 8;
@@ -13,6 +14,9 @@ export interface SetupState {
 	game: GameMode;
 	/** Cricket only. */
 	scoring: Scoring;
+	/** Around the Clock only. */
+	advance: Advance;
+	bull: boolean;
 	start: number;
 	legsToWin: number;
 	playSets: boolean;
@@ -39,6 +43,8 @@ export function defaultSetup(): SetupState {
 		order: [],
 		game: 'x01',
 		scoring: 'standard',
+		advance: 'one',
+		bull: true,
 		start: 501,
 		legsToWin: 2,
 		playSets: false,
@@ -140,6 +146,7 @@ export function toConfig(state: SetupState): MatchConfig {
 		setsToWin: state.playSets ? clamp(state.setsToWin, 1, MAX_SETS) : null
 	};
 	if (state.game === 'cricket') return { scoring: state.scoring, ...length };
+	if (state.game === 'atc') return { advance: state.advance, bull: state.bull, ...length };
 	return { start: state.start, inRule: state.inRule, outRule: state.outRule, ...length };
 }
 
@@ -185,10 +192,14 @@ export function restore(store: Store | undefined = safeStorage()): SetupState {
 		: [];
 	return {
 		order: order.filter((id, i) => order.indexOf(id) === i),
-		game: r.game === 'cricket' ? 'cricket' : 'x01',
+		game: r.game === 'cricket' || r.game === 'atc' ? r.game : 'x01',
 		scoring: ['standard', 'cutthroat', 'none'].includes(r.scoring as string)
 			? (r.scoring as Scoring)
 			: base.scoring,
+		advance: ['one', 'multiplier', 'doubles'].includes(r.advance as string)
+			? (r.advance as Advance)
+			: base.advance,
+		bull: r.bull !== false,
 		start: STARTS.includes(r.start as 301) ? (r.start as number) : base.start,
 		legsToWin: int(r.legsToWin, base.legsToWin, 1, MAX_LEGS),
 		playSets: r.playSets === true,

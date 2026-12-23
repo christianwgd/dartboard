@@ -3,7 +3,7 @@
 import type { MatchOut } from '#lib/api/matches.ts';
 import { watch, type WatchReply } from '#lib/api/watch.ts';
 import { isCricket, MAX_MARKS } from '#lib/engine/cricket.ts';
-import { replay, type MatchView } from '#lib/engine/match.ts';
+import { isX01, replay, type MatchView } from '#lib/engine/match.ts';
 import type { Dart } from '#lib/engine/x01.ts';
 import { matchStats, serverTurns, suggestFor, type SeatStats } from './model.ts';
 
@@ -84,7 +84,7 @@ export function momentBetween(before: Scene | null, after: Scene): Moment | null
 	const won = after.view.lastLegWinner;
 	if (won !== null) {
 		if (after.view.turnCount <= before.view.turnCount) return null;
-		const checkout = isCricket(after.match.config) ? null : before.view.seats[won].remaining;
+		const checkout = isX01(after.match.config) ? before.view.seats[won].remaining : null;
 		return { kind: after.view.matchFinished ? 'match' : 'leg', seat: won, checkout };
 	}
 	const a = latest(before);

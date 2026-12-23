@@ -6,6 +6,7 @@ import type { FavouriteDouble } from '#lib/engine/checkout.ts';
 import { api as defaultApi } from './default.ts';
 import type { Api } from './client.ts';
 import { errorText } from './client.ts';
+import type { AtcConfig } from '#lib/engine/atc.ts';
 import type { CricketConfig } from '#lib/engine/cricket.ts';
 
 export type OutRule = 'straight' | 'double' | 'master';
@@ -20,10 +21,10 @@ export interface X01Rules {
 	setsToWin: number | null;
 }
 
-export type GameMode = 'x01' | 'cricket';
+export type GameMode = 'x01' | 'cricket' | 'atc';
 
-/** Which of the two it is follows from the match's `mode`; `isCricket` tells them apart. */
-export type MatchConfig = X01Rules | CricketConfig;
+/** Which one it is follows from the match's `mode`; `isX01`, `isCricket` and `isAtc` tell them apart. */
+export type MatchConfig = X01Rules | CricketConfig | AtcConfig;
 
 export interface MatchPlayer {
 	favouriteDouble?: FavouriteDouble;
@@ -65,7 +66,7 @@ export interface TurnOut {
 	remainingAfter: number;
 	isBust: boolean;
 	isCheckout: boolean;
-	/** Cricket only. */
+	/** Cricket: marks that counted. Around the Clock: darts that hit. */
 	marks?: number | null;
 	dartsUsed: number;
 	/** Empty when the turn was entered as a total. */
