@@ -96,7 +96,7 @@
 				{#if showSets}<span class="sets">Sets {s.sets}</span>{/if}
 				<span class="meta num">
 					<span>Match avg {format(scorer.stats[player.seat]?.average ?? 0)}</span>
-					<span>Leg darts {s.darts}</span>
+					<span class="leg">Leg darts {s.darts}</span>
 				</span>
 				{#if scorer.stats[player.seat]?.last}
 					<LastTurn last={scorer.stats[player.seat].last!} />
@@ -301,7 +301,7 @@
 		opacity: 0.85;
 	}
 
-	/* Three or more opponents: tighter rows, and the average moves onto one line. */
+	/* Three or more opponents: tighter rows with only the average and the last total, so names fit. */
 	.crowd .others li {
 		min-height: var(--row-h-crowd);
 	}
@@ -312,7 +312,12 @@
 		white-space: nowrap;
 	}
 
+	.crowd .leg {
+		display: none;
+	}
+
 	.crowd .others {
+		--last-darts: none;
 		--last-dir: row-reverse;
 		--last-align: baseline;
 		--last-label: none;
@@ -335,6 +340,12 @@
 	.many .meta,
 	.many .sets {
 		display: none;
+	}
+
+	@media (max-width: 1100px) {
+		.many .others {
+			--last: none;
+		}
 	}
 
 	@media (max-width: 480px), (max-height: 500px) {
