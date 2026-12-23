@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.8.0](https://github.com/christianwgd/dartboard/compare/v1.7.0...v1.8.0) (2026-12-23)
+
+
+### 🎯 Features
+
+* **web:** Compare the hit maps of two players ([#97](https://github.com/christianwgd/dartboard/issues/97)) ([64827d7](https://github.com/christianwgd/dartboard/commit/64827d7a3e2f248b3b5f5aa4713de55b45b46a5f))
+* **web:** Open the app and carry on scoring without a connection ([#94](https://github.com/christianwgd/dartboard/issues/94)) ([bdf3204](https://github.com/christianwgd/dartboard/commit/bdf3204b12f9844d9694110e9f8258cef79e5b6a))
+
+
+### 🐛 Bug Fixes
+
+* **web:** Line up the player select with the other filters ([#95](https://github.com/christianwgd/dartboard/issues/95)) ([37544ed](https://github.com/christianwgd/dartboard/commit/37544eda7332ead5c0cd6d314112ba1534bb71d0))
+
 ## [1.7.0](https://github.com/christianwgd/dartboard/compare/v1.6.0...v1.7.0) (2026-12-23)
 
 
