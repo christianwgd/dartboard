@@ -1,5 +1,6 @@
 // Follows a match through its watch link: asks the server once a second and derives everything else
 // from the turns, with the same engine as the scoring screen.
+import type { Award } from '#lib/achievements.ts';
 import type { MatchOut } from '#lib/api/matches.ts';
 import { watch, type WatchReply } from '#lib/api/watch.ts';
 import { isCricket, MAX_MARKS } from '#lib/engine/cricket.ts';
@@ -11,6 +12,8 @@ const EVERY_MS = 1000;
 /** Nothing happens in a match that is over, except that a rematch may start. */
 const OVER_MS = 4000;
 const FLASH_MS = { bust: 1600, max: 1600, leg: 3200, match: 3600 };
+/** The winner and the figures come first. */
+const CEREMONY_AFTER_MS = 11_000;
 /** One lost answer is normal on Wi-Fi; only a second one in a row is worth a message. */
 const LOST_AFTER = 2;
 
@@ -101,6 +104,12 @@ export class Watcher {
 	before = $state.raw<Scene | null>(null);
 	moment = $state.raw<Moment | null>(null);
 	lost = $state(false);
+	/** What the match gave its players once it is over. */
+	awards = $state.raw<Award[]>([]);
+	/** True while they are handed out, which only happens to those who saw the match end. */
+	ceremony = $state(false);
+	/** They stay a secret until then. */
+	surprise = $state(false);
 
 	suggestion = $derived(
 		this.scene && this.scene.match.status === 'live'
@@ -116,6 +125,7 @@ export class Watcher {
 	#round = 0;
 	#timer: ReturnType<typeof setTimeout> | undefined;
 	#momentTimer: ReturnType<typeof setTimeout> | undefined;
+	#ceremonyTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(token: string, ask: Ask = watch) {
 		this.#token = token;
@@ -153,15 +163,26 @@ export class Watcher {
 		this.#timer = setTimeout(() => void this.#look(round), over || this.lost ? OVER_MS : EVERY_MS);
 	}
 
+	endCeremony() {
+		this.ceremony = this.surprise = false;
+	}
+
 	#show(reply: Extract<WatchReply, { status: 'new' }>) {
 		const scene = sceneOf(reply.match, reply.darts);
 		const moment = momentBetween(this.scene, scene);
 		this.#version = reply.version;
 		this.before = this.scene;
 		this.scene = scene;
+		this.awards = reply.awards;
 		this.status = 'ready';
 		clearTimeout(this.#momentTimer);
 		this.moment = moment;
+		clearTimeout(this.#ceremonyTimer);
+		this.ceremony = false;
+		this.surprise = moment?.kind === 'match' && reply.awards.length > 0;
+		if (this.surprise) {
+			this.#ceremonyTimer = setTimeout(() => (this.ceremony = true), CEREMONY_AFTER_MS);
+		}
 		if (moment) {
 			this.#momentTimer = setTimeout(() => (this.moment = null), FLASH_MS[moment.kind]);
 		}

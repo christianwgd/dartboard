@@ -1,6 +1,123 @@
 {
   "components": {
     "schemas": {
+      "AchievementHolderOut": {
+        "properties": {
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "playerId": {
+            "title": "Playerid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "playerId",
+          "level"
+        ],
+        "title": "AchievementHolderOut",
+        "type": "object"
+      },
+      "AchievementOut": {
+        "description": "An achievement and how far one player is with it.",
+        "properties": {
+          "earned": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Earned",
+            "type": "array"
+          },
+          "glyph": {
+            "title": "Glyph",
+            "type": "string"
+          },
+          "goals": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Goals",
+            "type": "array"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/AchievementHolderOut"
+            },
+            "title": "Holders",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "count",
+              "best",
+              "least"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "matchId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matchid"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Texts",
+            "type": "array"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "glyph",
+          "group",
+          "kind",
+          "goals",
+          "texts",
+          "level",
+          "earned",
+          "holders"
+        ],
+        "title": "AchievementOut",
+        "type": "object"
+      },
       "AtcMatchConfig": {
         "description": "Around the Clock: what a hit is worth, and whether the bull comes after 20.",
         "properties": {
@@ -160,6 +277,87 @@
           "recent"
         ],
         "title": "AtcStatsOut",
+        "type": "object"
+      },
+      "AwardOut": {
+        "description": "A level of an achievement that a player reached in a match.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "glyph": {
+            "title": "Glyph",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "holders": {
+            "title": "Holders",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "levels": {
+            "title": "Levels",
+            "type": "integer"
+          },
+          "matchId": {
+            "title": "Matchid",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "playerId": {
+            "title": "Playerid",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerId",
+          "displayName",
+          "key",
+          "name",
+          "glyph",
+          "group",
+          "text",
+          "level",
+          "levels",
+          "holders",
+          "at",
+          "matchId"
+        ],
+        "title": "AwardOut",
         "type": "object"
       },
       "CricketMatchConfig": {
@@ -1917,6 +2115,13 @@
       },
       "WatchOut": {
         "properties": {
+          "awards": {
+            "items": {
+              "$ref": "#/components/schemas/AwardOut"
+            },
+            "title": "Awards",
+            "type": "array"
+          },
           "darts": {
             "items": {
               "$ref": "#/components/schemas/Dart"
@@ -1935,7 +2140,8 @@
         "required": [
           "version",
           "match",
-          "darts"
+          "darts",
+          "awards"
         ],
         "title": "WatchOut",
         "type": "object"
@@ -1956,6 +2162,121 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/achievements/latest": {
+      "get": {
+        "description": "The newest achievements of everyone, one per player and match.",
+        "operationId": "achievements_latest",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AwardOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Latest Achievements",
+        "tags": [
+          "achievements"
+        ]
+      }
+    },
+    "/api/v1/achievements/players/{player_id}": {
+      "get": {
+        "description": "Every achievement, how far the player is with it and who has it.",
+        "operationId": "achievements_of_player",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "title": "Player Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AchievementOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Player Achievements",
+        "tags": [
+          "achievements"
+        ]
+      }
+    },
     "/api/v1/auth/csrf": {
       "get": {
         "description": "Sets the csrftoken cookie and returns the token for the X-CSRFToken header.",
@@ -2748,6 +3069,68 @@
         "summary": "Abort Match",
         "tags": [
           "matches"
+        ]
+      }
+    },
+    "/api/v1/matches/{match_id}/achievements": {
+      "get": {
+        "description": "What the players of a finished match reached in it, the rarest first. Empty while it is live.",
+        "operationId": "achievements_of_match",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "required": true,
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AwardOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Match Achievements",
+        "tags": [
+          "achievements"
         ]
       }
     },

@@ -156,10 +156,51 @@ class WatchDartsIn(Schema):
     darts: list[Dart] = Field(..., max_length=3)
 
 
+class AwardOut(Schema):
+    """A level of an achievement that a player reached in a match."""
+
+    playerId: int
+    displayName: str
+    avatarUrl: Optional[str] = None
+    key: str
+    name: str
+    glyph: str
+    group: str
+    text: str  # what the player did for it
+    level: int  # 1 is the first
+    levels: int
+    holders: int  # players who have the achievement, at any level
+    at: datetime
+    matchId: int
+
+
+class AchievementHolderOut(Schema):
+    playerId: int
+    level: int
+
+
+class AchievementOut(Schema):
+    """An achievement and how far one player is with it."""
+
+    key: str
+    name: str
+    glyph: str
+    group: str
+    kind: Literal['count', 'best', 'least']  # adds up, highest value, lowest value
+    goals: list[float]
+    texts: list[str]  # the goal of each level in words
+    level: int  # 0 while nothing is reached
+    value: Optional[float] = None  # what the next goal is compared with
+    earned: list[datetime]  # when each level was reached
+    matchId: Optional[int] = None  # the match of the latest level
+    holders: list[AchievementHolderOut]  # everyone who has it, the highest level first
+
+
 class WatchOut(Schema):
     version: str
     match: MatchOut
     darts: list[Dart]
+    awards: list[AwardOut]  # what a finished match gave its players
 
 
 class TurnIn(Schema):

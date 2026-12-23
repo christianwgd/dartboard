@@ -215,7 +215,12 @@
 </svelte:head>
 
 <div class="page">
-	<h1>Stats</h1>
+	<div class="title">
+		<h1>Stats</h1>
+		{#if playerId !== null}
+			<a class="btn" href={href(`/achievements?player=${playerId}`)}>Achievements</a>
+		{/if}
+	</div>
 
 	{#if failed}
 		<Notice title="Could not load the numbers">
@@ -424,6 +429,20 @@
 </div>
 
 <style>
+	.title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: var(--space-3) var(--space-4);
+		margin-bottom: var(--space-5);
+	}
+
+	h1 {
+		font-size: clamp(2.25rem, 5vw, 3.25rem);
+		letter-spacing: -0.02em;
+	}
+
 	.controls {
 		display: flex;
 		flex-wrap: wrap;

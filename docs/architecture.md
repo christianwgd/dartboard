@@ -54,3 +54,6 @@ How Dartboard is built, for anyone who wants to work on it. How to run it from s
   statistics are aggregates over
   the turns, which store their marks.
 - Matches from before per-dart entry are marked as score-only in the UI.
+- Achievements are not stored. `games/achievements.py` goes through all finished matches in order and notes which match
+  first reached each goal, so new ones apply to old matches and an undo takes them back. The result is kept in memory
+  until another match is finished, undone or deleted.

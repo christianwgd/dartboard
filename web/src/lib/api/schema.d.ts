@@ -1,4 +1,44 @@
 export interface paths {
+    "/api/v1/achievements/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest Achievements
+         * @description The newest achievements of everyone, one per player and match.
+         */
+        get: operations["achievements_latest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/achievements/players/{player_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Player Achievements
+         * @description Every achievement, how far the player is with it and who has it.
+         */
+        get: operations["achievements_of_player"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -152,6 +192,26 @@ export interface paths {
         put?: never;
         /** Abort Match */
         post: operations["matches_abort"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/{match_id}/achievements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Match Achievements
+         * @description What the players of a finished match reached in it, the rarest first. Empty while it is live.
+         */
+        get: operations["achievements_of_match"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -597,6 +657,46 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AchievementHolderOut */
+        AchievementHolderOut: {
+            /** Level */
+            level: number;
+            /** Playerid */
+            playerId: number;
+        };
+        /**
+         * AchievementOut
+         * @description An achievement and how far one player is with it.
+         */
+        AchievementOut: {
+            /** Earned */
+            earned: string[];
+            /** Glyph */
+            glyph: string;
+            /** Goals */
+            goals: number[];
+            /** Group */
+            group: string;
+            /** Holders */
+            holders: components["schemas"]["AchievementHolderOut"][];
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "count" | "best" | "least";
+            /** Level */
+            level: number;
+            /** Matchid */
+            matchId?: number | null;
+            /** Name */
+            name: string;
+            /** Texts */
+            texts: string[];
+            /** Value */
+            value?: number | null;
+        };
         /**
          * AtcMatchConfig
          * @description Around the Clock: what a hit is worth, and whether the bull comes after 20.
@@ -657,6 +757,41 @@ export interface components {
             playerId: number;
             /** Recent */
             recent: components["schemas"]["RecentMatchOut"][];
+        };
+        /**
+         * AwardOut
+         * @description A level of an achievement that a player reached in a match.
+         */
+        AwardOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /** Displayname */
+            displayName: string;
+            /** Glyph */
+            glyph: string;
+            /** Group */
+            group: string;
+            /** Holders */
+            holders: number;
+            /** Key */
+            key: string;
+            /** Level */
+            level: number;
+            /** Levels */
+            levels: number;
+            /** Matchid */
+            matchId: number;
+            /** Name */
+            name: string;
+            /** Playerid */
+            playerId: number;
+            /** Text */
+            text: string;
         };
         /** CricketMatchConfig */
         CricketMatchConfig: {
@@ -1196,6 +1331,8 @@ export interface components {
         };
         /** WatchOut */
         WatchOut: {
+            /** Awards */
+            awards: components["schemas"]["AwardOut"][];
             /** Darts */
             darts: components["schemas"]["Dart"][];
             match: components["schemas"]["MatchOut"];
@@ -1211,6 +1348,77 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    achievements_latest: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwardOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    achievements_of_player: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AchievementOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     auth_csrf: {
         parameters: {
             query?: never;
@@ -1756,6 +1964,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MatchConflictOut"];
+                };
+            };
+        };
+    };
+    achievements_of_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwardOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

@@ -11,18 +11,19 @@ from ninja.security import django_auth
 
 import dartboard
 from api.schemas import (
-    AtcMatchConfig, AtcNumberOut, AtcStatsOut, CricketMatchConfig, CricketStatsOut, CsrfOut, ErrorOut,
+    AchievementOut, AtcMatchConfig, AtcNumberOut, AtcStatsOut, AwardOut, CricketMatchConfig, CricketStatsOut, CsrfOut,
+    ErrorOut,
     FieldHitsOut, HeadToHeadOut, HeadToHeadSideOut, LeagueOut, LoginIn, MatchConfig, MatchConflictOut,
     MatchCreateIn, MatchOut, MatchSummaryOut, MeOut, PlayerOut, PlayerPatchIn, PlayerStatsOut, StatsFilter,
     TrendPointOut, TurnIn, WatchDartsIn, WatchLinkOut, WatchOut,
 )
 from api.serializers import (
-    avatar_urls, display_name, detail_queryset, league_out, match_out, match_summaries_out, me_out, player_out,
-    summary_queryset,
+    achievements_out, avatar_urls, awards_out, display_name, detail_queryset, league_out, match_out,
+    match_summaries_out, me_out, player_out, summary_queryset,
 )
 from api import people
 from api.people import ensure_player
-from games import atc, cricket, services, stats, turnstats, watch, x01
+from games import achievements, atc, cricket, services, stats, turnstats, watch, x01
 from games.models import Match
 from player.models import League, Player
 
@@ -263,6 +264,44 @@ def abort_match(request, match_id: int):
     return Status(200, _match_response(match_id))
 
 
+# Achievements
+
+def _awards_of(match_id, status):
+    if status != Match.Status.DONE:
+        return []
+    results = achievements.results()
+    return awards_out(results, results.of_match(match_id))
+
+
+@api.get(
+    '/matches/{match_id}/achievements', response={200: list[AwardOut], 401: ErrorOut, 404: ErrorOut},
+    tags=['achievements'], operation_id='achievements_of_match',
+)
+def match_achievements(request, match_id: int):
+    """What the players of a finished match reached in it, the rarest first. Empty while it is live."""
+    return Status(200, _awards_of(match_id, get_object_or_404(Match, pk=match_id).status))
+
+
+@api.get(
+    '/achievements/latest', response={200: list[AwardOut], 401: ErrorOut},
+    tags=['achievements'], operation_id='achievements_latest',
+)
+def latest_achievements(request, limit: int = 6):
+    """The newest achievements of everyone, one per player and match."""
+    results = achievements.results()
+    return Status(200, awards_out(results, results.latest(max(1, min(limit, 50)))))
+
+
+@api.get(
+    '/achievements/players/{player_id}', response={200: list[AchievementOut], 401: ErrorOut, 404: ErrorOut},
+    tags=['achievements'], operation_id='achievements_of_player',
+)
+def player_achievements(request, player_id: int):
+    """Every achievement, how far the player is with it and who has it."""
+    player = get_object_or_404(Player, pk=player_id)
+    return Status(200, achievements_out(achievements.results(), player.pk))
+
+
 # Watching
 
 NOT_YOURS = ErrorOut(detail='Only the players of this match can share it.')
@@ -345,7 +384,9 @@ def watch_match(request, response: HttpResponse, token: str, since: str = ''):
         return Status(204, None)
     match = _match_response(link.match_id)
     match.createdById = None
-    return Status(200, WatchOut(version=version, match=match, darts=watch.open_darts(link)))
+    return Status(200, WatchOut(
+        version=version, match=match, darts=watch.open_darts(link), awards=_awards_of(link.match_id, match.status),
+    ))
 
 
 # Statistics

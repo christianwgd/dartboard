@@ -1,8 +1,14 @@
 <script lang="ts">
+	import type { Award } from '#lib/achievements.ts';
+	import { matchAwards } from '#lib/api/achievements.ts';
+	import AwardRow from '#lib/components/AwardRow.svelte';
+	import Ceremony from '#lib/components/Ceremony.svelte';
 	import type { Scorer } from '#lib/scoring/scorer.svelte.ts';
 	import DeleteMatch from './DeleteMatch.svelte';
 	import MatchTable from './MatchTable.svelte';
 	import UndoIcon from './UndoIcon.svelte';
+
+	const CHEER_MS = 1600;
 
 	let {
 		scorer,
@@ -21,6 +27,29 @@
 	let setsPlayed = $derived(match.config.setsToWin !== null);
 	let busy = $state(false);
 	let first = $state(0);
+	let awards = $state.raw<Award[]>([]);
+	/** Handed out one by one first, and only then listed. */
+	let surprise = $state(false);
+	let celebrating = $state(false);
+
+	// The server hands them out once it has the last turn; without a connection that is later.
+	$effect(() => {
+		if (scorer.demo || scorer.sync !== 'saved') return;
+		const fresh = scorer.touched;
+		let gone = false;
+		let timer: ReturnType<typeof setTimeout>;
+		void matchAwards(scorer.matchId).then((data) => {
+			if (gone || !data) return;
+			surprise = fresh && data.length > 0;
+			awards = data;
+			// The winner has the screen for a moment first.
+			if (surprise) timer = setTimeout(() => (celebrating = true), CHEER_MS);
+		});
+		return () => {
+			gone = true;
+			clearTimeout(timer);
+		};
+	});
 	// The winner leads the score line, then the rest in seat order.
 	let order = $derived([
 		winner,
@@ -68,10 +97,25 @@
 			<UndoIcon />Undo
 		</button>
 	</div>
+	{#if awards.length > 0 && !surprise}
+		<div class="awards">
+			<h3>New achievements</h3>
+			<AwardRow {awards} names={match.players.length > 1} />
+		</div>
+	{/if}
 	<div class="remove"><DeleteMatch {scorer} /></div>
 </section>
 
+{#if celebrating && !busy}
+	<Ceremony {awards} onclose={() => (celebrating = surprise = false)} />
+{/if}
+
 <style>
+	h3 {
+		margin-bottom: var(--space-2);
+		font-size: 1.25rem;
+	}
+
 	.summary {
 		display: flex;
 		flex-direction: column;

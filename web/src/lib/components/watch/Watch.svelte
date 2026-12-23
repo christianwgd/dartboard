@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Ceremony from '#lib/components/Ceremony.svelte';
+	import Medal from '#lib/components/Medal.svelte';
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
 	import AtcTable from '#lib/components/scoring/AtcTable.svelte';
 	import CricketTable from '#lib/components/scoring/CricketTable.svelte';
@@ -226,7 +228,24 @@
 
 		<footer class="band">
 			{#if match.status === 'done'}
-				<p class="hint">A rematch shows up here by itself.</p>
+				{#if watcher.awards.length > 0 && !watcher.surprise}
+					<ul class="awards" aria-label="New achievements">
+						{#each watcher.awards as award (`${award.playerId}-${award.key}`)}
+							<li>
+								<Medal
+									glyph={award.glyph}
+									group={award.group}
+									level={award.level}
+									levels={award.levels}
+									size="calc(var(--band) * 0.62)"
+								/>
+								<span><b>{award.displayName}</b>{award.name}</span>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="hint">A rematch shows up here by itself.</p>
+				{/if}
 			{:else if match.status === 'aborted'}
 				<p class="end score">Ended early</p>
 			{:else}
@@ -250,6 +269,15 @@
 			{/if}
 		</footer>
 	</div>
+	{#if watcher.ceremony}
+		<Ceremony
+			awards={watcher.awards}
+			most={6}
+			hold={5200}
+			hands={false}
+			onclose={() => watcher.endCeremony()}
+		/>
+	{/if}
 {:else if watcher.lost}
 	<main class="state">
 		<h1>No connection</h1>
@@ -369,6 +397,39 @@
 
 	.panels.table {
 		display: flex;
+	}
+
+	.awards {
+		display: flex;
+		flex-wrap: wrap;
+		align-content: flex-start;
+		gap: 0 calc(var(--band) * 0.3);
+		flex: 1 1 0;
+		min-width: 0;
+		height: 100%;
+		margin: 0;
+		padding: 0;
+		overflow: hidden;
+		list-style: none;
+	}
+
+	.awards li {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--band) * 0.12);
+		height: 100%;
+	}
+
+	.awards span {
+		display: flex;
+		flex-direction: column;
+		font-size: max(13px, calc(var(--band) * 0.18));
+		line-height: 1.25;
+		white-space: nowrap;
+	}
+
+	.awards b {
+		color: var(--brass);
 	}
 
 	.sum small {

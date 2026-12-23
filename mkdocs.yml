@@ -68,6 +68,7 @@ nav:
       - Game rules: rules.md
       - Watching a match: watching.md
       - Statistics: statistics.md
+      - Achievements: achievements.md
       - Reverse proxy & HTTPS: reverse-proxy.md
       - Backup & upgrades: operations.md
   - Development:

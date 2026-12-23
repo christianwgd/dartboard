@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import type { Award } from '#lib/achievements.ts';
+	import { latestAwards } from '#lib/api/achievements.ts';
 	import { canWatchMatch, listMatches, type MatchSummary } from '#lib/api/matches.ts';
 	import { href } from '#lib/base.ts';
+	import AwardRow from '#lib/components/AwardRow.svelte';
 	import MatchRow from '#lib/components/MatchRow.svelte';
 	import WatchButton from '#lib/components/WatchButton.svelte';
 	import { lines } from '#lib/matchview.ts';
@@ -15,9 +18,11 @@
 	let running = $state<MatchSummary[]>([]);
 	let recent = $state<MatchSummary[] | null>(null);
 	let failure = $state<string | null>(null);
+	let awards = $state.raw<Award[]>([]);
 
 	async function load() {
 		failure = null;
+		void latestAwards(6).then((data) => (awards = data ?? []));
 		const meId = session.user?.player?.id;
 		const [liveResult, recentResult, runningResult] = await Promise.all([
 			meId === undefined
@@ -87,6 +92,14 @@
 					</li>
 				{/each}
 			</ul>
+		</section>
+	{/if}
+
+	{#if awards.length > 0}
+		<section aria-labelledby="awards">
+			<h2 id="awards">Latest achievements</h2>
+			<div class="awards"><AwardRow {awards} /></div>
+			<a class="btn all" href={href('/achievements')}>All achievements</a>
 		</section>
 	{/if}
 
@@ -184,6 +197,13 @@
 
 	section + section {
 		margin-top: var(--space-6);
+	}
+
+	/* On a phone three are enough, so the matches stay in reach. */
+	@media (max-width: 600px) {
+		.awards :global(li:nth-child(n + 4)) {
+			display: none;
+		}
 	}
 
 	.all {

@@ -40,6 +40,7 @@ docker compose up -d
 
 - **X01 matches** — 501/301, first-to-N legs, straight / double / master out
 - **Cricket** — standard, cutthroat or no points, every dart one tap
+- **Achievements** — medals for every player, handed out with a flourish when a match ends
 - **Around the Clock** — 1 to 20 and the bull, with any hit, skipping ahead or doubles only
 - **Players & leagues** with per-league managers
 - **Every turn stored** for long-term statistics

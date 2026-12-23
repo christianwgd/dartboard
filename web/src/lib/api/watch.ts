@@ -1,4 +1,5 @@
 /** Sharing a match with a watch link, and following one through it. */
+import type { Award } from '#lib/achievements.ts';
 import { api as defaultApi } from './default.ts';
 import type { Api } from './client.ts';
 import type { Dart, MatchDetail } from './matches.ts';
@@ -59,7 +60,7 @@ export async function sendDarts(
 }
 
 export type WatchReply =
-	| { status: 'new'; version: string; match: MatchDetail; darts: Dart[] }
+	| { status: 'new'; version: string; match: MatchDetail; darts: Dart[]; awards: Award[] }
 	| { status: 'same' }
 	| { status: 'gone' }
 	| { status: 'offline' };
@@ -80,7 +81,8 @@ export async function watch(
 			status: 'new',
 			version: data.version,
 			match: data.match as MatchDetail,
-			darts: data.darts
+			darts: data.darts,
+			awards: data.awards
 		};
 	} catch {
 		return { status: 'offline' };

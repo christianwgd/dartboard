@@ -2,11 +2,13 @@ from avatar.models import Avatar
 from django.db.models import Prefetch
 
 from api.schemas import (
-    AtcMatchConfig, CricketMatchConfig, Dart, LeagueOut, LegOut, MatchConfig, MatchLeagueOut, MatchOut, MatchPlayerOut,
-    MatchSummaryOut, MeOut, PlayerOut, TurnOut,
+    AchievementHolderOut, AchievementOut, AtcMatchConfig, AwardOut, CricketMatchConfig, Dart, LeagueOut, LegOut,
+    MatchConfig, MatchLeagueOut, MatchOut, MatchPlayerOut, MatchSummaryOut, MeOut, PlayerOut, TurnOut,
 )
 from games import services
+from games.achievements import MEDALS
 from games.models import Leg, Match, MatchPlayer, Turn
+from player.models import Player
 
 
 def avatar_urls(users):
@@ -49,6 +51,38 @@ def me_out(user):
         isStaff=user.is_staff,
         player=player_out(player) if player else None,
     )
+
+
+def awards_out(results, awards):
+    players = Player.objects.select_related('user').in_bulk({a.player_id for a in awards})
+    urls = avatar_urls(p.user for p in players.values())
+    return [AwardOut(
+        playerId=a.player_id, displayName=display_name(players[a.player_id]),
+        avatarUrl=urls.get(players[a.player_id].user_id),
+        key=a.medal.key, name=a.medal.name, glyph=a.medal.glyph, group=a.medal.group,
+        text=a.medal.text(a.medal.goals[a.level - 1]),
+        level=a.level, levels=len(a.medal.goals), holders=results.holders[a.medal.key], at=a.at, matchId=a.match_id,
+    ) for a in awards if a.player_id in players]
+
+
+def achievements_out(results, player_id):
+    mine = results.of_player(player_id)
+    out = []
+    for medal in MEDALS:
+        standing = mine.get(medal.key)
+        earned = standing.earned if standing else []
+        holders = [
+            AchievementHolderOut(playerId=pk, level=len(all_of[medal.key].earned))
+            for pk, all_of in results.standings.items() if all_of[medal.key].earned
+        ]
+        out.append(AchievementOut(
+            key=medal.key, name=medal.name, glyph=medal.glyph, group=medal.group, kind=medal.kind,
+            goals=list(medal.goals), texts=[medal.text(goal) for goal in medal.goals],
+            level=len(earned), value=standing.value if standing else None, earned=[e.at for e in earned],
+            matchId=earned[-1].match_id if earned else None,
+            holders=sorted(holders, key=lambda h: (-h.level, h.playerId)),
+        ))
+    return out
 
 
 def league_out(league, current_player):
