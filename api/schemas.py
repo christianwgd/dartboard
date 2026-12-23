@@ -175,7 +175,7 @@ class RecentMatchOut(Schema):
     won: bool
     legsWon: int
     opponentIds: list[int]
-    scoreOnly: bool
+    scoreOnly: bool = False
 
 
 class PlayerStatsOut(Schema):
@@ -196,6 +196,24 @@ class PlayerStatsOut(Schema):
     busts: int
     darts: int
     scoreOnlyLegs: int
+    recent: list[RecentMatchOut]
+
+
+class CricketStatsOut(Schema):
+    """`mpr` is marks per round of three darts; `recent` carries it as `avg`."""
+
+    playerId: int
+    matchesPlayed: int
+    matchesWon: int
+    legsPlayed: int
+    legsWon: int
+    mpr: Optional[float] = None
+    bestLeg: Optional[int] = None
+    bestTurn: int
+    count9: int
+    count5: int
+    marks: int
+    darts: int
     recent: list[RecentMatchOut]
 
 

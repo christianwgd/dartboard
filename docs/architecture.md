@@ -49,5 +49,6 @@ How Dartboard is built, for anyone who wants to work on it. How to run it from s
 - **First-9 average** = 3 × points in the first nine darts ÷ darts used (fewer than nine if the leg ended sooner).
 - **Checkout %** = checkouts ÷ darts at a double (only from per-dart turns); **finishing rate** = legs won ÷ legs where the player had a finish left.
 - Counts of 100+, 140+ and 180 turns; highest finish; best leg in darts; win rates; head-to-head; rolling last 10 / 30 / 100 legs.
-- X01 statistics leave Cricket matches out.
+- X01 statistics are aggregates over one row per player and leg (`LegStat`); Cricket statistics are aggregates over
+  the turns, which store their marks.
 - Matches from before per-dart entry are marked as score-only in the UI.

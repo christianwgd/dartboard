@@ -1,12 +1,12 @@
 # Statistics
 
 Dartboard keeps statistics for every player across all the matches they threw: quick play and league matches
-alike. You can narrow them to one league or to a period (all time, this year, the last 90 days).
+alike. X01 and Cricket have their own numbers: pick the game at the top of the page. You can narrow them to one league or to a period (all time, this year, the last 90 days).
 
 Only **finished matches** count. A match you aborted, or one that is still being played, is left out until it ends.
 If you undo a match's last checkout the match is live again and drops out of the numbers until it is finished.
 
-## The numbers
+## X01
 
 **3-dart average** is the points you score in three darts, on average: 3 times your total points divided by
 the darts you threw. Every dart you threw counts, also the ones in a bust. A busted turn scores 0 points but
@@ -37,22 +37,33 @@ scores nothing, so it is never counted.
 
 **Busts** is how often you went over (or left yourself on 1 with a double finish).
 
+## Cricket
+
+**Marks per round** (MPR) is the marks you make with three darts, on average: 3 times your marks divided by the darts
+you threw. Only marks that count are in it: those that close a field and those that score. A fourth mark on a field
+that everyone has closed is worth nothing, and so is a dart outside 15 to 20 and the bull. The best possible is 9.
+
+**Best turn** is the most marks in one turn. **9 marks** counts the perfect turns, three trebles that all count, and
+**5+ marks** every turn with five or more (it includes the nines).
+
+**Best leg** is the fewest darts in a leg you won. **Marks** and **Darts thrown** are your totals.
+
 ## Where the darts land
 
 The hit map colours every field of the board by how often you hit it: the brighter, the more darts. Tap a field to see
 its number. Next to it are your most hit fields and the share of trebles, doubles, bulls and misses.
 
-It counts darts entered one by one, including those of a bust. Turns entered as a total are left out, because nobody
+It shows the game you picked, and counts darts entered one by one, including those of a bust. Turns entered as a total are left out, because nobody
 knows where their darts went.
 
 ## Trends
 
-The chart shows your 3-dart average per match, with a smooth line over the last matches to see the direction.
+The chart shows your 3-dart average per match (in Cricket your marks per round), with a smooth line over the last matches to see the direction.
 Weeks start on Monday. The API can also give the first-9 average and checkout % per match, week or month.
 
 ## Head to head
 
-Pick two players and Dartboard looks at the finished matches they both played in: who won more matches and legs,
+Pick two players and Dartboard looks at the finished matches of the chosen game they both played in: who won more matches and legs,
 and each player's average **in those matches**.
 
 ## Old matches (score-only)
@@ -63,8 +74,8 @@ checkout %, best leg or darts at a double.
 
 ## Keeping the numbers right
 
-Statistics are stored per leg and player when a leg ends, and removed again if you undo the checkout. To
-recreate all of them from the stored turns (for example after restoring a backup or repairing data), run:
+X01 statistics are stored per leg and player when a leg ends, and removed again if you undo the checkout. Cricket
+numbers always come straight from the turns. To recreate all of them from the stored turns (for example after restoring a backup or repairing data), run:
 
 ```bash
 docker exec dartboard /entrypoint.sh rebuild_legstats    # or: python manage.py rebuild_legstats

@@ -1,6 +1,6 @@
 """
-Statistics as ORM aggregates over ``LegStat``. Every function runs a fixed number of queries, however many
-matches exist. Only finished X01 matches count; aborted and live matches and other games are left out.
+Statistics of X01 as ORM aggregates over ``LegStat``; other games are in ``games.turnstats``. Every function
+runs a fixed number of queries, however many matches exist. Only finished matches count.
 """
 from django.db.models import Count, Max, Min, Q, Sum
 from django.db.models.functions import TruncMonth, TruncWeek
@@ -72,6 +72,13 @@ def recent_matches(rows, player_id):
             legacy_legs=Count('pk', filter=Q(legacy=True)), legs_won=Count('pk', filter=Q(won=True)),
         ).order_by('-played_at', '-match_id')[:RECENT_MATCHES],
     )
+    return [{
+        **match, 'avg': three_dart_avg(g['s_points'], g['s_darts']), 'score_only': g['legacy_legs'] > 0,
+    } for g, match in zip(grouped, with_opponents(grouped, player_id))]
+
+
+def with_opponents(grouped, player_id):
+    """Adds who else played and whether ``player_id`` won to rows of ``match_id``, ``played_at``, ``legs_won``."""
     ids = [g['match_id'] for g in grouped]
     winners = dict(Match.objects.filter(pk__in=ids).values_list('pk', 'winner_id'))
     opponents = {}
@@ -80,9 +87,8 @@ def recent_matches(rows, player_id):
     ).values_list('match_id', 'player_id'):
         opponents.setdefault(match_id, []).append(other)
     return [{
-        'match_id': g['match_id'], 'played_at': g['played_at'], 'avg': three_dart_avg(g['s_points'], g['s_darts']),
-        'won': winners.get(g['match_id']) == player_id, 'legs_won': g['legs_won'],
-        'opponent_ids': opponents.get(g['match_id'], []), 'score_only': g['legacy_legs'] > 0,
+        'match_id': g['match_id'], 'played_at': g['played_at'], 'legs_won': g['legs_won'],
+        'won': winners.get(g['match_id']) == player_id, 'opponent_ids': opponents.get(g['match_id'], []),
     } for g in grouped]
 
 
@@ -113,10 +119,10 @@ def trend(player_id, metric, bucket, league_id=None, since=None, until=None):  #
     return out[-TREND_POINTS:]
 
 
-def field_hits(player_id, league_id=None, since=None, until=None):
+def field_hits(player_id, league_id=None, since=None, until=None, mode=Match.Mode.X01):
     """How often each field was hit, most first: ``(segment, multiplier, n)``. Totals have no darts."""
     darts = Dart.objects.filter(
-        turn__player_id=player_id, turn__leg__match__status=Match.Status.DONE, turn__leg__match__mode=Match.Mode.X01,
+        turn__player_id=player_id, turn__leg__match__status=Match.Status.DONE, turn__leg__match__mode=mode,
     )
     if league_id is not None:
         darts = darts.filter(turn__leg__match__league_id=league_id)
@@ -129,15 +135,20 @@ def field_hits(player_id, league_id=None, since=None, until=None):
     )
 
 
-def head_to_head(a, b):
-    """Matches both players threw in (finished only): who won how many matches and legs, and each average."""
+def shared_matches(a, b, mode):
+    """Finished matches of a game both players threw in, and how many each of them won."""
     shared = (
-        Match.objects.filter(status=Match.Status.DONE, mode=Match.Mode.X01, players__player_id=a)
+        Match.objects.filter(status=Match.Status.DONE, mode=mode, players__player_id=a)
         .filter(players__player_id=b).values('pk')
     )
-    totals = Match.objects.filter(pk__in=shared).aggregate(
+    return shared, Match.objects.filter(pk__in=shared).aggregate(
         matches=Count('pk'), a_won=Count('pk', filter=Q(winner_id=a)), b_won=Count('pk', filter=Q(winner_id=b)),
     )
+
+
+def head_to_head(a, b):
+    """Matches both players threw in (finished only): who won how many matches and legs, and each average."""
+    shared, totals = shared_matches(a, b, Match.Mode.X01)
     per_player = {
         r['player_id']: r for r in LegStat.objects.filter(match_id__in=shared, player_id__in=(a, b))
         .values('player_id').annotate(

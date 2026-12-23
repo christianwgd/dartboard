@@ -459,6 +459,8 @@ export interface paths {
         /**
          * Head To Head
          * @description Finished matches both players threw in: matches and legs won by each, and each one's average there.
+         *
+         *     In Cricket `avg` is marks per round.
          */
         get: operations["stats_head_to_head"];
         put?: never;
@@ -478,9 +480,29 @@ export interface paths {
         };
         /**
          * Player Stats
-         * @description Totals over finished matches, plus the last 20 matches. `from` and `to` bound the time a leg ended.
+         * @description X01 totals over finished matches, plus the last 20 matches. `from` and `to` bound the time a leg ended.
          */
         get: operations["stats_player"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/players/{player_id}/cricket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Player Cricket Stats
+         * @description Cricket totals over finished matches, plus the last 20 matches.
+         */
+        get: operations["stats_player_cricket"];
         put?: never;
         post?: never;
         delete?: never;
@@ -519,6 +541,8 @@ export interface paths {
         /**
          * Player Trend
          * @description One point per match, week or month, oldest first (at most the latest 200). `n` is the legs behind it.
+         *
+         *     `mpr` is about Cricket, the others about X01.
          */
         get: operations["stats_player_trend"];
         put?: never;
@@ -564,6 +588,38 @@ export interface components {
             scoring: "standard" | "cutthroat" | "none";
             /** Setstowin */
             setsToWin: number | null;
+        };
+        /**
+         * CricketStatsOut
+         * @description `mpr` is marks per round of three darts; `recent` carries it as `avg`.
+         */
+        CricketStatsOut: {
+            /** Bestleg */
+            bestLeg?: number | null;
+            /** Bestturn */
+            bestTurn: number;
+            /** Count5 */
+            count5: number;
+            /** Count9 */
+            count9: number;
+            /** Darts */
+            darts: number;
+            /** Legsplayed */
+            legsPlayed: number;
+            /** Legswon */
+            legsWon: number;
+            /** Marks */
+            marks: number;
+            /** Matchesplayed */
+            matchesPlayed: number;
+            /** Matcheswon */
+            matchesWon: number;
+            /** Mpr */
+            mpr?: number | null;
+            /** Playerid */
+            playerId: number;
+            /** Recent */
+            recent: components["schemas"]["RecentMatchOut"][];
         };
         /** CsrfOut */
         CsrfOut: {
@@ -972,7 +1028,10 @@ export interface components {
              * Format: date-time
              */
             playedAt: string;
-            /** Scoreonly */
+            /**
+             * Scoreonly
+             * @default false
+             */
             scoreOnly: boolean;
             /** Won */
             won: boolean;
@@ -2682,6 +2741,7 @@ export interface operations {
             query: {
                 a: number;
                 b: number;
+                mode?: "x01" | "cricket";
             };
             header?: never;
             path?: never;
@@ -2771,12 +2831,57 @@ export interface operations {
             };
         };
     };
+    stats_player_cricket: {
+        parameters: {
+            query?: {
+                leagueId?: number | null;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CricketStatsOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     stats_player_hits: {
         parameters: {
             query?: {
                 leagueId?: number | null;
                 from?: string | null;
                 to?: string | null;
+                mode?: "x01" | "cricket";
             };
             header?: never;
             path: {
@@ -2821,7 +2926,7 @@ export interface operations {
                 leagueId?: number | null;
                 from?: string | null;
                 to?: string | null;
-                metric?: "avg" | "first9" | "checkoutPct";
+                metric?: "avg" | "first9" | "checkoutPct" | "mpr";
                 bucket?: "match" | "week" | "month";
             };
             header?: never;
