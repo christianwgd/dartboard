@@ -68,7 +68,8 @@ marks per round of three darts. Cricket matches do not count in the X01 statisti
 ## Who starts
 
 In the first leg the first player throws first. After that the starting seat moves on by one player each leg,
-in throwing order, and wraps around to the first player.
+in throwing order, and wraps around to the first player. A dot next to the name marks who threw first in the current
+leg. Before a rematch you can choose who throws first.
 
 ## Legs and sets
 

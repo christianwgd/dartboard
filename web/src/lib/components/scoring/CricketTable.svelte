@@ -6,6 +6,7 @@
 	import type { MatchView } from '#lib/engine/match.ts';
 	import type { SeatStats } from '#lib/scoring/model.ts';
 	import Counter from './Counter.svelte';
+	import Starter from './Starter.svelte';
 
 	let {
 		match,
@@ -97,7 +98,10 @@
 							{@const s = view.seats[seat]}
 							{@const up = match.status === 'live' && view.currentSeat === seat}
 							<th scope="col" class="player" class:up aria-current={up}>
-								<span class="name">{match.players[seat].displayName}</span>
+								<span class="name">
+									<span class="text">{match.players[seat].displayName}</span>
+									{#if seats > 1 && view.legStarter === seat}<Starter />{/if}
+								</span>
 								<span class="points score"><Counter value={s.liveRemaining} /></span>
 								<span class="more num" class:stacked={size.stacked}>
 									{#if legsPlayed}
@@ -227,11 +231,21 @@
 	}
 
 	.name {
-		text-overflow: ellipsis;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.35em;
+		--starter: max(6px, 0.38em);
 		font-family: var(--font-display);
 		font-size: var(--name);
 		font-weight: 700;
 		line-height: 1.15;
+	}
+
+	.text {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.points {

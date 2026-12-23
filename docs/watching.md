@@ -7,11 +7,12 @@ Others can follow a match live on a TV, a computer or a phone, without an accoun
 
 The page shows every player's score, the darts of the current turn, the checkout suggestion, match averages and legs; in
 [Cricket](rules.md#cricket) the marks, points and marks per round. It
-updates about once a second. A dartboard shows where each dart landed: the field lights up and stays lit until the turn
-is over. It needs the darts, so it goes away while everyone enters only totals, and on small screens with many players.
+updates about once a second. A dot next to a name marks who threw first in the leg. A dartboard shows where each dart
+landed: the field lights up and stays lit until the turn is over. It needs the darts, so it goes away while everyone
+enters only totals, and on small screens with many players.
 
 When a match is won, the winner fills the screen for a moment, then everyone's statistics stay up until the next match.
-When you start a rematch, the page moves on to the new match by itself.
+When you start a rematch, the page moves on to the new match by itself, also when someone else throws first.
 
 ## Who can see it
 

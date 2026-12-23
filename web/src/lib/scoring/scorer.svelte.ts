@@ -558,15 +558,17 @@ export class Scorer {
 
 	// Leaving ---------------------------------------------------------------------------------
 
-	/** Starts the same match again with the same players. Resolves to the new match. */
-	async rematch(): Promise<MatchOut | null> {
+	/** Starts the same match again. `first` is the seat that throws first; the order stays the same. */
+	async rematch(first = 0): Promise<MatchOut | null> {
 		const match = this.match;
 		if (!match) return null;
 		if (this.demo) return demoMatch(this.#demoSeats, this.#demoScoring);
 		const created = await createMatch({
 			mode: match.mode,
 			config: match.config,
-			playerIds: match.players.map((p) => p.playerId),
+			playerIds: [...match.players.slice(first), ...match.players.slice(0, first)].map(
+				(p) => p.playerId
+			),
 			leagueId: match.league?.id ?? null,
 			rematchOf: Number(match.id)
 		});
