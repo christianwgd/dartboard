@@ -171,6 +171,17 @@ class WatchTest(MatchApiTestCase):
         self.assertEqual(self.client.get(self.link_url()).json(), {'token': None})
         self.assertEqual(self.client.get(self.link_url(new)).json(), {'token': token})
 
+    def test_the_link_follows_a_rematch_with_another_starter(self):
+        token = self.share()
+        self.finish()
+        response = self.client.post(f'{BASE}/matches', {
+            'mode': 'x01', 'config': CONFIG, 'playerIds': [self.other.pk, self.player.pk],
+            'rematchOf': self.match['id'],
+        }, content_type='application/json')
+        match = self.watch(token)['match']
+        self.assertEqual(match['id'], response.json()['id'])
+        self.assertEqual([p['playerId'] for p in match['players']], [self.other.pk, self.player.pk])
+
     def test_a_live_match_or_a_strangers_match_keeps_its_link(self):
         token = self.share()
         self.rematch()

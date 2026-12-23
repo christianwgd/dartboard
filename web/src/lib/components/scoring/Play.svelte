@@ -67,11 +67,12 @@
 				: 'Saved'
 	);
 
-	async function rematch() {
-		const next = await scorer.rematch();
-		if (!next) return;
+	async function rematch(first: number) {
+		const next = await scorer.rematch(first);
+		if (!next) return false;
 		if (demo > 0) scorer.resetDemo();
 		else await goto(href(`/match/${next.id}`));
+		return true;
 	}
 
 	async function endMatch() {

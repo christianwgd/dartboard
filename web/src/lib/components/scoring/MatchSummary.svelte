@@ -4,14 +4,23 @@
 	import MatchTable from './MatchTable.svelte';
 	import UndoIcon from './UndoIcon.svelte';
 
-	let { scorer, onrematch, ondone }: { scorer: Scorer; onrematch: () => void; ondone: () => void } =
-		$props();
+	let {
+		scorer,
+		onrematch,
+		ondone
+	}: {
+		scorer: Scorer;
+		/** Starts it with this seat throwing first; false when that failed. */
+		onrematch: (first: number) => Promise<boolean>;
+		ondone: () => void;
+	} = $props();
 
 	let match = $derived(scorer.match!);
 	let view = $derived(scorer.base!);
 	let winner = $derived(view.winner ?? 0);
 	let setsPlayed = $derived(match.config.setsToWin !== null);
 	let busy = $state(false);
+	let first = $state(0);
 	// The winner leads the score line, then the rest in seat order.
 	let order = $derived([
 		winner,
@@ -24,7 +33,7 @@
 
 	async function rematch() {
 		busy = true;
-		onrematch();
+		if (!(await onrematch(first))) busy = false;
 	}
 </script>
 
@@ -42,6 +51,16 @@
 
 	<MatchTable {match} stats={scorer.stats} {winner} />
 
+	{#if match.players.length > 1}
+		<label class="first">
+			<span>Throws first</span>
+			<select bind:value={first} disabled={busy}>
+				{#each match.players as player (player.seat)}
+					<option value={player.seat}>{player.displayName}</option>
+				{/each}
+			</select>
+		</label>
+	{/if}
 	<div class="actions">
 		<button class="btn btn-main" type="button" disabled={busy} onclick={rematch}>Rematch</button>
 		<button class="btn" type="button" onclick={ondone}>Done</button>
@@ -115,6 +134,28 @@
 	.unit {
 		width: 100%;
 		font-size: var(--table-fs);
+	}
+
+	.first {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-width: 0;
+		color: var(--muted);
+	}
+
+	.first select {
+		flex: 0 1 14rem;
+		min-width: 0;
+		min-height: 44px;
+		padding: 0 var(--space-3);
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: var(--slate-2);
+		color: var(--chalk);
+		font: inherit;
+		font-weight: 700;
+		text-overflow: ellipsis;
 	}
 
 	.actions {

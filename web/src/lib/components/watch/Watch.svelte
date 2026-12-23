@@ -4,6 +4,7 @@
 	import Counter from '#lib/components/scoring/Counter.svelte';
 	import LastTurn from '#lib/components/scoring/LastTurn.svelte';
 	import Pips from '#lib/components/scoring/Pips.svelte';
+	import Starter from '#lib/components/scoring/Starter.svelte';
 	import { keepAwake, type Awake } from '#lib/awake.ts';
 	import { isCricket } from '#lib/engine/cricket.ts';
 	import { dartLabel } from '#lib/engine/checkout.ts';
@@ -160,7 +161,10 @@
 					{@const up = match.status === 'live' && view.currentSeat === player.seat}
 					<section class="panel" class:up aria-label={player.displayName} aria-current={up}>
 						<header>
-							<h2>{player.displayName}</h2>
+							<h2>
+								<span class="name">{player.displayName}</span>
+								{#if seats > 1 && view.legStarter === player.seat}<Starter />{/if}
+							</h2>
 							{#if match.config.setsToWin !== null}<span class="sets">Sets {seat.sets}</span>{/if}
 							<Pips won={seat.legs} needed={match.config.legsToWin} label="Legs won" />
 						</header>
@@ -410,14 +414,22 @@
 	}
 
 	h2 {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--unit) * 0.5);
 		flex: 1 1 0;
+		min-width: 0;
+		--starter: max(8px, calc(var(--unit) * 0.6));
+		font-size: calc(var(--unit) * 1.6);
+		font-weight: 800;
+		line-height: 1.15;
+	}
+
+	.name {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: calc(var(--unit) * 1.6);
-		font-weight: 800;
-		line-height: 1.15;
 	}
 
 	.sets {

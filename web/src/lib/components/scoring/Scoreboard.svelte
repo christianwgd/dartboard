@@ -4,6 +4,7 @@
 	import Counter from './Counter.svelte';
 	import LastTurn from './LastTurn.svelte';
 	import Pips from './Pips.svelte';
+	import Starter from './Starter.svelte';
 
 	let { scorer, children }: { scorer: Scorer; children: Snippet } = $props();
 
@@ -53,6 +54,7 @@
 		>
 			<header>
 				<h2>{match.players[active].displayName}</h2>
+				{#if others.length > 0 && view.legStarter === active}<Starter />{/if}
 				<Pips won={seatInfo.legs} needed={match.config.legsToWin} label="Legs won" />
 				{#if showSets}
 					<span class="sets">Sets {seatInfo.sets}</span>
@@ -91,7 +93,10 @@
 		{#each others as player (player.seat)}
 			{@const s = view.seats[player.seat]}
 			<li>
-				<span class="name">{player.displayName}</span>
+				<span class="name">
+					<span class="text">{player.displayName}</span>
+					{#if view.legStarter === player.seat}<Starter />{/if}
+				</span>
 				<Pips won={s.legs} needed={match.config.legsToWin} label="Legs won" />
 				{#if showSets}<span class="sets">Sets {s.sets}</span>{/if}
 				<span class="meta num">
@@ -270,14 +275,21 @@
 	}
 
 	.name {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
 		flex: 1 1 0;
+		min-width: 0;
+		font-size: var(--row-fs);
+		font-weight: 600;
+		color: var(--chalk);
+	}
+
+	.text {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: var(--row-fs);
-		font-weight: 600;
-		color: var(--chalk);
 	}
 
 	.meta {
