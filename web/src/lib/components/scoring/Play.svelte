@@ -181,6 +181,7 @@
 									<button class="btn" type="button" onclick={() => (ending = true)}>
 										End match
 									</button>
+									<DeleteMatch {scorer} />
 								{/if}
 							</div>
 						{/if}

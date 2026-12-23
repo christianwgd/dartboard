@@ -238,6 +238,7 @@
 			<div class="links">
 				<a class="btn" href={href('/leagues/new')}>Create a league</a>
 				{#if session.user.isStaff}
+					<a class="btn" href={href('/matches')}>Manage matches</a>
 					<a class="btn" href="/admin/" data-sveltekit-reload>Open the admin</a>
 				{/if}
 			</div>
