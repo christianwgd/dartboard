@@ -44,6 +44,51 @@ export function hitMap(hits: readonly FieldHits[]): HitMap {
 	};
 }
 
+/** One field with the share of each player's darts that went there. */
+export interface Pair {
+	label: string;
+	a: number;
+	b: number;
+}
+
+export interface Comparison {
+	a: HitMap;
+	b: HitMap;
+	/** The fields either of them hits most, by the higher share. */
+	top: Pair[];
+	kinds: Pair[];
+}
+
+/**
+ * Two hit maps on one scale: the same colour means the same share of a player's darts, however many
+ * darts each of them threw.
+ */
+export function compareHits(
+	hitsA: readonly FieldHits[],
+	hitsB: readonly FieldHits[],
+	count = 6
+): Comparison {
+	const [a, b] = [hitMap(hitsA), hitMap(hitsB)];
+	const most = Math.max(a.spots[0]?.share ?? 0, b.spots[0]?.share ?? 0);
+	const scaled = (map: HitMap): HitMap => ({
+		...map,
+		spots: map.spots.map((s) => ({ ...s, heat: Math.sqrt(s.share / most) }))
+	});
+	const pairs = new Map<string, Pair>();
+	for (const s of a.spots) pairs.set(s.label, { label: s.label, a: s.share, b: 0 });
+	for (const s of b.spots) {
+		pairs.set(s.label, { label: s.label, a: pairs.get(s.label)?.a ?? 0, b: s.share });
+	}
+	return {
+		a: scaled(a),
+		b: scaled(b),
+		top: [...pairs.values()]
+			.sort((x, y) => Math.max(y.a, y.b) - Math.max(x.a, x.b))
+			.slice(0, count),
+		kinds: a.kinds.map((k, i) => ({ label: k.label, a: k.share, b: b.kinds[i].share }))
+	};
+}
+
 /** Whole percents, but never 0% for something that happened. */
 export function fmtShare(share: number): string {
 	if (share > 0 && share < 1) return '<1%';

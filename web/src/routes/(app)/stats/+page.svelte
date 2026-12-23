@@ -6,6 +6,7 @@
 	import { api } from '#lib/api/default.ts';
 	import type { components } from '#lib/api/schema.d.ts';
 	import { href } from '#lib/base.ts';
+	import HitCompare from '#lib/components/HitCompare.svelte';
 	import HitMap from '#lib/components/HitMap.svelte';
 	import NumberRates from '#lib/components/NumberRates.svelte';
 	import Notice from '#lib/components/Notice.svelte';
@@ -52,6 +53,8 @@
 	let trend = $state.raw<{ metric: Metric; points: TrendPoint[] } | null>(null);
 	let h2h = $state<HeadToHead | null>(null);
 	let hits = $state.raw<FieldHits[] | null>(null);
+	/** The darts of the player to compare with, and whose they are. */
+	let otherHits = $state.raw<{ id: number; hits: FieldHits[] } | null>(null);
 	let failed = $state(false);
 	let Chart = $state<Component<{
 		data: ReturnType<typeof chartData>;
@@ -150,25 +153,38 @@
 			});
 	});
 
-	let loadHits = 0;
-	$effect(() => {
-		const id = playerId;
-		const mode = game;
-		// Around the Clock has a hit rate per number instead.
-		if (id === null || mode === 'atc') return;
-		const query = { leagueId: leagueId ?? undefined, from: periodFrom(period), mode };
-		const mine = ++loadHits;
-		api
-			.GET('/api/v1/stats/players/{player_id}/hits', {
+	/** Around the Clock has a hit rate per number instead, so there is nothing to load for it. */
+	async function loadHits(id: number | null): Promise<FieldHits[] | null> {
+		if (id === null || game === 'atc') return null;
+		const query = { leagueId: leagueId ?? undefined, from: periodFrom(period), mode: game };
+		try {
+			const { data } = await api.GET('/api/v1/stats/players/{player_id}/hits', {
 				params: { path: { player_id: id }, query }
-			})
-			.then(({ data }) => {
-				if (mine === loadHits) hits = data ?? null;
-			})
-			.catch(() => {
-				if (mine === loadHits) hits = null;
 			});
+			return data ?? null;
+		} catch {
+			return null;
+		}
+	}
+
+	let hitsId = 0;
+	$effect(() => {
+		const mine = ++hitsId;
+		void loadHits(playerId).then((data) => {
+			if (mine === hitsId) hits = data;
+		});
 	});
+
+	let otherId = 0;
+	$effect(() => {
+		const id = opponent?.id ?? null;
+		const mine = ++otherId;
+		void loadHits(id).then((data) => {
+			if (mine === otherId) otherHits = id !== null && data ? { id, hits: data } : null;
+		});
+	});
+
+	const onBoard = (list: FieldHits[]) => list.some((h) => h.segment > 0);
 
 	let loadH2h = 0;
 	$effect(() => {
@@ -300,9 +316,35 @@
 				</section>
 			{:else if hits}
 				<section aria-labelledby="hits">
-					<h2 id="hits">Where the darts land</h2>
-					{#if hits.some((h) => h.segment > 0)}
-						<HitMap {hits} name={player?.displayName ?? ''} />
+					<div class="head">
+						<h2 id="hits">Where the darts land</h2>
+						{#if opponents.length > 0 && onBoard(hits)}
+							<label class="pick">
+								<span>Compare with</span>
+								<select bind:value={opponentId}>
+									<option value={null}>Nobody</option>
+									{#each opponents as p (p.id)}
+										<option value={p.id}>{p.displayName}</option>
+									{/each}
+								</select>
+							</label>
+						{/if}
+					</div>
+					{#if onBoard(hits)}
+						{#if opponent && otherHits?.id === opponent.id && onBoard(otherHits.hits)}
+							<HitCompare
+								a={{ name: player?.displayName ?? '', hits }}
+								b={{ name: opponent.displayName, hits: otherHits.hits }}
+							/>
+						{:else}
+							{#if opponent && otherHits?.id === opponent.id}
+								<p class="muted">
+									{opponent.displayName} has no darts to compare here. They need to be entered one by
+									one.
+								</p>
+							{/if}
+							<HitMap {hits} name={player?.displayName ?? ''} />
+						{/if}
 					{:else}
 						<p class="muted">This needs darts entered one by one, with Numbers or All fields.</p>
 					{/if}
