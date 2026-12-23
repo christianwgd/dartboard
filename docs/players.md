@@ -52,8 +52,15 @@ play.
 
 ## Mistaken matches
 
-Staff and the person who started a match can delete it (`DELETE /api/v1/matches/{id}`, see the
-[API](api.md)).
+A match started by accident can be deleted for good, with its throws and statistics. Staff can delete every match,
+everyone else the ones they started.
+
+- **All matches** on the Home page lists every match, also those still running and those that were stopped. Tap
+  **Delete** next to it and confirm. Staff also get there from **Profile** (*Manage matches*).
+- While you are in the match, open the menu (the three dots at the top right) and choose **Delete match**.
+
+To stop a match but keep it in the list, choose **End match** in the same menu instead. It does not count in the
+statistics.
 
 ## Signing in again
 
