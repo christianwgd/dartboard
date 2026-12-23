@@ -67,6 +67,9 @@ Sessions last 90 days. Set `DJANGO_SESSION_DAYS` to change that (see [Configurat
 | `GET /stats/players/{id}/trend` | A player's average, first-9 average, checkout %, marks per round or hit rate over time |
 | `GET /stats/players/{id}/hits` | How often a player hit each field |
 | `GET /stats/head-to-head` | Two players against each other |
+| `GET /achievements/players/{id}` | Every achievement, how far the player is and who has it |
+| `GET /achievements/latest` | The newest achievements of everyone |
+| `GET /matches/{id}/achievements` | What a finished match gave its players |
 
 Player display names are the nickname, else the first name, else the username.
 
@@ -203,6 +206,20 @@ twice answers `400`.
 The rows are kept up to date while you play: a checkout writes them, undoing it removes them. If they are ever
 suspect, `python manage.py rebuild_legstats` recreates all of them from the stored turns (it is safe to run again,
 and it also runs once as a data migration for matches that already exist).
+
+## Achievements
+
+They are described on the [Achievements](achievements.md) page. An award is one level that one player reached in one
+match: `playerId`, `displayName`, `avatarUrl`, `key`, `name`, `glyph` (the sign on the medal), `group`, `text`, `level`
+(1 is the first) of `levels`, `holders` (how many players have the achievement at any level), `at` and `matchId`. If a
+match gives a player several levels of the same achievement, only the highest is listed.
+
+- `GET /matches/{id}/achievements` lists the awards of a finished match, the rarest first; it is empty while the match is
+  live. `GET /watch/{token}` has the same list as `awards`.
+- `GET /achievements/latest?limit=6` lists the newest ones, at most one per player and match (`limit` up to 50).
+- `GET /achievements/players/{id}` lists every achievement with `kind` (`count` adds up, `best` and `least` compare the
+  highest or lowest value), the `goals` and `texts` of its levels, the player's `level`, `value`, `earned` (a time per
+  level reached) and `matchId` (of the latest level), and `holders` (`[{playerId, level}]`).
 
 ## Interactive docs
 

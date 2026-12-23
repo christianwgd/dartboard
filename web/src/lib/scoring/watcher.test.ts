@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Award } from '#lib/achievements.ts';
 import type { MatchOut, TurnOut } from '#lib/api/matches.ts';
 import type { WatchReply } from '#lib/api/watch.ts';
 import type { Dart } from '#lib/engine/x01.ts';
@@ -160,11 +161,17 @@ describe('following a link', () => {
 		watcher.start();
 		return { watcher, asked };
 	}
-	const fresh = (version: string, turns: number[], change?: Partial<MatchOut>): WatchReply => ({
+	const fresh = (
+		version: string,
+		turns: (number | Dart[])[],
+		change?: Partial<MatchOut>,
+		awards: Award[] = []
+	): WatchReply => ({
 		status: 'new',
 		version,
 		match: matchWith(turns, change),
-		darts: []
+		darts: [],
+		awards
 	});
 
 	it('asks again every second, only for what is new', async () => {
@@ -206,6 +213,45 @@ describe('following a link', () => {
 		await vi.advanceTimersByTimeAsync(4100);
 		expect(watcher.scene?.match.id).toBe(9);
 		watcher.stop();
+	});
+
+	const over: Partial<MatchOut> = {
+		status: 'done',
+		config: { ...demoMatch(2).config, legsToWin: 1 }
+	};
+	const won = [180, 0, 180, 0, CHECKOUT];
+	const prize = [{ key: 'max' } as Award];
+
+	it('hands out achievements after the winner had the screen', async () => {
+		const start = { ...over, status: 'live' } as const;
+		const { watcher } = follow([
+			fresh('a', [180, 0, 180, 0], start),
+			fresh('b', won, over, prize),
+			{ status: 'same' }
+		]);
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(watcher.moment).toBeNull();
+		expect([watcher.awards.length, watcher.ceremony]).toEqual([1, false]);
+		await vi.advanceTimersByTimeAsync(8000);
+		expect([watcher.ceremony, watcher.surprise]).toEqual([true, true]);
+		watcher.endCeremony();
+		expect([watcher.ceremony, watcher.surprise]).toEqual([false, false]);
+		watcher.stop();
+	});
+
+	it('does not celebrate again for who opens the page later, or once a rematch runs', async () => {
+		const late = follow([fresh('b', won, over, prize), { status: 'same' }]).watcher;
+		const next = follow([
+			fresh('a', [180, 0, 180, 0], { ...over, status: 'live' }),
+			fresh('b', won, over, prize),
+			fresh('c', [], { id: 9 }),
+			{ status: 'same' }
+		]).watcher;
+		await vi.advanceTimersByTimeAsync(20_000);
+		expect([late.awards.length, late.ceremony]).toEqual([1, false]);
+		expect([next.awards.length, next.ceremony]).toEqual([0, false]);
+		late.stop();
+		next.stop();
 	});
 
 	it('does not ask twice as often after being hidden and shown', async () => {
