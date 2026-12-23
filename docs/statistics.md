@@ -63,6 +63,9 @@ It takes the place of the hit map, because the scoreboard only asks whether a da
 The hit map colours every field of the board by how often you hit it: the brighter, the more darts. Tap a field to see
 its number. Next to it are your most hit fields and the share of trebles, doubles, bulls and misses.
 
+**Compare with** puts the board of another player next to yours. Tap a field on either board to see both numbers. The same
+colour means the same share of a player's darts, so it is fair even if one of you has played far more.
+
 It shows the game you picked, and counts darts entered one by one, including those of a bust. Turns entered as a total are left out, because nobody
 knows where their darts went.
 
