@@ -43,9 +43,9 @@
 		const points = Math.max(9, Math.min(130, unit * 1.45, (col * 0.84) / (digits * 0.62)));
 		const small = Math.max(
 			10,
-			Math.min(20, unit * 0.42, col / (roomy ? (setsPlayed ? 14 : 10.5) : 6))
+			Math.min(24, unit * 0.45, col / (roomy ? (setsPlayed ? 15 : 11.5) : 6))
 		);
-		const head = 8 + name * 1.15 + points + small * 1.25;
+		const head = 8 + name * 1.15 + points + small * 1.6;
 		const row = Math.floor((box.h - head) / FIELDS.length) - 1;
 		return {
 			label,
@@ -101,9 +101,9 @@
 								<span class="more num">
 									{#if legsPlayed}
 										<span>
-											{#if setsPlayed}{size.roomy
-													? 'Sets'
-													: 'S'}&nbsp;{s.sets}&ensp;{/if}{size.roomy ? 'Legs' : 'L'}&nbsp;{s.legs}
+											{#if setsPlayed}{size.roomy ? 'Sets' : 'S'}&nbsp;<b>
+													{s.sets}
+												</b>&ensp;{/if}{size.roomy ? 'Legs' : 'L'}&nbsp;<b>{s.legs}</b>
 										</span>
 									{/if}
 									{#if size.roomy}
@@ -245,7 +245,13 @@
 	.more {
 		color: var(--muted);
 		font-size: var(--small);
-		line-height: 1.25;
+		line-height: 1.6;
+	}
+
+	.more b {
+		color: var(--chalk);
+		font-size: 1.55em;
+		line-height: 1;
 	}
 
 	.more span + span {

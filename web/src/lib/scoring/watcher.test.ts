@@ -104,6 +104,19 @@ describe('what watchers see', () => {
 		});
 	});
 
+	it('shows who won the match, but not when the page is opened afterwards', () => {
+		const one: Partial<MatchOut> = { config: { ...demoMatch(2).config, legsToWin: 1 } };
+		const before = [180, 0, 180, 0];
+		const over = scene([...before, CHECKOUT], [], one);
+		expect(momentBetween(scene(before, CHECKOUT, one), over)).toEqual({
+			kind: 'match',
+			seat: 0,
+			checkout: 141
+		});
+		expect(momentBetween(null, over)).toBeNull();
+		expect(momentBetween(over, scene(before, [], one))).toBeNull();
+	});
+
 	it('shows nothing on arrival, after an undo, or for another match', () => {
 		expect(momentBetween(null, scene([180]))).toBeNull();
 		expect(momentBetween(scene([180, 26]), scene([180]))).toBeNull();

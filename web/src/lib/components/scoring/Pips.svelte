@@ -13,12 +13,12 @@
 	.pips {
 		display: inline-flex;
 		align-items: flex-end;
-		gap: 6px;
+		gap: var(--pip-gap, 6px);
 	}
 
 	.pip {
-		width: 7px;
-		height: 26px;
+		width: var(--pip-w, 7px);
+		height: var(--pip-h, 26px);
 		border: 2px solid var(--muted);
 		border-radius: 2px;
 	}

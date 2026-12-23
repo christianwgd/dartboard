@@ -21,7 +21,7 @@
 		flex: none;
 		flex-direction: var(--last-dir, column);
 		align-items: var(--last-align, flex-end);
-		gap: 0 var(--space-2);
+		gap: 0 var(--last-gap, var(--space-2));
 		font-size: var(--small-fs);
 		line-height: 1.2;
 		white-space: nowrap;
@@ -31,7 +31,7 @@
 	.line {
 		display: flex;
 		align-items: baseline;
-		gap: var(--space-1);
+		gap: 0.4em;
 	}
 
 	.k {

@@ -10,7 +10,8 @@ The page shows every player's score, the darts of the current turn, the checkout
 updates about once a second. A dartboard shows where each dart landed: the field lights up and stays lit until the turn
 is over. It needs the darts, so it goes away while everyone enters only totals, and on small screens with many players.
 
-When you start a rematch, it moves on to the new match by itself.
+When a match is won, the winner fills the screen for a moment, then everyone's statistics stay up until the next match.
+When you start a rematch, the page moves on to the new match by itself.
 
 ## Who can see it
 
@@ -24,4 +25,8 @@ again makes a new link; the old one never comes back.
     The link uses the address the scoring screen was opened with. If that is `localhost`, it only works on the same
     machine. Open Dartboard with the name or IP address of the server instead.
 
-    Keeping the screen awake needs [HTTPS](reverse-proxy.md). Without it, turn off the screen saver of the device.
+## Keeping the screen on
+
+The page keeps the screen of the device on by itself. Without [HTTPS](reverse-proxy.md) this works on computers only, and
+the browser may ask for one click first; choosing **Full screen** counts. Phones and tablets need HTTPS, or a longer
+auto-lock in their settings.

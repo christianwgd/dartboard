@@ -21,7 +21,7 @@
 	--board-red: #ad4532;
 	--board-green: #3d7551;
 	--board-number: #d5d8d2;
-	--board-lit: #ffc83d;
+	--board-lit: var(--setup);
 	--sisal: #7fb069;
 	--line: #3d4d44;
 	--muted: #a9b3ab;
