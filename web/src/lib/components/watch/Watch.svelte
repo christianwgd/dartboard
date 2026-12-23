@@ -123,6 +123,7 @@
 	<div
 		class="watch"
 		class:small
+		class:tight={fit.tight}
 		style:--unit="{fit.unit}px"
 		style:--bar="{bar}px"
 		style:--band="{band}px"
@@ -171,7 +172,7 @@
 						</p>
 						<div class="facts">
 							<span>
-								{fit.tight ? 'Avg' : 'Average'} <b class="num">{stats.average.toFixed(1)}</b>
+								Match avg <b class="num">{stats.average.toFixed(1)}</b>
 							</span>
 							{#if stats.last}<LastTurn last={stats.last} />{/if}
 						</div>
@@ -448,6 +449,11 @@
 		font-size: var(--small-fs);
 		line-height: 1.3;
 		white-space: nowrap;
+	}
+
+	.tight .facts {
+		gap: calc(var(--unit) * 0.4);
+		--row-fs: var(--unit);
 	}
 
 	.facts b {

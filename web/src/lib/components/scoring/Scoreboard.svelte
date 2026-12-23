@@ -68,11 +68,11 @@
 			</div>
 			<dl class="facts">
 				<div>
-					<dt>Average</dt>
+					<dt>Match avg</dt>
 					<dd class="num">{format(scorer.stats[active]?.average ?? 0)}</dd>
 				</div>
 				<div>
-					<dt>Darts<span class="long">&nbsp;this leg</span></dt>
+					<dt>Leg darts</dt>
 					<dd class="num">{seatInfo.darts + view.pending.length}</dd>
 				</div>
 				{#if scorer.turnTotal !== null}
@@ -95,8 +95,8 @@
 				<Pips won={s.legs} needed={match.config.legsToWin} label="Legs won" />
 				{#if showSets}<span class="sets">Sets {s.sets}</span>{/if}
 				<span class="meta num">
-					<span>Avg {format(scorer.stats[player.seat]?.average ?? 0)}</span>
-					<span>{s.darts} darts</span>
+					<span>Match avg {format(scorer.stats[player.seat]?.average ?? 0)}</span>
+					<span>Leg darts {s.darts}</span>
 				</span>
 				{#if scorer.stats[player.seat]?.last}
 					<LastTurn last={scorer.stats[player.seat].last!} />
@@ -364,10 +364,6 @@
 
 		.facts div {
 			gap: var(--space-1);
-		}
-
-		.long {
-			display: none;
 		}
 
 		.others li {
