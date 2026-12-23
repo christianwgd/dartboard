@@ -12,6 +12,9 @@ If you undo a match's last checkout the match is live again and drops out of the
 the darts you threw. Every dart you threw counts, also the ones in a bust. A busted turn scores 0 points but
 its darts still count, so busting always costs you average.
 
+During a match, **Match avg** (in Cricket **Match MPR**, marks per round) covers the whole match so far, across all its
+legs and sets. **Leg darts** counts the darts of the current leg only.
+
 **First-9 average** is the same calculation for the first nine darts of every leg (your first three turns). It
 shows how fast you start, without the finishing. A leg that ended before you threw nine darts counts the darts
 you threw (so a quick leg is not punished).

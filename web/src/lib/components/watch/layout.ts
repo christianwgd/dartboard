@@ -7,7 +7,7 @@ export interface Layout {
 	board: number;
 	unit: number;
 	figure: number;
-	/** Panels too narrow for whole words next to the figures. */
+	/** Narrow panels: the line under the score moves closer together. */
 	tight: boolean;
 	/** Room to list the darts of the last turn next to its total. */
 	details: boolean;
@@ -39,7 +39,7 @@ function panels(w: number, h: number, seats: number, digits: number) {
 				rows,
 				unit,
 				figure,
-				tight: panelW < 210,
+				tight: panelW < unit * 21,
 				details: panelW >= unit * 21,
 				fits: room >= 30 && panelW >= 150
 			};

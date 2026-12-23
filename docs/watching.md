@@ -5,7 +5,7 @@ Others can follow a match live on a TV, a computer or a phone, without an accoun
 1. On the scoring screen, open the menu (the three dots at the top right) and choose **Create link**.
 2. Scan the QR code, or open the link on the other screen. **Full screen** hides the browser.
 
-The page shows every player's score, the darts of the current turn, the checkout suggestion, averages and legs; in
+The page shows every player's score, the darts of the current turn, the checkout suggestion, match averages and legs; in
 [Cricket](rules.md#cricket) the marks, points and marks per round. It
 updates about once a second. A dartboard shows where each dart landed: the field lights up and stays lit until the turn
 is over. It needs the darts, so it goes away while everyone enters only totals, and on small screens with many players.

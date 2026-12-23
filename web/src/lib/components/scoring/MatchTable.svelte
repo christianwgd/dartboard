@@ -16,9 +16,9 @@
 			<th scope="col" class="n">Legs</th>
 			<th scope="col" class="n">
 				{#if cricket}
-					<span class="short">MPR</span><span class="long">Marks per round</span>
+					Match MPR
 				{:else}
-					<span class="short">Avg</span><span class="long">Average</span>
+					<span class="short">Match avg</span><span class="long">Match average</span>
 				{/if}
 			</th>
 			<th scope="col" class="n">

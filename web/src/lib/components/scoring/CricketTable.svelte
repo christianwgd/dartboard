@@ -41,11 +41,11 @@
 		const roomy = col >= 110;
 		const name = Math.max(11, Math.min(34, unit * 0.6, col * 0.24));
 		const points = Math.max(9, Math.min(130, unit * 1.45, (col * 0.84) / (digits * 0.62)));
-		const small = Math.max(
-			10,
-			Math.min(24, unit * 0.45, col / (roomy ? (setsPlayed ? 15 : 11.5) : 6))
-		);
-		const head = 8 + name * 1.15 + points + small * 1.6;
+		// Legs and marks per round share a line where it is wide enough, else each gets its own.
+		const most = Math.min(24, unit * 0.45);
+		const stacked = roomy && legsPlayed && col < most * (setsPlayed ? 18 : 14.5);
+		const small = Math.max(10, Math.min(most, col / (roomy ? 9 : 6)));
+		const head = 8 + name * 1.15 + points + small * (stacked ? 3.2 : 1.6);
 		const row = Math.floor((box.h - head) / FIELDS.length) - 1;
 		return {
 			label,
@@ -55,7 +55,8 @@
 			small,
 			mark: Math.min(84, row * 0.84, col * 0.7),
 			field: Math.max(12, Math.min(44, row * 0.66, label * 0.42)),
-			roomy
+			roomy,
+			stacked
 		};
 	});
 
@@ -98,7 +99,7 @@
 							<th scope="col" class="player" class:up aria-current={up}>
 								<span class="name">{match.players[seat].displayName}</span>
 								<span class="points score"><Counter value={s.liveRemaining} /></span>
-								<span class="more num">
+								<span class="more num" class:stacked={size.stacked}>
 									{#if legsPlayed}
 										<span>
 											{#if setsPlayed}{size.roomy ? 'Sets' : 'S'}&nbsp;<b>
@@ -107,7 +108,9 @@
 										</span>
 									{/if}
 									{#if size.roomy}
-										<span title="Marks per round">MPR&nbsp;{stats[seat].average.toFixed(2)}</span>
+										<span title="Marks per round in this match">
+											Match MPR&nbsp;{stats[seat].average.toFixed(2)}
+										</span>
 									{/if}
 								</span>
 							</th>
@@ -256,6 +259,14 @@
 
 	.more span + span {
 		margin-left: 0.7em;
+	}
+
+	.stacked span {
+		display: block;
+	}
+
+	.stacked span + span {
+		margin-left: 0;
 	}
 
 	tbody tr {
