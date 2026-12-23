@@ -71,7 +71,7 @@ nav:
       - Backup & upgrades: operations.md
   - Development:
       - Local setup: development.md
+      - Architecture: architecture.md
       - Releases: releasing.md
       - API: api.md
-  - Roadmap: roadmap.md
   - Changelog: changelog.md
