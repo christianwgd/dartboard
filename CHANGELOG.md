@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.0](https://github.com/christianwgd/dartboard/compare/v1.6.0...v1.7.0) (2026-12-23)
+
+
+### 🎯 Features
+
+* Add Around the Clock ([#93](https://github.com/christianwgd/dartboard/issues/93)) ([3109c7f](https://github.com/christianwgd/dartboard/commit/3109c7fc0b076c73df83aa1f5b5469ba4195e5cb))
+* Add Cricket statistics ([#91](https://github.com/christianwgd/dartboard/issues/91)) ([fd2918e](https://github.com/christianwgd/dartboard/commit/fd2918ed5cd181270d200097fdc2f167a29224b5))
+
 ## [1.6.0](https://github.com/christianwgd/dartboard/compare/v1.5.0...v1.6.0) (2026-12-23)
 
 
