@@ -148,14 +148,10 @@
 		flex: 0 1 14rem;
 		min-width: 0;
 		min-height: 44px;
-		padding: 0 var(--space-3);
-		border: 1px solid var(--line);
-		border-radius: 8px;
-		background: var(--slate-2);
-		color: var(--chalk);
+		padding: 0 40px 0 var(--space-3);
+		border: 2px solid var(--line);
 		font: inherit;
 		font-weight: 700;
-		text-overflow: ellipsis;
 	}
 
 	.actions {
