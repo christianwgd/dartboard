@@ -26,11 +26,3 @@ Dependabot is configured to use `deps:` (Python, Docker) and `ci:` (GitHub Actio
    `ghcr.io/christianwgd/dartboard` with tags `X.Y.Z`, `X.Y`, `X` and `latest`.
 
 Every push to `main` additionally publishes the `edge` tag.
-
-## Repository settings
-
-- *Settings → Actions → General → Workflow permissions*: enable
-  **Allow GitHub Actions to create and approve pull requests**.
-- After the first image push, make the package public under
-  *Packages → dartboard → Package settings* so it can be pulled without login.
-- *Settings → Pages*: set source to **GitHub Actions** for the documentation site.
