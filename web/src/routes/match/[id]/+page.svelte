@@ -4,7 +4,7 @@
 	import { base, href } from '#lib/base.ts';
 	import Play from '#lib/components/scoring/Play.svelte';
 	import { loginPath, withoutBase } from '#lib/nav.ts';
-	import type { Scoring } from '#lib/engine/cricket.ts';
+	import type { DemoRule } from '#lib/scoring/demo.ts';
 	import { session } from '#lib/session.svelte.ts';
 
 	// Signed-out visitors go to the login page and come back to this match.
@@ -16,7 +16,7 @@
 	});
 
 	// Development only: `?demo` (or `?demo=4` for four players) runs without an API; see scoring/demo.ts.
-	// `&cricket=cutthroat` plays Cricket instead of 501.
+	// `&rule=cutthroat` plays Cricket and `&rule=multiplier` Around the Clock instead of 501.
 	function demoSeats(value: string | null): number {
 		if (value === null) return 0;
 		return Math.min(8, Math.max(1, Number(value) || 2));
@@ -28,7 +28,7 @@
 		<Play
 			id={Number(page.params.id)}
 			demo={demoSeats(page.url.searchParams.get('demo'))}
-			scoring={page.url.searchParams.get('cricket') as Scoring | null}
+			rule={page.url.searchParams.get('rule') as DemoRule | null}
 		/>
 	{/key}
 {:else if session.status === 'offline'}

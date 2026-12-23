@@ -14,7 +14,7 @@
 
 <fieldset>
 	<legend>{legend}</legend>
-	<div class="seg">
+	<div class="seg" class:many={options.length > 4}>
 		{#each options as option (option.value)}
 			<label>
 				<input
@@ -61,6 +61,16 @@
 
 	label + label {
 		border-left: 2px solid var(--line);
+	}
+
+	/* Five or more: long labels take room from the short ones, and the text is a little smaller. */
+	.many label {
+		flex: 1 1 auto;
+	}
+
+	.many span {
+		padding: 0 6px;
+		font-size: clamp(0.9375rem, 4vw, 1.25rem);
 	}
 
 	input {

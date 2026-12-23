@@ -4,8 +4,17 @@ import type { MatchOut, MatchPlayer, TurnOut } from '#lib/api/matches.ts';
 import { isCricket, type CricketConfig } from '#lib/engine/cricket.ts';
 import { playCricket } from '#lib/engine/cricketmatch.ts';
 import { suggest, type Suggestion } from '#lib/engine/checkout.ts';
-import { replay, type GameConfig, type MatchView, type Turn } from '#lib/engine/match.ts';
-import { applyTurn, isIn, legStarter, matchState, type Dart } from '#lib/engine/x01.ts';
+import {
+	averageOf,
+	countdownTurn,
+	isX01,
+	replay,
+	startOf,
+	type GameConfig,
+	type MatchView,
+	type Turn
+} from '#lib/engine/match.ts';
+import { isIn, legStarter, matchState, type Dart } from '#lib/engine/x01.ts';
 import type { Op } from './outbox.ts';
 
 /** A committed turn with the id the server knows it by. */
@@ -89,14 +98,17 @@ export function applyQueue(
 
 /** The turn a seat threw last, for checking it was entered correctly. */
 export interface LastTurn {
-	/** Points it scored, 0 for a bust; in Cricket its marks. */
+	/** Points it scored, 0 for a bust; in Cricket its marks, in Around the Clock the numbers it moved on. */
 	scored: number;
 	isBust: boolean;
 	/** Empty when the turn was entered as a total. */
 	darts: readonly Dart[];
 }
 
-/** In Cricket `average` is marks per round and `highestTurn` the most marks in a turn. */
+/**
+ * In Cricket `average` is marks per round and `highestTurn` the most marks in a turn. In Around the
+ * Clock they are the hit rate in percent and the most numbers.
+ */
 export interface SeatStats {
 	points: number;
 	darts: number;
@@ -105,6 +117,8 @@ export interface SeatStats {
 	highestTurn: number;
 	/** Score left before the checkout turn, or null with no checkout. */
 	bestCheckout: number | null;
+	/** Fewest darts in a leg this seat won, or null. A total counts as three. */
+	bestLeg: number | null;
 	legsWon: number;
 	/** Null before the seat's first turn. Carries over into the next leg. */
 	last: LastTurn | null;
@@ -117,6 +131,7 @@ function noStats(): SeatStats {
 		average: 0,
 		highestTurn: 0,
 		bestCheckout: null,
+		bestLeg: null,
 		legsWon: 0,
 		last: null
 	};
@@ -141,42 +156,46 @@ function cricketStats(config: CricketConfig, seats: number, turns: readonly Turn
 export function matchStats(config: GameConfig, seats: number, turns: readonly Turn[]): SeatStats[] {
 	if (isCricket(config)) return cricketStats(config, seats, turns);
 	const stats = Array.from({ length: seats }, noStats);
-	const remaining = new Array<number>(seats).fill(config.start);
+	const start = startOf(config);
+	const remaining = new Array<number>(seats).fill(start);
+	const counted = new Array<number>(seats).fill(0);
+	const legDarts = new Array<number>(seats).fill(0);
 	const winners: number[] = [];
 	let seat = legStarter(0, seats);
 
 	for (const turn of turns) {
 		const before = remaining[seat];
-		const r =
-			turn.total !== undefined
-				? applyTurn(before, config, { total: turn.total })
-				: applyTurn(before, config, { darts: turn.darts });
+		const { result: r, ...thrown } = countdownTurn(config, before, turn);
 		const scored = before - r.remainingAfter;
 		const s = stats[seat];
 		s.points += scored;
-		s.darts += turn.total !== undefined ? 3 : turn.darts.length;
+		s.darts += thrown.darts;
+		legDarts[seat] += thrown.darts;
+		counted[seat] += thrown.counted;
 		s.highestTurn = Math.max(s.highestTurn, scored);
 		s.last = { scored, isBust: r.isBust, darts: turn.darts ?? [] };
 		remaining[seat] = r.remainingAfter;
 		if (r.isCheckout) {
 			s.legsWon++;
 			s.bestCheckout = Math.max(s.bestCheckout ?? 0, before);
+			s.bestLeg = Math.min(s.bestLeg ?? Infinity, legDarts[seat]);
 			winners.push(seat);
 			if (matchState(config, seats, winners).winner !== null) break;
-			remaining.fill(config.start);
+			remaining.fill(start);
+			legDarts.fill(0);
 			seat = legStarter(winners.length, seats);
 		} else {
 			seat = (seat + 1) % seats;
 		}
 	}
-	for (const s of stats) s.average = s.darts > 0 ? (s.points * 3) / s.darts : 0;
+	stats.forEach((s, i) => (s.average = averageOf(config, counted[i], s.darts)));
 	return stats;
 }
 
 /** What to throw with the darts still in hand, or null when the turn or the match is over. */
 export function suggestFor(view: MatchView, players: readonly MatchPlayer[]): Suggestion | null {
 	const { config, pendingResult, dartsInHand } = view;
-	if (isCricket(config) || view.matchFinished || dartsInHand === 0) return null;
+	if (!isX01(config) || view.matchFinished || dartsInHand === 0) return null;
 	if (pendingResult?.isBust || pendingResult?.isCheckout) return null;
 	const left = view.seats[view.currentSeat].liveRemaining;
 	if (!isIn(config, left)) return null;

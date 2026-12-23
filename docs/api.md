@@ -63,7 +63,8 @@ Sessions last 90 days. Set `DJANGO_SESSION_DAYS` to change that (see [Configurat
 | `DELETE /matches/{id}` | Delete a mistaken match (staff or whoever started it) |
 | `GET /stats/players/{id}` | A player's X01 totals and last 20 matches |
 | `GET /stats/players/{id}/cricket` | The same for Cricket |
-| `GET /stats/players/{id}/trend` | A player's average, first-9 average, checkout % or marks per round over time |
+| `GET /stats/players/{id}/atc` | The same for Around the Clock, with the hit rate per number |
+| `GET /stats/players/{id}/trend` | A player's average, first-9 average, checkout %, marks per round or hit rate over time |
 | `GET /stats/players/{id}/hits` | How often a player hit each field |
 | `GET /stats/head-to-head` | Two players against each other |
 
@@ -110,8 +111,9 @@ valid, `403` for something you may not do, `409` when the state does not allow i
 
 ## Matches
 
-A match has a `mode`, `x01` or `cricket`, and the `config` of that game. For X01 that is `start` (101 to 1001), `inRule` and
-`outRule`; for Cricket `scoring` (`standard`, `cutthroat` or `none`). Both have `legsToWin` (1 to 11) and
+A match has a `mode`, `x01`, `cricket` or `atc` (Around the Clock), and the `config` of that game. For X01 that is `start` (101 to 1001), `inRule` and
+`outRule`; for Cricket `scoring` (`standard`, `cutthroat` or `none`); for Around the Clock `advance` (`one`, `multiplier` or
+`doubles`) and `bull`. All have `legsToWin` (1 to 11) and
 `setsToWin` (1 to 7, or `null` for no sets). Rules of the other game answer `400`. A match also has players in throwing order (`playerIds`, 1 to 8, distinct; the position is
 the seat) and optionally a `leagueId`. Without a league it is a quick-play match. With one, every player
 must be a member of that league, otherwise the answer is `400`.
@@ -133,6 +135,9 @@ The server applies the X01 rules: remaining score, bust (a bust stores `total` 0
 score), checkout, and for darts the number of darts thrown at a double (empty for totals and with
 straight-out). A checkout closes the leg, updates the legs and sets won, and either opens the next leg
 (the starter rotates every leg) or finishes the match (`status` `done`, `winnerPlayerId`, `finishedAt`).
+
+In Around the Clock a turn also needs its `darts`. Its `total` is how many numbers it moved on, `marks` the darts that
+hit and `remainingAfter` how many numbers are left.
 
 In Cricket a turn always needs its `darts`; a `total` answers `422`. The server works out the `marks` that counted
 (those that closed a field or scored) and stores the points scored as `total`, in cutthroat counted once however many
@@ -166,7 +171,7 @@ matches that are not live.
 
 All numbers are defined on the [Statistics](statistics.md) page. They cover finished matches only (live and
 aborted matches are left out). X01 numbers are aggregates over one stored row per player and finished leg
-(`LegStat`), Cricket numbers over the turns, so the answers are fast and the number of database queries does not grow with the number of matches.
+(`LegStat`), the other games' numbers over the turns, so the answers are fast and the number of database queries does not grow with the number of matches.
 
 `GET /stats/players/{id}` takes optional filters: `leagueId`, and `from` / `to` (ISO datetimes; a leg counts when it
 ended inside the period). It answers `matchesPlayed`, `matchesWon`, `legsPlayed`, `legsWon`, `avg` (3-dart
@@ -179,16 +184,20 @@ A number that cannot be computed yet (no darts, no double thrown) is `null`.
 `legsWon`, `mpr` (marks per round), `bestLeg` (fewest darts), `bestTurn`, `count9`, `count5`, `marks`, `darts` and
 `recent`, where `avg` is the marks per round of the match.
 
-`GET /stats/players/{id}/trend?metric=avg|first9|checkoutPct|mpr&bucket=match|week|month` (plus the same filters)
+`GET /stats/players/{id}/atc` does the same for Around the Clock: `hitRate` (percent), `bestLeg` (fewest darts),
+`bestTurn` (most numbers), `perfectTurns` (three hits), `hits`, `darts`, `numbers` (`[{number, darts, hits}]`, 25 is the
+bull) and `recent`, where `avg` is the hit rate of the match.
+
+`GET /stats/players/{id}/trend?metric=avg|first9|checkoutPct|mpr|hitRate&bucket=match|week|month` (plus the same filters)
 returns `[{t, value, n}]`, oldest first and at most the latest 200 points. `t` is the end of the match, or the
-start of the week (Monday) or month; `mpr` is about Cricket, the others about X01; `n` is the number of legs behind the point. Points without a value (for
+start of the week (Monday) or month; `mpr` is about Cricket, `hitRate` about Around the Clock, the others about X01; `n` is the number of legs behind the point. Points without a value (for
 example a month with no double thrown at in `checkoutPct`) are left out.
 
 `GET /stats/players/{id}/hits` (plus the same filters) lists `{segment, multiplier, n}`, most hit first. It counts the
 darts that were entered one by one; a miss is segment 0. `mode=cricket` asks for the darts of Cricket matches instead of X01.
 
 `GET /stats/head-to-head?a=&b=` looks at finished matches both players took part in and returns `matches` and,
-for each side (`a`, `b`), `matchesWon`, `legsWon` and `avg` (measured in those matches only). With `mode=cricket` it compares Cricket matches and `avg` is marks per round. The same player
+for each side (`a`, `b`), `matchesWon`, `legsWon` and `avg` (measured in those matches only). With `mode=cricket` it compares Cricket matches and `avg` is marks per round, with `mode=atc` it is the hit rate. The same player
 twice answers `400`.
 
 The rows are kept up to date while you play: a checkout writes them, undoing it removes them. If they are ever

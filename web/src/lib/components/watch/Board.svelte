@@ -14,10 +14,18 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
 	import { dartLabel } from '#lib/engine/checkout.ts';
-	import { at, field, ORDER, R, ring, spot } from '#lib/board.ts';
+	import { at, field, ORDER, R, ring, spot, whole } from '#lib/board.ts';
 
-	let { hits, mood = null }: { hits: readonly Hit[]; mood?: 'bust' | 'max' | 'leg' | null } =
-		$props();
+	let {
+		hits,
+		aim = null,
+		mood = null
+	}: {
+		hits: readonly Hit[];
+		/** The number to throw at in Around the Clock: all of it, or only its double. */
+		aim?: { segment: number; doubles: boolean } | null;
+		mood?: 'bust' | 'max' | 'leg' | null;
+	} = $props();
 
 	// When each dart lands, remembered so a later dart does not restart the ones before it.
 	let waits: Record<string, number> = {};
@@ -64,11 +72,17 @@
 	<g class="numbers" aria-hidden="true">
 		{#each ORDER as n, i (n)}
 			{@const p = at(R.numbers, i * 18)}
-			<text class:lit={darts.some(({ dart }) => dart.segment === n)} x={p.x} y={p.y} dy="0.36em">
+			<text
+				class:lit={darts.some(({ dart }) => dart.segment === n) || aim?.segment === n}
+				x={p.x}
+				y={p.y}
+				dy="0.36em"
+			>
 				{n}
 			</text>
 		{/each}
 	</g>
+	{#if aim}<path class="aim" d={whole(aim.segment, aim.doubles)} />{/if}
 	{#if mood === 'max' || mood === 'leg'}
 		<g class="wave">
 			{#each ORDER as n, i (n)}
@@ -155,6 +169,15 @@
 
 	.numbers .lit {
 		fill: var(--board-lit);
+	}
+
+	/* Lit but clearly calmer than a field that was hit. */
+	.aim {
+		fill: var(--board-lit);
+		fill-opacity: 0.32;
+		stroke: var(--board-lit);
+		stroke-width: 3;
+		stroke-linejoin: round;
 	}
 
 	.glow {

@@ -11,18 +11,25 @@ export const PERIODS: { value: Period; label: string }[] = [
 	{ value: '90d', label: '90 days' }
 ];
 
-export type Game = 'x01' | 'cricket';
+export type Game = 'x01' | 'cricket' | 'atc';
 
 export const GAMES: { value: Game; label: string }[] = [
 	{ value: 'x01', label: 'X01' },
-	{ value: 'cricket', label: 'Cricket' }
+	{ value: 'cricket', label: 'Cricket' },
+	{ value: 'atc', label: 'Clock' }
 ];
+
+export const GAME_NAMES: Record<Game, string> = {
+	x01: 'X01',
+	cricket: 'Cricket',
+	atc: 'Around the Clock'
+};
 
 export function parseGame(raw: string | null | undefined): Game {
 	return GAMES.find((g) => g.value === raw)?.value ?? 'x01';
 }
 
-export type Metric = 'avg' | 'first9' | 'checkoutPct' | 'mpr';
+export type Metric = 'avg' | 'first9' | 'checkoutPct' | 'mpr' | 'hitRate';
 
 /** What the trend can show, per game; the first one is shown to begin with. */
 export const METRICS: Record<Game, { value: Metric; label: string }[]> = {
@@ -31,7 +38,8 @@ export const METRICS: Record<Game, { value: Metric; label: string }[]> = {
 		{ value: 'first9', label: 'First 9' },
 		{ value: 'checkoutPct', label: 'Checkout' }
 	],
-	cricket: [{ value: 'mpr', label: 'Marks per round' }]
+	cricket: [{ value: 'mpr', label: 'Marks per round' }],
+	atc: [{ value: 'hitRate', label: 'Hit rate' }]
 };
 
 const DASH = '\u2013';
@@ -139,6 +147,8 @@ export function axisDates(ticks: number[], step: number): string[] {
 
 export type X01Stats = components['schemas']['PlayerStatsOut'];
 export type CricketStats = components['schemas']['CricketStatsOut'];
+export type AtcStats = components['schemas']['AtcStatsOut'];
+type AnyStats = X01Stats | CricketStats | AtcStats;
 
 export interface Figure {
 	label: string;
@@ -155,12 +165,14 @@ export interface Sheet {
 	recent: X01Stats['recent'];
 	/** Legs without darts, which some numbers leave out. */
 	scoreOnlyLegs: number;
+	/** Around the Clock: hits per number. */
+	numbers: AtcStats['numbers'];
 	/** How the average of a match is written, and what it is called. */
 	average: (value: number | null | undefined) => string;
 	averageName: string;
 }
 
-function wins(stats: X01Stats | CricketStats): Figure {
+function wins(stats: AnyStats): Figure {
 	return {
 		label: 'Win rate',
 		value: fmtPct(winRate(stats.matchesWon, stats.matchesPlayed)),
@@ -168,7 +180,7 @@ function wins(stats: X01Stats | CricketStats): Figure {
 	};
 }
 
-function legs(stats: X01Stats | CricketStats): Figure {
+function legs(stats: AnyStats): Figure {
 	return { label: 'Legs won', value: `${stats.legsWon} of ${stats.legsPlayed}` };
 }
 
@@ -204,6 +216,7 @@ export function x01Sheet(stats: X01Stats): Sheet {
 		],
 		recent: stats.recent,
 		scoreOnlyLegs: stats.scoreOnlyLegs,
+		numbers: [],
 		average: fmtAvg,
 		averageName: 'average'
 	};
@@ -232,7 +245,39 @@ export function cricketSheet(stats: CricketStats): Sheet {
 		],
 		recent: stats.recent,
 		scoreOnlyLegs: 0,
+		numbers: [],
 		average: fmtMpr,
 		averageName: 'marks per round'
+	};
+}
+
+export function atcSheet(stats: AtcStats): Sheet {
+	return {
+		game: 'atc',
+		played: stats.matchesPlayed,
+		headline: [
+			{
+				label: 'Hit rate',
+				value: fmtPct(stats.hitRate),
+				hint: `${stats.hits} of ${stats.darts} darts`
+			},
+			{ label: 'Best turn', value: `+${stats.bestTurn}`, hint: 'numbers' },
+			{
+				label: 'Best leg',
+				value: fmtCount(stats.bestLeg),
+				hint: stats.bestLeg === null ? undefined : 'darts'
+			},
+			wins(stats)
+		],
+		detail: [
+			legs(stats),
+			{ label: 'Three hits in a turn', value: fmtCount(stats.perfectTurns) },
+			{ label: 'Darts thrown', value: fmtCount(stats.darts) }
+		],
+		recent: stats.recent,
+		scoreOnlyLegs: 0,
+		numbers: stats.numbers,
+		average: fmtPct,
+		averageName: 'hit rate'
 	};
 }

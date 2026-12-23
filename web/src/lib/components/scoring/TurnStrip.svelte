@@ -7,13 +7,17 @@
 	let { scorer }: { scorer: Scorer } = $props();
 
 	let slots = $derived([0, 1, 2]);
+	// Only in X01 a dart is worth points.
+	let points = $derived(!scorer.cricket && !scorer.atc);
 	// Alone at the board there is no row of other players to show the last turn in.
 	let ownLast = $derived(
-		scorer.seatCount === 1 && scorer.pending.length === 0 ? (scorer.stats[0]?.last ?? null) : null
+		scorer.seatCount === 1 && !scorer.atc && scorer.pending.length === 0
+			? (scorer.stats[0]?.last ?? null)
+			: null
 	);
 </script>
 
-<div class="strip" class:cricket={scorer.cricket}>
+<div class="strip" class:still={!points}>
 	<ul class="darts" aria-label="Darts of this turn">
 		{#each slots as i (i)}
 			{@const d = scorer.pending[i]}
@@ -24,13 +28,14 @@
 						class="chip"
 						class:pop={scorer.touched}
 						aria-pressed={scorer.selected === i}
-						aria-label="{dartLabel(d)}{scorer.cricket
+						aria-label="{dartLabel(d)}{points ? `, ${dartPoints(d)} points` : ''}{scorer.atc
 							? ''
-							: `, ${dartPoints(d)} points`}. Tap to change."
+							: '. Tap to change.'}"
+						disabled={scorer.atc}
 						onclick={() => scorer.selectChip(i)}
 					>
 						<span class="what">{dartLabel(d)}</span>
-						{#if !scorer.cricket}<span class="pts num">{dartPoints(d)}</span>{/if}
+						{#if points}<span class="pts num">{dartPoints(d)}</span>{/if}
 					</button>
 				{:else}
 					<span class="empty" aria-hidden="true"></span>
@@ -39,7 +44,7 @@
 					{#key scorer.ghost.n}
 						<span class="chip ghost" aria-hidden="true">
 							<span class="what">{dartLabel(scorer.ghost.dart)}</span>
-							{#if !scorer.cricket}
+							{#if points}
 								<span class="pts num">{dartPoints(scorer.ghost.dart)}</span>
 							{/if}
 						</span>
@@ -53,7 +58,7 @@
 		<LastTurn last={ownLast} />
 	{:else if scorer.turnTotal !== null && scorer.pending.length > 0}
 		<p class="turn num" aria-label="This turn">
-			{scorer.turnTotal}
+			{scorer.atc ? '+' : ''}{scorer.turnTotal}
 			{#if scorer.cricket}<small>{scorer.turnTotal === 1 ? 'mark' : 'marks'}</small>{/if}
 		</p>
 	{/if}
@@ -90,12 +95,12 @@
 	}
 
 	/* Nothing but the darts and their marks: one line, so the table above never changes its size. */
-	.cricket {
+	.still {
 		flex-wrap: nowrap;
 		overflow: hidden;
 	}
 
-	.cricket .turn {
+	.still .turn {
 		min-width: 0;
 		white-space: nowrap;
 	}
@@ -133,6 +138,11 @@
 		font-family: var(--font-display);
 		cursor: pointer;
 		touch-action: manipulation;
+	}
+
+	.chip:disabled {
+		cursor: default;
+		opacity: 1;
 	}
 
 	.chip.pop {

@@ -1,13 +1,16 @@
 """
 Statistics of the games that are not X01, as aggregates over the turns themselves: their turns store the
-marks and always have darts, so nothing has to be kept next to them. Every function runs a fixed number of
-queries. Only finished matches count. Periods go by the time a leg ended, as in ``games.stats``.
+marks (in Around the Clock the darts that hit) and always have darts, so nothing has to be kept next to
+them. Every function runs a fixed number of queries. Only finished matches count. Periods go by the time a
+leg ended, as in ``games.stats``.
 """
 from django.db.models import Count, F, Max, Q, Sum
 from django.db.models.functions import TruncMonth, TruncWeek
 
-from games.models import Match, Turn
-from games.stats import RECENT_MATCHES, TREND_POINTS, shared_matches, three_dart_avg, with_opponents
+from games import atc
+from games.models import Dart, Match, Turn
+from games.stats import RECENT_MATCHES, TREND_POINTS, percentage, shared_matches, three_dart_avg, with_opponents
+from games.x01 import MAX_DARTS
 
 NINE_MARKS = 9
 FIVE_MARKS = 5
@@ -32,22 +35,72 @@ def marks_per_round(row):
     return three_dart_avg(row['s_marks'] or 0, row['s_darts'] or 0)
 
 
-def cricket_totals(player_id, league_id=None, since=None, until=None):
-    turns = finished_turns(Match.Mode.CRICKET, player_id, league_id, since, until)
+def hit_rate(row):
+    return percentage(row['s_marks'] or 0, row['s_darts'] or 0)
+
+
+def _totals(turns, player_id, value, **extra):
+    """What both games have, and the raw sums with the ``extra`` ones."""
     t = turns.aggregate(
         matches=Count('leg__match', distinct=True),
         matches_won=Count('leg__match', distinct=True, filter=Q(leg__match__winner_id=player_id)),
         legs=Count('leg', distinct=True), legs_won=_won_legs(player_id),
-        s_marks=Sum('marks'), s_darts=Sum('darts_used'), best_turn=Max('marks'),
+        s_marks=Sum('marks'), s_darts=Sum('darts_used'), **extra,
+    )
+    return {
+        'matches_played': t['matches'], 'matches_won': t['matches_won'], 'legs_played': t['legs'],
+        'legs_won': t['legs_won'], 'best_leg': best_leg(turns, player_id), 'darts': t['s_darts'] or 0,
+        'recent': recent_matches(turns, player_id, value),
+    }, t
+
+
+def cricket_totals(player_id, league_id=None, since=None, until=None):
+    turns = finished_turns(Match.Mode.CRICKET, player_id, league_id, since, until)
+    totals, t = _totals(
+        turns, player_id, marks_per_round, best_turn=Max('marks'),
         nine=Count('pk', filter=Q(marks=NINE_MARKS)), five=Count('pk', filter=Q(marks__gte=FIVE_MARKS)),
     )
     return {
-        'matches_played': t['matches'], 'matches_won': t['matches_won'],
-        'legs_played': t['legs'], 'legs_won': t['legs_won'], 'mpr': marks_per_round(t),
-        'best_leg': best_leg(turns, player_id), 'best_turn': t['best_turn'] or 0,
-        'count9': t['nine'], 'count5': t['five'], 'marks': t['s_marks'] or 0, 'darts': t['s_darts'] or 0,
-        'recent': recent_matches(turns, player_id, marks_per_round),
+        **totals, 'mpr': marks_per_round(t), 'best_turn': t['best_turn'] or 0, 'count9': t['nine'],
+        'count5': t['five'], 'marks': t['s_marks'] or 0,
     }
+
+
+def atc_totals(player_id, league_id=None, since=None, until=None):
+    turns = finished_turns(Match.Mode.ATC, player_id, league_id, since, until)
+    totals, t = _totals(
+        turns, player_id, hit_rate, best_turn=Max('total'), perfect=Count('pk', filter=Q(marks=MAX_DARTS)),
+    )
+    return {
+        **totals, 'hit_rate': hit_rate(t), 'best_turn': t['best_turn'] or 0, 'perfect_turns': t['perfect'],
+        'hits': t['s_marks'] or 0, 'numbers': atc_numbers(turns),
+    }
+
+
+def atc_numbers(turns):
+    """
+    Darts and hits per number, 1 to 20 and the bull, of the numbers thrown at.
+
+    Which number a dart was meant for follows from the darts before it, so the turns are replayed (one query).
+    """
+    rows = Dart.objects.filter(turn__in=turns).order_by('turn__leg_id', 'turn__ord', 'idx').values_list(
+        'turn__leg_id', 'turn__leg__match__config', 'segment', 'multiplier',
+    )
+    thrown, hits, configs = {}, {}, {}
+    leg = config = None
+    left = 0
+    for leg_id, stored, segment, multiplier in rows.iterator():
+        if leg_id != leg:
+            leg = leg_id
+            key = (stored.get('advance'), stored.get('bull'))
+            config = configs.setdefault(key, atc.AtcConfig.from_dict(stored))
+            left = config.start
+        number = atc.target(config, left)
+        result = atc.apply_turn(left, config, [(segment, multiplier)])
+        thrown[number] = thrown.get(number, 0) + 1
+        hits[number] = hits.get(number, 0) + result.hits
+        left = result.left
+    return [{'number': n, 'darts': thrown[n], 'hits': hits[n]} for n in sorted(thrown)]
 
 
 def best_leg(turns, player_id):

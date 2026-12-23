@@ -63,6 +63,15 @@ class CricketMatchConfig(Schema):
     setsToWin: Optional[int] = Field(..., ge=1, le=7)
 
 
+class AtcMatchConfig(Schema):
+    """Around the Clock: what a hit is worth, and whether the bull comes after 20."""
+
+    advance: Literal['one', 'multiplier', 'doubles']
+    bull: bool
+    legsToWin: int = Field(..., ge=1, le=11)
+    setsToWin: Optional[int] = Field(..., ge=1, le=7)
+
+
 class Dart(Schema):
     # Ranges are checked by the rules of the game so the error is a plain `detail` message.
     segment: int
@@ -92,7 +101,7 @@ class TurnOut(Schema):
     remainingAfter: int
     isBust: bool
     isCheckout: bool
-    marks: Optional[int] = None  # Cricket only
+    marks: Optional[int] = None  # Cricket: marks that counted; Around the Clock: darts that hit
     dartsUsed: int
     darts: list[Dart]
 
@@ -109,8 +118,8 @@ class LegOut(Schema):
 
 class MatchSummaryOut(Schema):
     id: int
-    mode: Literal['x01', 'cricket']
-    config: Union[MatchConfig, CricketMatchConfig]  # the one that belongs to `mode`
+    mode: Literal['x01', 'cricket', 'atc']
+    config: Union[MatchConfig, CricketMatchConfig, AtcMatchConfig]  # the one that belongs to `mode`
     status: Literal['live', 'done', 'aborted']
     league: Optional[MatchLeagueOut] = None
     createdAt: datetime
@@ -130,8 +139,8 @@ class MatchConflictOut(Schema):
 
 
 class MatchCreateIn(Schema):
-    mode: Literal['x01', 'cricket']
-    config: Union[MatchConfig, CricketMatchConfig]  # the one that belongs to `mode`
+    mode: Literal['x01', 'cricket', 'atc']
+    config: Union[MatchConfig, CricketMatchConfig, AtcMatchConfig]  # the one that belongs to `mode`
     playerIds: list[int] = Field(..., min_length=1, max_length=8)
     leagueId: Optional[int] = None
     # The finished match this one repeats; its watch link then shows the new match.
@@ -196,6 +205,32 @@ class PlayerStatsOut(Schema):
     busts: int
     darts: int
     scoreOnlyLegs: int
+    recent: list[RecentMatchOut]
+
+
+class AtcNumberOut(Schema):
+    """Darts thrown at a number (25 is the bull) and how many of them hit."""
+
+    number: int
+    darts: int
+    hits: int
+
+
+class AtcStatsOut(Schema):
+    """`hitRate` is the percentage of darts that hit; `recent` carries it as `avg`."""
+
+    playerId: int
+    matchesPlayed: int
+    matchesWon: int
+    legsPlayed: int
+    legsWon: int
+    hitRate: Optional[float] = None
+    bestLeg: Optional[int] = None
+    bestTurn: int
+    perfectTurns: int
+    hits: int
+    darts: int
+    numbers: list[AtcNumberOut]
     recent: list[RecentMatchOut]
 
 

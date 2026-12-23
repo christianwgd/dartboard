@@ -4,7 +4,9 @@
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
 	import { rules } from '#lib/matchview.ts';
 	import { Scorer } from '#lib/scoring/scorer.svelte.ts';
-	import type { Scoring } from '#lib/engine/cricket.ts';
+	import type { DemoRule } from '#lib/scoring/demo.ts';
+	import AtcPad from './AtcPad.svelte';
+	import AtcTable from './AtcTable.svelte';
 	import BoardPad from './BoardPad.svelte';
 	import CricketPad from './CricketPad.svelte';
 	import CricketTable from './CricketTable.svelte';
@@ -20,12 +22,12 @@
 	let {
 		id,
 		demo = 0,
-		scoring = null
-	}: { id: number; demo?: number; scoring?: Scoring | null } = $props();
+		rule = null
+	}: { id: number; demo?: number; rule?: DemoRule | null } = $props();
 
 	// The screen is keyed by match id, so one scorer lives exactly as long as one match is shown.
 	// svelte-ignore state_referenced_locally
-	const scorer = new Scorer(id, demo, scoring);
+	const scorer = new Scorer(id, demo, rule);
 	let menu = $state(false);
 	let ending = $state(false);
 	let menuBox = $state<HTMLElement>();
@@ -52,6 +54,7 @@
 	});
 
 	let match = $derived(scorer.match);
+	let x01 = $derived(!scorer.cricket && !scorer.atc);
 	let flash = $derived(scorer.flash);
 	// The keypad stays in place under the Next key, so nothing has to be built again for each turn.
 	let waiting = $derived(scorer.complete && scorer.selected === null);
@@ -108,7 +111,8 @@
 <div
 	class="oche"
 	class:cricket={scorer.cricket && !scorer.finished}
-	class:tap={!scorer.cricket && mode === 'tap' && !aborted && !scorer.finished}
+	class:atc={scorer.atc && !scorer.finished}
+	class:tap={x01 && mode === 'tap' && !aborted && !scorer.finished}
 	style:--vh={innerHeight > 0 ? `${innerHeight / 100}px` : undefined}
 >
 	<header class="bar">
@@ -137,7 +141,7 @@
 					{scorer.queued}
 				</span>{/if}
 		</p>
-		{#if scorer.status === 'ready' && !scorer.finished && !aborted && !scorer.cricket}
+		{#if scorer.status === 'ready' && !scorer.finished && !aborted && x01}
 			<div class="mode" role="group" aria-label="Input">
 				{#each modes as [key, label] (key)}
 					<button
@@ -202,6 +206,9 @@
 				{#if scorer.cricket && match}
 					<CricketTable {match} view={scorer.view} stats={scorer.stats} lively={scorer.touched} />
 					<TurnStrip {scorer} />
+				{:else if scorer.atc && match}
+					<AtcTable {match} view={scorer.view} stats={scorer.stats} />
+					<TurnStrip {scorer} />
 				{:else}
 					<Scoreboard {scorer}>
 						<TurnStrip {scorer} />
@@ -250,6 +257,8 @@
 					<div class="keypad" class:covered={waiting}>
 						{#if scorer.cricket}
 							<CricketPad {scorer} />
+						{:else if scorer.atc}
+							<AtcPad {scorer} />
 						{:else if mode === 'board'}
 							<BoardPad {scorer} />
 						{:else if mode === 'tap'}
@@ -382,8 +391,9 @@
 		--pad-h: clamp(330px, calc(var(--vh) * 46), 620px);
 	}
 
-	/* Cricket needs few keys and a tall table. */
-	.oche.cricket {
+	/* Cricket and Around the Clock need few keys and room for the table. */
+	.oche.cricket,
+	.oche.atc {
 		--pad-h: clamp(216px, calc(var(--vh) * 34), 440px);
 		--pad-now: 100vw;
 		--strip-turn: block;
@@ -401,7 +411,8 @@
 			--pad-w: clamp(540px, 56vw, 900px);
 		}
 
-		.oche.cricket {
+		.oche.cricket,
+		.oche.atc {
 			--pad-w: clamp(330px, 46vw, 760px);
 			--pad-now: var(--pad-w);
 		}

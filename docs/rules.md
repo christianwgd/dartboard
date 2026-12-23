@@ -1,6 +1,6 @@
 # Game rules
 
-Dartboard scores X01 and Cricket matches for one to eight players. This page describes the options exactly as
+Dartboard scores X01, Cricket and Around the Clock matches for one to eight players. This page describes the options exactly as
 the scoring rules implement them. The sections up to *Entering totals or darts* are about X01.
 
 ## Starting score
@@ -64,6 +64,24 @@ long as another player has not closed it. Once everyone has closed a field, it i
 Every dart is entered, there are no totals: the scoreboard needs to know the fields. A dart outside them is entered as
 *Miss or other number*. The scoreboard shows one stroke per mark, a circled cross for a closed field, and **MPR**, the
 marks per round of three darts. Cricket has its own [statistics](statistics.md#cricket).
+
+## Around the Clock
+
+Everyone hits **1 to 20 in order**, and then the bull. Only a dart in the number you are on counts. The first player to
+hit everything wins the leg. Pick it as *Clock* when you set up a match.
+
+| What counts | A hit moves you on by |
+| --- | --- |
+| Any hit (default) | one number, whether it is a single, double or treble |
+| Skip ahead | one number for a single, two for a double, three for a treble |
+| Doubles | one number, and only doubles count |
+
+With **Finish on the bull** (the default) the bull comes after 20: the outer or the inner one, with *Doubles* only the
+inner one. A double or treble never skips the bull. Without it, the leg is won with the 20.
+
+The keypad only shows the number you are on, so a dart is *hit* or *miss*. The scoreboard shows that number and how far
+round everyone is, and the **hit rate**: the share of your darts that hit. The watch page also marks the number on the
+board. Around the Clock has its own [statistics](statistics.md#around-the-clock).
 
 ## Who starts
 
