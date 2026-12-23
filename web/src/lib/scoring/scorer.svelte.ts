@@ -21,7 +21,9 @@ import {
 	type Dart,
 	type X01Config
 } from '#lib/engine/x01.ts';
+import { within } from '#lib/within.ts';
 import { demoMatch, type DemoRule } from './demo.ts';
+import { forgetMatch, outboxKey, savedMatch, saveMatch } from './saved.ts';
 import {
 	checkTotal,
 	dartFor,
@@ -73,6 +75,16 @@ const LEG_MS = 2400;
 const MAX_MS = 700;
 /** A complete turn cannot be confirmed sooner, so a double tap on the last dart does not skip the check. */
 const CONFIRM_AFTER_MS = 350;
+
+/** A saved match opens after this long without an answer. */
+const LOAD_WAIT_MS = 3000;
+const RECONNECT_MS = 5000;
+
+/** No answer, a server error, or signed out: the match on this device is still the best there is. */
+function unreachable(reply: { ok: boolean; status?: number | null }): boolean {
+	if (reply.ok) return false;
+	return reply.status == null || reply.status >= 500 || reply.status === 401;
+}
 
 function store(): Storage | null {
 	try {
@@ -137,6 +149,12 @@ export class Scorer {
 	link = $state<string | null | undefined>(undefined);
 	#live: LiveDarts;
 
+	/** Opened from the copy on this device; nothing is sent until the server's version was compared. */
+	detached = $state(false);
+	#reconnecting = false;
+	#gone = false;
+	#retry: ReturnType<typeof setTimeout> | undefined;
+
 	#outbox: Outbox<MatchOut>;
 	#flashTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -151,7 +169,7 @@ export class Scorer {
 		this.mode = MODES.find((mode) => mode === saved) ?? 'board';
 		this.#live = new LiveDarts((turn, darts) => sendDarts(matchId, turn, darts));
 		this.#outbox = new Outbox<MatchOut>({
-			key: `dartboard.outbox.${matchId}`,
+			key: outboxKey(matchId),
 			storage: demo ? null : undefined,
 			send: (op) => this.#send(op),
 			onConflict: (match, rest) => this.#conflict(match, rest),
@@ -240,7 +258,7 @@ export class Scorer {
 	});
 
 	sync = $derived<SyncState>(
-		this.phase === 'offline'
+		this.detached || this.phase === 'offline'
 			? 'offline'
 			: this.queued > 0 || this.phase === 'sending'
 				? 'saving'
@@ -249,15 +267,27 @@ export class Scorer {
 
 	// Loading ---------------------------------------------------------------------------------
 
-	async load(): Promise<void> {
+	/** `offline`: the server is known to be out of reach, so the saved match opens at once. */
+	async load(offline = false): Promise<void> {
 		this.status = 'loading';
 		let match: MatchOut;
-		const loaded = await getMatch(this.matchId);
-		if (loaded.ok) {
+		const saved = this.demo ? null : savedMatch(this.matchId);
+		const loaded = !saved
+			? await getMatch(this.matchId)
+			: offline
+				? null
+				: await within(getMatch(this.matchId), LOAD_WAIT_MS);
+		if (saved && (!loaded || unreachable(loaded))) {
+			match = saved;
+			this.detached = true;
+		} else if (!loaded) {
+			return;
+		} else if (loaded.ok) {
 			match = loaded.data;
 		} else if (this.demo) {
 			match = demoMatch(this.#demoSeats, this.#demoRule);
 		} else {
+			if (loaded.status === 404) forgetMatch(this.matchId);
 			this.failure =
 				loaded.status === 404 ? 'This match does not exist.' : `${loaded.message} Try again.`;
 			this.status = 'failed';
@@ -266,13 +296,19 @@ export class Scorer {
 		this.#adopt(match, this.#outbox.ops);
 		this.#restorePending();
 		this.status = 'ready';
-		void this.#outbox.flush();
+		this.flush();
+		if (this.detached) return;
 		this.link = this.demo ? null : await getLink(this.matchId);
 		this.#showDarts();
 	}
 
+	#save(match: MatchOut) {
+		if (!this.demo) saveMatch(match);
+	}
+
 	#adopt(match: MatchOut, ops: readonly Op[]): number {
 		const merged = applyQueue(match, ops);
+		if (!this.detached) this.#save(match);
 		this.match = match;
 		this.turns = merged.turns;
 		if (merged.ops.length !== ops.length || merged.ops.some((op, i) => op !== ops[i])) {
@@ -337,6 +373,7 @@ export class Scorer {
 			if (op.kind === 'turn') {
 				const { id, legIndex, seat, darts, total, clientTs } = op;
 				const reply = await postTurn(this.matchId, { id, legIndex, seat, darts, total, clientTs });
+				if (reply.status === 'ok') this.#save(reply.match);
 				return reply.status === 'unavailable' ? { status: 'offline' } : reply;
 			}
 			return await sendUndo(op, {
@@ -347,6 +384,7 @@ export class Scorer {
 				},
 				removeLast: async () => {
 					const undone = await undoLastTurn(this.matchId);
+					if (undone.ok) this.#save(undone.data);
 					return undone.ok ? { status: 'ok' } : failed(undone.status, undone.message);
 				}
 			});
@@ -361,6 +399,7 @@ export class Scorer {
 		this.#savePending();
 		const before = this.turns.length;
 		const merged = applyQueue(match, rest);
+		this.#save(match);
 		this.match = match;
 		this.turns = merged.turns;
 		this.notice =
@@ -377,11 +416,45 @@ export class Scorer {
 		this.notice = message;
 	}
 
+	/** Compares the match opened from this device with the server's, then sends what is waiting. */
+	async #reconnect() {
+		if (this.#reconnecting || this.#gone) return;
+		clearTimeout(this.#retry);
+		this.#reconnecting = true;
+		const loaded = await getMatch(this.matchId);
+		this.#reconnecting = false;
+		if (this.#gone) return;
+		if (loaded.ok) {
+			const ops = this.#outbox.ops;
+			const merged = applyQueue(loaded.data, ops);
+			const same =
+				merged.dropped === 0 &&
+				merged.turns.length === this.turns.length &&
+				merged.turns.every((turn, i) => turn.id === this.turns[i].id);
+			this.detached = false;
+			if (same) this.#adopt(loaded.data, ops);
+			else this.#outbox.replace(this.#conflict(loaded.data, ops));
+			this.flush();
+			this.link = await getLink(this.matchId);
+			this.#showDarts();
+		} else if (unreachable(loaded)) {
+			this.#retry = setTimeout(() => void this.#reconnect(), RECONNECT_MS);
+		} else {
+			this.detached = false;
+			if (loaded.status === 404) forgetMatch(this.matchId);
+			this.failure = loaded.status === 404 ? 'This match does not exist.' : loaded.message;
+			this.status = 'failed';
+		}
+	}
+
 	flush() {
-		void this.#outbox.flush();
+		if (this.detached) void this.#reconnect();
+		else void this.#outbox.flush();
 	}
 
 	dispose() {
+		this.#gone = true;
+		clearTimeout(this.#retry);
 		clearTimeout(this.#flashTimer);
 		this.#outbox.dispose();
 	}
@@ -456,7 +529,7 @@ export class Scorer {
 			crypto.randomUUID()
 		);
 		if (!done.removed) return;
-		if (done.queued) void this.#outbox.flush();
+		if (done.queued) this.flush();
 		this.turns = [...done.turns];
 		this.pending = [...done.pending];
 		this.#savePending();
@@ -541,7 +614,7 @@ export class Scorer {
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a timestamp, not reactive state
 			clientTs: new Date().toISOString()
 		});
-		void this.#outbox.flush();
+		this.flush();
 
 		const after = this.base;
 		const legWon = result.isCheckout && after && !after.matchFinished;
@@ -593,13 +666,15 @@ export class Scorer {
 
 	async abort(): Promise<boolean> {
 		if (this.demo) return true;
-		await this.#outbox.flush();
-		if (this.#outbox.size > 0) {
+		if (this.detached) await this.#reconnect();
+		else await this.#outbox.flush();
+		if (this.detached || this.#outbox.size > 0) {
 			this.notice = 'The match cannot be ended while scores are still waiting to be saved.';
 			return false;
 		}
 		const ended = await abortMatch(this.matchId);
 		if (ended.ok) {
+			this.#save(ended.data);
 			this.match = ended.data;
 			return true;
 		}

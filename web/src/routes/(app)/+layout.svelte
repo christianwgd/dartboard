@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { base, href } from '#lib/base.ts';
 	import { page } from '$app/state';
+	import Offline from '#lib/components/Offline.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
 	import { loginPath, withoutBase } from '#lib/nav.ts';
@@ -29,11 +30,7 @@
 		<TabBar />
 	</div>
 {:else if session.status === 'offline'}
-	<main class="offline">
-		<h1>No connection</h1>
-		<p>The server cannot be reached. Check the Wi-Fi, then try again.</p>
-		<button class="btn" type="button" onclick={() => session.load()}>Try again</button>
-	</main>
+	<Offline />
 {/if}
 
 <style>
@@ -45,20 +42,5 @@
 
 	.shell > main {
 		flex: 1 1 auto;
-	}
-
-	.offline {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-4);
-		max-width: 34rem;
-		margin: 0 auto;
-		padding: var(--space-7) var(--space-5);
-	}
-
-	.offline p {
-		color: var(--muted);
-		font-size: 1.125rem;
 	}
 </style>

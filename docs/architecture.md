@@ -38,7 +38,8 @@ How Dartboard is built, for anyone who wants to work on it. How to run it from s
   is "replay all but the last". The Python side validates submitted turns with the same rules. Both run the
   same test vectors (`shared/x01-vectors.json`, `shared/cricket-vectors.json`, `shared/atc-vectors.json`) so they cannot drift.
 - The client never waits for the network: every turn is applied locally, saved to `localStorage`, and sent through
-  an outbox that retries until the server acknowledges it.
+  an outbox that retries until the server acknowledges it. A service worker keeps a copy of the app on the device, and
+  the scoring screen keeps the matches it opened, so both work [without a connection](app.md#without-a-connection).
 - Input: a number keypad with double and treble toggles, a keypad with one key per field, and a turn-total pad that
   rejects impossible totals. Keys react on `pointerdown`. Undo removes the last dart and works across turns and busts.
   Checkout routes and setup darts come from a table worked out ahead of time and update for the darts left.

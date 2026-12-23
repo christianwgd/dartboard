@@ -1,6 +1,7 @@
 # Reverse proxy & HTTPS
 
-On a home network, plain `http://<host>:8000` is fine. If you expose Dartboard via a domain,
+On a home network, plain `http://<host>:8000` is fine, but
+[opening without a connection](app.md#without-a-connection) needs HTTPS. If you expose Dartboard via a domain,
 put it behind a TLS-terminating reverse proxy and set:
 
 ```yaml
