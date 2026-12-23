@@ -158,6 +158,23 @@ a {
 	border-color: var(--brass);
 }
 
+/* Browsers draw their own box otherwise, and Safari ignores its height. */
+select {
+	-webkit-appearance: none;
+	appearance: none;
+	border-radius: var(--radius-key);
+	background: var(--chevron) right 14px center / 22px no-repeat;
+	color: var(--chalk);
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+
+/* The open list is drawn by the system on some computers. */
+select option {
+	background: var(--slate);
+	color: var(--chalk);
+}
+
 .error {
 	padding: var(--space-3) var(--space-4);
 	border-left: 4px solid var(--flight);

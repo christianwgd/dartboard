@@ -241,9 +241,7 @@
 
 		{#if sheet && sheet.played === 0}
 			<Notice title="No finished matches here">
-				{player?.displayName ?? 'This player'} has no finished {sheet.game === 'cricket'
-					? 'Cricket'
-					: 'X01'} matches
+				{player?.displayName ?? 'This player'} has no finished {GAME_NAMES[sheet.game]} matches
 				{leagueId || period !== 'all' ? 'for this league and period' : 'yet'}. Averages and records
 				show up after the first match.
 			</Notice>
@@ -394,7 +392,7 @@
 
 	.pick {
 		display: block;
-		flex: 1 1 14rem;
+		flex: 1 1 11rem;
 		min-width: 0;
 	}
 
@@ -408,14 +406,13 @@
 	select {
 		display: block;
 		width: 100%;
-		min-height: 64px;
-		padding: 0 var(--space-4);
+		/* The same as the switches next to it. */
+		height: 64px;
+		padding: 0 44px 0 var(--space-4);
 		border: 2px solid var(--line);
-		border-radius: var(--radius-key);
-		background: var(--slate-2);
-		color: var(--chalk);
-		font: inherit;
-		font-size: 1.25rem;
+		font-family: var(--font-display);
+		font-size: clamp(1.0625rem, 4.6vw, 1.375rem);
+		font-weight: 600;
 	}
 
 	select:focus {
@@ -423,12 +420,12 @@
 	}
 
 	.game {
-		flex: 1 1 14rem;
+		flex: 1 1 16rem;
 		min-width: 0;
 	}
 
 	.period {
-		flex: 2 1 22rem;
+		flex: 1 1 20rem;
 		min-width: 0;
 	}
 

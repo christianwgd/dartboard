@@ -1,6 +1,7 @@
 /* Design tokens: "pub slate" is the default, "day" is the light theme. */
 :root,
 [data-theme='pub'] {
+	--chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23edebe4' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 	--slate: #1b2420;
 	--slate-2: #26332d;
 	--key: #26332d;
@@ -29,6 +30,7 @@
 }
 
 [data-theme='day'] {
+	--chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317201b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 	--slate: #f2f3ef;
 	--slate-2: #ffffff;
 	--key: #e4e8e1;
