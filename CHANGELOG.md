@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.5.0](https://github.com/christianwgd/dartboard/compare/v1.4.0...v1.5.0) (2026-12-23)
+
+
+### 🎯 Features
+
+* **web:** Celebrate the winner and keep the watch page awake ([#80](https://github.com/christianwgd/dartboard/issues/80)) ([33b64ed](https://github.com/christianwgd/dartboard/commit/33b64ed2a3fcd052886b2235b0dd8829c2a9ca4b))
+* **web:** Delete matches from a list of all matches ([#82](https://github.com/christianwgd/dartboard/issues/82)) ([1cad2a5](https://github.com/christianwgd/dartboard/commit/1cad2a54fb713d462d279aaa484c6344b376b8a4))
+* **web:** Say what each average covers ([#84](https://github.com/christianwgd/dartboard/issues/84)) ([36f0ea6](https://github.com/christianwgd/dartboard/commit/36f0ea6bb7776b221902831e4b754dae5bbfbcf2))
+
+
+### 📚 Documentation
+
+* Remove maintainer notes from the release guide ([#85](https://github.com/christianwgd/dartboard/issues/85)) ([060a9c7](https://github.com/christianwgd/dartboard/commit/060a9c74fe69cec94983288541755ba1c3fd489e))
+* Replace the roadmap with an architecture page ([#83](https://github.com/christianwgd/dartboard/issues/83)) ([1b6deba](https://github.com/christianwgd/dartboard/commit/1b6deba917b9541e9b9cf8d56582022953840bb9))
+
 ## [1.4.0](https://github.com/christianwgd/dartboard/compare/v1.3.0...v1.4.0) (2026-12-19)
 
 
