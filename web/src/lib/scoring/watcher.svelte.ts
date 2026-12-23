@@ -103,7 +103,9 @@ export class Watcher {
 	lost = $state(false);
 
 	suggestion = $derived(
-		this.scene && this.scene.match.status === 'live' ? suggestFor(this.scene.view) : null
+		this.scene && this.scene.match.status === 'live'
+			? suggestFor(this.scene.view, this.scene.match.players)
+			: null
 	);
 
 	#token: string;

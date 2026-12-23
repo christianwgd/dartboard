@@ -4,7 +4,7 @@
 Request fields are optional on purpose: the handlers validate them and answer with a plain
 ``{"detail": "..."}`` message instead of the framework's validation error list.
 """
-from typing import Optional
+from typing import Literal, Optional
 
 from ninja import Schema
 
@@ -22,6 +22,7 @@ class PlayerUpdateIn(Schema):
     firstName: Optional[str] = None
     lastName: Optional[str] = None
     nickname: Optional[str] = None
+    favouriteDouble: Optional[int] = None  # 20, 16 or null
 
 
 class PlayerLoginIn(Schema):
@@ -50,6 +51,7 @@ class PlayerDetailOut(Schema):
     displayName: str
     avatarUrl: Optional[str] = None
     isActive: bool
+    favouriteDouble: Optional[Literal[20, 16]] = None
     firstName: str
     lastName: str
     username: Optional[str] = None  # only shown for players who can sign in, to staff and to the player

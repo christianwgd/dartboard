@@ -22,6 +22,10 @@ class Player(models.Model):
     nickname = models.CharField(
         _('Nickname'), max_length=50, null=True, blank=True
     )
+    favourite_double = models.PositiveSmallIntegerField(
+        _('Favourite double'), choices=[(20, 'D20'), (16, 'D16')], null=True, blank=True,
+        help_text=_('Checkout suggestions aim for it.'),
+    )
 
 
 class League(models.Model):

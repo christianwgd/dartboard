@@ -5,6 +5,8 @@
 	import { changePassword, removeAvatar, updatePlayer, uploadAvatar } from '#lib/api/people.ts';
 	import AvatarEditor from '#lib/components/AvatarEditor.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import DoubleChoice from '#lib/components/DoubleChoice.svelte';
+	import type { FavouriteDouble } from '#lib/engine/checkout.ts';
 	import { passwordChangeProblem } from '#lib/people.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { themeState } from '#lib/theme.svelte.ts';
@@ -21,6 +23,7 @@
 	let firstName = $state(session.user?.firstName ?? '');
 	let lastName = $state(session.user?.lastName ?? '');
 	let nickname = $state(session.user?.player?.nickname ?? '');
+	let favouriteDouble = $state<FavouriteDouble>(session.user?.player?.favouriteDouble ?? null);
 	let saving = $state(false);
 	let saved = $state(false);
 	let error = $state<string | null>(null);
@@ -53,7 +56,12 @@
 		}
 		saving = true;
 		error = null;
-		const result = await updatePlayer(playerId, { firstName, lastName, nickname });
+		const result = await updatePlayer(playerId, {
+			firstName,
+			lastName,
+			nickname,
+			favouriteDouble
+		});
 		saving = false;
 		if (!result.ok) {
 			error = result.message;
@@ -158,6 +166,7 @@
 							oninput={() => (saved = false)}
 						/>
 					</label>
+					<DoubleChoice bind:value={favouriteDouble} onchange={() => (saved = false)} />
 					<button class="btn" type="submit" disabled={saving}>
 						{saving ? 'Saving...' : 'Save'}
 					</button>

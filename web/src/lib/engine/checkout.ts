@@ -26,6 +26,9 @@ function parseDart(label: string): Dart {
 	return { segment: Number(multiplier > 1 ? label.slice(1) : label), multiplier };
 }
 
+/** The double a player likes to finish on, or null for none in particular. */
+export type FavouriteDouble = 20 | 16 | null;
+
 type Rule = keyof typeof NEXT_DART;
 const parsed: Partial<Record<Rule, Dart[][]>> = {};
 
@@ -41,13 +44,15 @@ function table(rule: Rule): Dart[][] {
 export function suggest(
 	remaining: number,
 	dartsLeft: number,
-	outRule: OutRule = 'double'
+	outRule: OutRule = 'double',
+	favourite: FavouriteDouble = null
 ): Suggestion | null {
 	if (outRule === 'straight' || !Number.isInteger(remaining) || remaining < 2) return null;
+	const rows = table(favourite ? `${outRule}${favourite}` : outRule);
 	const route: Dart[] = [];
 	let left = remaining;
 	for (let darts = Math.min(dartsLeft, 3); darts > 0 && left > 0; darts--) {
-		const next = table(outRule)[darts - 1][left - 2];
+		const next = rows[darts - 1][left - 2];
 		if (!next) return null;
 		route.push(next);
 		left -= dartPoints(next);

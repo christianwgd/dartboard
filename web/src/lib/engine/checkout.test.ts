@@ -163,7 +163,8 @@ describe('setups', () => {
 		[3, 1, '1 leaves 2'],
 		[99, 2, 'T19 10 leaves 32'],
 		[120, 2, 'T20 20 leaves 40'],
-		[169, 3, 'T20 T20 17 leaves 32']
+		[169, 3, 'T20 T20 9 leaves 40'],
+		[65, 1, '25 leaves 40']
 	])('%i with %i darts: %s', (n, darts, expected) => {
 		expect(setup(n, darts)).toBe(expected);
 	});
@@ -188,6 +189,52 @@ describe('setups', () => {
 		for (let n = 2; n <= 180; n++) {
 			const s = suggest(n, 1)!;
 			if (s.kind === 'setup') expect(BOGEYS).not.toContain(s.leaves);
+		}
+	});
+});
+
+describe('favourite double', () => {
+	const text = (n: number, darts: number, favourite: 20 | 16 | null) =>
+		formatRoute(suggest(n, darts, 'double', favourite)!.route);
+
+	it.each([
+		[43, '3 D20', '11 D16'],
+		[45, '5 D20', '13 D16'],
+		[52, '12 D20', '20 D16'],
+		[112, 'T20 12 D20', 'T20 20 D16'],
+		// Nothing about as good ends on the favourite, so the usual way stays.
+		[36, 'D18', 'D18'],
+		[72, 'T16 D12', 'T16 D12'],
+		[170, 'T20 T20 Bull', 'T20 T20 Bull']
+	])('%i is %s or %s', (n, twenty, sixteen) => {
+		expect(text(n, 3, 20)).toBe(twenty);
+		expect(text(n, 3, 16)).toBe(sixteen);
+	});
+
+	it.each(['double', 'master'] as const)('only changes routes to reach it (%s out)', (rule) => {
+		for (const favourite of [20, 16] as const) {
+			for (const darts of [1, 2, 3]) {
+				for (let n = 2; n <= 180; n++) {
+					const usual = suggest(n, darts, rule)!;
+					const mine = suggest(n, darts, rule, favourite)!;
+					expect(mine.kind).toBe(usual.kind);
+					expect(sum(mine.route) + mine.leaves).toBe(n);
+					if (formatRoute(mine.route) === formatRoute(usual.route)) continue;
+					const last = mine.route.at(-1)!;
+					if (mine.kind === 'setup') expect(mine.leaves).toBe(favourite * 2);
+					else expect(last).toEqual({ segment: favourite, multiplier: 2 });
+				}
+			}
+		}
+	});
+
+	it('names the same dart up to 60 whatever is in hand', () => {
+		for (const favourite of [null, 20, 16] as const) {
+			for (let n = 41; n <= 60; n++) {
+				const first = [1, 2, 3].map((darts) => text(n, darts, favourite).split(' ')[0]);
+				if (n === 50) first.shift(); // one dart: the bull finishes
+				expect(new Set(first).size, `${n}`).toBe(1);
+			}
 		}
 	});
 });

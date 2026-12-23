@@ -164,6 +164,7 @@ def detail_out(actor, player, urls=None):
         displayName=display_name(player),
         avatarUrl=urls.get(user.pk),
         isActive=user.is_active,
+        favouriteDouble=player.favourite_double,
         firstName=user.first_name,
         lastName=user.last_name,
         username=user.get_username() if has_login and (actor.is_staff or _is_self(actor, player)) else None,
@@ -240,7 +241,10 @@ def player_profile(request, player_id: int):
     tags=['players'], operation_id='players_update',
 )
 def update_player(request, player_id: int, payload: PlayerUpdateIn):
-    """Change names. Staff can edit anyone; everybody can edit themselves and players without sign-in."""
+    """Change names and the favourite double.
+
+    Staff can edit anyone; everybody can edit themselves and players without sign-in.
+    """
     player = _player_or_404(player_id)
     try:
         _require(_can_edit(request.user, player))
@@ -252,11 +256,15 @@ def update_player(request, player_id: int, payload: PlayerUpdateIn):
             user.last_name = _text(payload.lastName, 'last name')
         if 'nickname' in sent:
             player.nickname = _text(payload.nickname, 'nickname', maximum=NICKNAME_MAX) or None
+        if 'favouriteDouble' in sent:
+            if payload.favouriteDouble not in (None, 20, 16):
+                _fail(400, 'The favourite double can be D20 or D16.')
+            player.favourite_double = payload.favouriteDouble
     except PeopleError as error:
         return _error_response(error)
     with transaction.atomic():
         user.save(update_fields=['first_name', 'last_name'])
-        player.save(update_fields=['nickname'])
+        player.save(update_fields=['nickname', 'favourite_double'])
     return Status(200, detail_out(request.user, player))
 
 

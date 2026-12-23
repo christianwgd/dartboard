@@ -1,6 +1,6 @@
 // Turns the server's match into engine turns, merges the local queue on top, and computes the
 // match-wide figures the scoreboard shows. No rules live here: everything goes through the engine.
-import type { MatchOut, TurnOut } from '#lib/api/matches.ts';
+import type { MatchOut, MatchPlayer, TurnOut } from '#lib/api/matches.ts';
 import { isCricket, type CricketConfig } from '#lib/engine/cricket.ts';
 import { playCricket } from '#lib/engine/cricketmatch.ts';
 import { suggest, type Suggestion } from '#lib/engine/checkout.ts';
@@ -174,10 +174,11 @@ export function matchStats(config: GameConfig, seats: number, turns: readonly Tu
 }
 
 /** What to throw with the darts still in hand, or null when the turn or the match is over. */
-export function suggestFor(view: MatchView): Suggestion | null {
+export function suggestFor(view: MatchView, players: readonly MatchPlayer[]): Suggestion | null {
 	const { config, pendingResult, dartsInHand } = view;
 	if (isCricket(config) || view.matchFinished || dartsInHand === 0) return null;
 	if (pendingResult?.isBust || pendingResult?.isCheckout) return null;
 	const left = view.seats[view.currentSeat].liveRemaining;
-	return isIn(config, left) ? suggest(left, dartsInHand, config.outRule) : null;
+	if (!isIn(config, left)) return null;
+	return suggest(left, dartsInHand, config.outRule, players[view.currentSeat].favouriteDouble);
 }

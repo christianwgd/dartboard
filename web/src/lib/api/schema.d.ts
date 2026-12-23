@@ -341,7 +341,9 @@ export interface paths {
         head?: never;
         /**
          * Update Player
-         * @description Change names. Staff can edit anyone; everybody can edit themselves and players without sign-in.
+         * @description Change names and the favourite double.
+         *
+         *     Staff can edit anyone; everybody can edit themselves and players without sign-in.
          */
         patch: operations["players_update"];
         trace?: never;
@@ -749,6 +751,8 @@ export interface components {
             avatarUrl?: string | null;
             /** Displayname */
             displayName: string;
+            /** Favouritedouble */
+            favouriteDouble?: (20 | 16) | null;
             /** Legswon */
             legsWon: number;
             /** Playerid */
@@ -849,6 +853,8 @@ export interface components {
             canSetPassword: boolean;
             /** Displayname */
             displayName: string;
+            /** Favouritedouble */
+            favouriteDouble?: (20 | 16) | null;
             /** Firstname */
             firstName: string;
             /** Haslogin */
@@ -879,6 +885,8 @@ export interface components {
             avatarUrl?: string | null;
             /** Displayname */
             displayName: string;
+            /** Favouritedouble */
+            favouriteDouble?: (20 | 16) | null;
             /** Id */
             id: number;
             /**
@@ -940,6 +948,8 @@ export interface components {
         };
         /** PlayerUpdateIn */
         PlayerUpdateIn: {
+            /** Favouritedouble */
+            favouriteDouble?: number | null;
             /** Firstname */
             firstName?: string | null;
             /** Lastname */

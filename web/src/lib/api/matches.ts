@@ -2,6 +2,7 @@
  * The match API (contract v1), written by hand until the generated schema covers it.
  * All knowledge of the match endpoints lives here so the switch is a one-file change.
  */
+import type { FavouriteDouble } from '#lib/engine/checkout.ts';
 import { api as defaultApi } from './default.ts';
 import type { Api } from './client.ts';
 import { errorText } from './client.ts';
@@ -25,6 +26,7 @@ export type GameMode = 'x01' | 'cricket';
 export type MatchConfig = X01Rules | CricketConfig;
 
 export interface MatchPlayer {
+	favouriteDouble?: FavouriteDouble;
 	seat: number;
 	playerId: number;
 	displayName: string;

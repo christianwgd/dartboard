@@ -228,7 +228,7 @@ export class Scorer {
 
 	/** What to throw with the darts still in hand: a finish, or a setup for the next visit. */
 	suggestion = $derived.by<Suggestion | null>(() => {
-		return this.view && !this.locked ? suggestFor(this.view) : null;
+		return this.view && !this.locked ? suggestFor(this.view, this.match!.players) : null;
 	});
 
 	totalCheck = $derived.by<TotalCheck>(() => {

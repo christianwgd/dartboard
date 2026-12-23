@@ -18,6 +18,8 @@
 	import { session } from '#lib/session.svelte.ts';
 	import AvatarEditor from '#lib/components/AvatarEditor.svelte';
 	import ConfirmAction from '#lib/components/ConfirmAction.svelte';
+	import DoubleChoice from '#lib/components/DoubleChoice.svelte';
+	import type { FavouriteDouble } from '#lib/engine/checkout.ts';
 	import Notice from '#lib/components/Notice.svelte';
 
 	const id = $derived(Number(page.params.id));
@@ -29,6 +31,7 @@
 	let firstName = $state('');
 	let lastName = $state('');
 	let nickname = $state('');
+	let favouriteDouble = $state<FavouriteDouble>(null);
 	let namesBusy = $state(false);
 	let namesError = $state<string | null>(null);
 	let namesSaved = $state(false);
@@ -47,6 +50,7 @@
 		firstName = data.firstName;
 		lastName = data.lastName;
 		nickname = data.nickname ?? '';
+		favouriteDouble = data.favouriteDouble ?? null;
 	}
 
 	async function load() {
@@ -75,7 +79,12 @@
 		namesBusy = true;
 		namesSaved = false;
 		namesError = null;
-		const result = await updatePlayer(player.id, { firstName, lastName, nickname });
+		const result = await updatePlayer(player.id, {
+			firstName,
+			lastName,
+			nickname,
+			favouriteDouble
+		});
 		namesBusy = false;
 		if (!result.ok) {
 			namesError = result.message;
@@ -195,7 +204,7 @@
 
 		{#if player.canEdit}
 			<section aria-labelledby="names-h">
-				<h2 id="names-h">Name</h2>
+				<h2 id="names-h">Details</h2>
 				<form onsubmit={saveNames} novalidate>
 					<label class="field">
 						<span>First name</span>
@@ -228,6 +237,7 @@
 							oninput={() => (namesSaved = false)}
 						/>
 					</label>
+					<DoubleChoice bind:value={favouriteDouble} onchange={() => (namesSaved = false)} />
 					<button class="btn" type="submit" disabled={namesBusy}>
 						{namesBusy ? 'Saving...' : 'Save'}
 					</button>

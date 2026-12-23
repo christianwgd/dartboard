@@ -178,6 +178,15 @@ class UpdatePlayerTest(PeopleTestCase):
         self.assertEqual((guest.user.first_name, guest.user.last_name, guest.nickname), ('Gast', 'Y', None))
         self.assertEqual(body['displayName'], 'Gast')
 
+    def test_favourite_double(self):
+        guest = self.make_guest()
+        url = f'/players/{guest.pk}'
+        self.assertEqual(self.call(PLAYER, 'patch', url, {'favouriteDouble': 16}).json()['favouriteDouble'], 16)
+        # Other changes leave it alone; null takes it back.
+        self.assertEqual(self.call(PLAYER, 'patch', url, {'lastName': 'Neu'}).json()['favouriteDouble'], 16)
+        self.assertEqual(self.call(PLAYER, 'patch', url, {'favouriteDouble': 7}).status_code, 400)
+        self.assertIsNone(self.call(PLAYER, 'patch', url, {'favouriteDouble': None}).json()['favouriteDouble'])
+
     def test_validation(self):
         guest = self.make_guest()
         for label, body, message in [
