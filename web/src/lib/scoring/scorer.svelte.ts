@@ -303,7 +303,17 @@ export class Scorer {
 	// Watching --------------------------------------------------------------------------------
 
 	#showDarts() {
-		if (this.link && !this.demo) this.#live.push(this.turns.length, this.pending);
+		if (this.demo) return;
+		if (this.link) this.#live.push(this.turns.length, this.pending);
+		else if (this.link === null && this.pending.length === 1) void this.#findLink();
+	}
+
+	/** Somebody may have started watching on another screen, so ask once per turn. */
+	async #findLink() {
+		const link = await getLink(this.matchId);
+		if (!link || this.link !== null) return;
+		this.link = link;
+		this.#showDarts();
 	}
 
 	async share(): Promise<void> {
