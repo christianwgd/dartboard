@@ -269,4 +269,14 @@ export function canDeleteMatch(
 	return user !== null && (user.isStaff || match.createdById === user.id);
 }
 
+/** The server lets the players of a match, whoever started it and staff watch it. */
+export function canWatchMatch(
+	match: Pick<MatchSummary, 'status' | 'createdById' | 'players'>,
+	user: { id: number; isStaff: boolean; player?: { id: number } | null } | null
+): boolean {
+	if (user === null || match.status !== 'live') return false;
+	const playing = match.players.some((p) => p.playerId === user.player?.id);
+	return playing || user.isStaff || match.createdById === user.id;
+}
+
 export type { Api };

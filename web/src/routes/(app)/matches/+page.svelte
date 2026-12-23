@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		canDeleteMatch,
+		canWatchMatch,
 		deleteMatch,
 		listMatches,
 		type MatchStatus,
@@ -8,6 +9,7 @@
 	} from '#lib/api/matches.ts';
 	import MatchRow from '#lib/components/MatchRow.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
+	import WatchButton from '#lib/components/WatchButton.svelte';
 	import { lines } from '#lib/matchview.ts';
 	import { session } from '#lib/session.svelte.ts';
 
@@ -105,6 +107,7 @@
 					<li>
 						<div class="row">
 							<MatchRow {match} />
+							{#if canWatchMatch(match, session.user)}<WatchButton {match} />{/if}
 							{#if canDeleteMatch(match, session.user) && asking !== match.id}
 								<button
 									type="button"

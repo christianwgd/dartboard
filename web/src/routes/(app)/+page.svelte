@@ -1,25 +1,38 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { listMatches, type MatchSummary } from '#lib/api/matches.ts';
+	import { canWatchMatch, listMatches, type MatchSummary } from '#lib/api/matches.ts';
 	import { href } from '#lib/base.ts';
 	import MatchRow from '#lib/components/MatchRow.svelte';
+	import WatchButton from '#lib/components/WatchButton.svelte';
 	import { lines } from '#lib/matchview.ts';
 	import { session } from '#lib/session.svelte.ts';
 
+	/** A match nobody ended is not worth offering to watch the next day. */
+	const RUNNING_MS = 24 * 3600_000;
+
 	let live = $state<MatchSummary[]>([]);
+	let running = $state<MatchSummary[]>([]);
 	let recent = $state<MatchSummary[] | null>(null);
 	let failure = $state<string | null>(null);
 
 	async function load() {
 		failure = null;
 		const meId = session.user?.player?.id;
-		const [liveResult, recentResult] = await Promise.all([
+		const [liveResult, recentResult, runningResult] = await Promise.all([
 			meId === undefined
 				? Promise.resolve(null)
 				: listMatches({ status: 'live', playerId: meId, limit: 5 }),
-			listMatches({ limit: 8 })
+			listMatches({ limit: 8 }),
+			listMatches({ status: 'live', limit: 20 })
 		]);
 		if (liveResult?.ok) live = liveResult.data;
+		if (runningResult.ok) {
+			running = runningResult.data
+				.filter(
+					(m) => canWatchMatch(m, session.user) && Date.now() - Date.parse(m.createdAt) < RUNNING_MS
+				)
+				.slice(0, 3);
+		}
 		if (recentResult.ok) recent = recentResult.data;
 		else failure = recentResult.message;
 	}
@@ -54,6 +67,20 @@
 			</a>
 		{/if}
 	</div>
+
+	{#if running.length > 0}
+		<section aria-labelledby="running">
+			<h2 id="running">Live now</h2>
+			<ul class="rows">
+				{#each running as match (match.id)}
+					<li class="running">
+						<MatchRow {match} />
+						<WatchButton {match} />
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 
 	<section aria-labelledby="recent">
 		<h2 id="recent">Recent matches</h2>
@@ -134,6 +161,21 @@
 
 	.rows > li {
 		padding: 0;
+	}
+
+	.running {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+	}
+
+	.running > :global(.match) {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	section + section {
+		margin-top: var(--space-6);
 	}
 
 	.all {

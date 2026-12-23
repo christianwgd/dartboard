@@ -2,6 +2,11 @@
 
 Others can follow a match live on a TV, a computer or a phone, without an account.
 
+**On a device where you are signed in**, tap **Watch** next to the match under *Live now* on the Home page, or in
+**All matches**. The players of a match, whoever started it and staff can do that.
+
+**On any other device**, use a link:
+
 1. On the scoring screen, open the menu (the three dots at the top right) and choose **Create link**.
 2. Scan the QR code, or open the link on the other screen. **Full screen** hides the browser.
 
