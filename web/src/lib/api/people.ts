@@ -1,5 +1,6 @@
 /** Calls for managing players, leagues and the signed-in account. Errors come back as plain messages. */
 import { api as defaultApi } from './default.ts';
+import type { FavouriteDouble } from '#lib/engine/checkout.ts';
 import type { Api } from './client.ts';
 import { errorText } from './client.ts';
 import type { components } from './schema.d.ts';
@@ -61,13 +62,14 @@ export const listPlayers = (includeInactive: boolean, api: Api = client) =>
 		'Could not load the players.'
 	);
 
-export interface PlayerNames {
+export interface PlayerChanges {
 	firstName?: string;
 	lastName?: string;
 	nickname?: string | null;
+	favouriteDouble?: FavouriteDouble;
 }
 
-export const updatePlayer = (id: number, body: PlayerNames, api: Api = client) =>
+export const updatePlayer = (id: number, body: PlayerChanges, api: Api = client) =>
 	call<PlayerDetail>(
 		() => api.PATCH('/api/v1/players/{player_id}', { params: { path: { player_id: id } }, body }),
 		'Could not save the changes.'

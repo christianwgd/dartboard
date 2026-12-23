@@ -27,7 +27,7 @@ Tap **Edit** on a player. What you can do depends on who you are:
 
 | | Yourself | Player without sign-in | Other players |
 | --- | --- | --- | --- |
-| Name, nickname | yes | yes | staff |
+| Name, nickname, favourite double | yes | yes | staff |
 | Picture | yes | staff | staff |
 | Give a sign-in, set a new password | | staff | staff |
 | Deactivate, delete | no | staff | staff |
@@ -39,6 +39,12 @@ one and not only digits.
 staff find them in the group **Deactivated** on the Players tab, where they can be reactivated. **Deleting** is
 only possible for a player who never played a match. Nobody can deactivate or delete themselves, and
 administrators cannot be deactivated or deleted from the app.
+
+## Favourite double
+
+Everyone can choose **D20** or **D16** as their favourite double, on the **Profile** page or under **Edit** on a player.
+The checkout suggestions then aim for it when that is about as good as the usual way, for example `11 D16` instead of
+`3 D20` for 43.
 
 ## Leagues
 

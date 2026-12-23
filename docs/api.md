@@ -43,7 +43,7 @@ Sessions last 90 days. Set `DJANGO_SESSION_DAYS` to change that (see [Configurat
 | `GET /players`, `GET /players/{id}` | Active players, ordered by display name |
 | `POST /players` | Add a player, with or without a way to sign in |
 | `GET /players/{id}/profile` | A player with account details and what you may do with them |
-| `PATCH /players/{id}` | Change first name, last name and nickname |
+| `PATCH /players/{id}` | Change first name, last name, nickname and `favouriteDouble` (20, 16 or `null`) |
 | `POST /players/{id}/login` | Give a player without sign-in a username and password (staff) |
 | `PUT /players/{id}/password` | Set a new password for another player (staff) |
 | `PUT /players/{id}/active` | Deactivate or reactivate a player (staff) |

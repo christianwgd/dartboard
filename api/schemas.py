@@ -25,6 +25,7 @@ class PlayerOut(Schema):
     displayName: str
     avatarUrl: Optional[str] = None
     isActive: bool = True
+    favouriteDouble: Optional[Literal[20, 16]] = None
 
 
 class PlayerPatchIn(Schema):
@@ -80,6 +81,7 @@ class MatchPlayerOut(Schema):
     avatarUrl: Optional[str] = None
     legsWon: int
     setsWon: int
+    favouriteDouble: Optional[Literal[20, 16]] = None
 
 
 class TurnOut(Schema):

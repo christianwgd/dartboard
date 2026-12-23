@@ -9,17 +9,28 @@
 //  2. While a finish is possible with the darts in hand, only darts that keep it possible count.
 //  3. Among darts that are practically equal, the one on published checkout charts wins, because
 //     players know it. checkout-charts.json holds how often four charts name each first dart.
+//     Up to 60 the same dart is named whatever is in hand, so the plan does not change mid-turn.
+//  4. For a player with a favourite double, a dart whose route ends on that double (or leaves it for
+//     the next visit) wins when it costs hardly more than the usual one. Above 60 a finish has to start
+//     with a dart from the charts.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const MAX = 180;
 /** Standard deviation in mm: about 37% on a treble and 38% on a double. */
 const SPREAD = 8;
+const FAVOURITES = [20, 16];
+/** Up to 60 a single leaves a double, so the routes are close and a familiar one may cost a bit more. */
+const LOW = 0.04;
+/** Extra visits a route to the favourite double may cost above 60. */
+const FAVOURITE = 0.025;
 /** Extra visits a dart may cost when most charts name it, and when only some do. */
 const WELL_KNOWN = 0.035;
 const KNOWN = 0.02;
-/** The bull is hard to read as a setup; it has to be clearly better. */
-const BULL_SETUP = 0.03;
+/** The bull is hard to read as a setup; it has to be clearly better, unless the 25 leaves 40. */
+const BULL_SETUP = 0.05;
+/** Nobody starts on a double when a treble does the same job. */
+const DOUBLE_FIRST = 0.06;
 
 const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 // Board radii in mm: bull, 25, treble ring, double ring.
@@ -62,6 +73,12 @@ const label = (d) =>
 			: '25'
 		: ['', '', 'D', 'T'][d.multiplier] + d.segment;
 
+function pointsOf(name) {
+	if (name === 'Bull') return 50;
+	const times = { D: 2, T: 3 }[name[0]];
+	return times ? times * Number(name.slice(1)) : Number(name);
+}
+
 function targets() {
 	const list = [];
 	ORDER.forEach((segment, i) => {
@@ -93,7 +110,7 @@ function targets() {
 
 const TARGETS = targets();
 
-function generate(outRule, charts) {
+function generate(outRule, charts, favourite) {
 	const ends = (m) => m === 2 || (outRule === 'master' && m === 3);
 	const visits = [0, 0];
 
@@ -146,6 +163,17 @@ function generate(outRule, charts) {
 	}
 
 	const rows = [];
+	/** The score the last dart of the visit is aimed from when it finishes, else what the visit leaves. */
+	function endsOn(dart, darts, table) {
+		let left = dart.left;
+		for (let d = darts - 1; d > 0; d--) {
+			const next = table[d - 1][left - 2];
+			const value = pointsOf(next);
+			if (value === left) return next.startsWith('D') ? left : 0;
+			left -= value;
+		}
+		return left;
+	}
 	for (let darts = 1; darts <= 3; darts++) {
 		const row = [];
 		for (let s = 2; s <= MAX; s++) {
@@ -159,24 +187,49 @@ function generate(outRule, charts) {
 				return !finish || (darts > 1 && finishable[darts - 1].has(left));
 			}).map((t) => {
 				const left = s - points(t);
-				const bullSetup = t.segment === 25 && !finish ? BULL_SETUP : 0;
+				const outer40 = t.multiplier === 1 && left === 40;
+				const bullSetup = t.segment === 25 && !finish && !outer40 ? BULL_SETUP : 0;
+				const doubleFirst = t.multiplier === 2 && t.segment < 25 && left > 0 ? DOUBLE_FIRST : 0;
 				// What the dart leaves when it lands only separates the two meanings of the bull.
 				const then = left === 0 ? 0 : darts === 1 ? visits[left] : best(left, darts - 1);
 				return {
 					name: label(t),
-					cost: cost(t, s, darts, visits[start], best) + bullSetup + then * 1e-6
+					left,
+					single: t.multiplier === 1,
+					cost: cost(t, s, darts, visits[start], best) + bullSetup + doubleFirst + then * 1e-6
 				};
 			});
 			list.sort((a, b) => a.cost - b.cost);
 			let pick = list[0];
-			const named = Object.entries((finish && charts[darts]?.[s]) || {});
+			const low = s > 40 && s <= 60 && !(darts === 1 && finish);
+			const named = Object.entries((low ? charts[3]?.[s] : finish && charts[darts]?.[s]) || {});
 			const within = (name, limit) =>
-				list.find((c) => c.name === name && c.cost - list[0].cost <= limit);
-			const wellKnown = named.find(([name, share]) => share >= 0.6 && within(name, WELL_KNOWN));
-			if (wellKnown) pick = within(wellKnown[0], WELL_KNOWN);
+				list.find(
+					(c) =>
+						c.name === name &&
+						c.cost - list[0].cost <= limit &&
+						// A single that leaves a double beats any treble.
+						!(low && list[0].single && !c.single)
+				);
+			const wellKnown = named.find(
+				([name, share]) => share >= 0.6 && within(name, low ? LOW : WELL_KNOWN)
+			);
+			if (wellKnown) pick = within(wellKnown[0], low ? LOW : WELL_KNOWN);
 			else if (!named.some(([name]) => name === pick.name)) {
 				const known = named.find(([name]) => within(name, KNOWN));
 				if (known) pick = within(known[0], KNOWN);
+			}
+			if (favourite && !(finish && pick.left === 0)) {
+				const limit = s <= 60 ? LOW : FAVOURITE;
+				const familiar = (c) =>
+					s <= 60 || (finish ? charts[darts]?.[s]?.[c.name] : c.name !== 'Bull' && c.name !== '25');
+				const toFavourite = (c) => familiar(c) && endsOn(c, darts, rows) === favourite * 2;
+				if (endsOn(pick, darts, rows) !== favourite * 2) {
+					pick =
+						list.find(
+							(c) => c.cost - Math.min(pick.cost, list[0].cost) <= limit && toFavourite(c)
+						) ?? pick;
+				}
 			}
 			row.push(pick.name);
 		}
@@ -200,7 +253,14 @@ function lines(row) {
 		.join(' +\n')
 		.replace(/ '$/, "'");
 }
-const tables = { double: generate('double', charts), master: generate('master', {}) };
+const tables = {};
+for (const [rule, known] of [
+	['double', charts],
+	['master', {}]
+]) {
+	tables[rule] = generate(rule, known);
+	for (const n of FAVOURITES) tables[rule + n] = generate(rule, known, n);
+}
 const body = Object.entries(tables)
 	.map(
 		([rule, rows]) =>
@@ -209,6 +269,7 @@ const body = Object.entries(tables)
 	.join(',\n');
 const text = `// Generated by scripts/checkout-table.mjs (pnpm checkout:gen). Do not edit.
 // The dart to throw next: one list per number of darts in hand (1, 2, 3), for the scores 2 to ${MAX}.
+// double20 is double-out for a player whose favourite double is D20, and so on.
 export const NEXT_DART = {
 ${body}
 } as const;

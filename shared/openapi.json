@@ -645,6 +645,21 @@
             "title": "Displayname",
             "type": "string"
           },
+          "favouriteDouble": {
+            "anyOf": [
+              {
+                "enum": [
+                  20,
+                  16
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favouritedouble"
+          },
           "legsWon": {
             "title": "Legswon",
             "type": "integer"
@@ -965,6 +980,21 @@
             "title": "Displayname",
             "type": "string"
           },
+          "favouriteDouble": {
+            "anyOf": [
+              {
+                "enum": [
+                  20,
+                  16
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favouritedouble"
+          },
           "firstName": {
             "title": "Firstname",
             "type": "string"
@@ -1074,6 +1104,21 @@
           "displayName": {
             "title": "Displayname",
             "type": "string"
+          },
+          "favouriteDouble": {
+            "anyOf": [
+              {
+                "enum": [
+                  20,
+                  16
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favouritedouble"
           },
           "id": {
             "title": "Id",
@@ -1271,6 +1316,17 @@
       },
       "PlayerUpdateIn": {
         "properties": {
+          "favouriteDouble": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favouritedouble"
+          },
           "firstName": {
             "anyOf": [
               {
@@ -3309,7 +3365,7 @@
         ]
       },
       "patch": {
-        "description": "Change names. Staff can edit anyone; everybody can edit themselves and players without sign-in.",
+        "description": "Change names and the favourite double.\n\nStaff can edit anyone; everybody can edit themselves and players without sign-in.",
         "operationId": "players_update",
         "parameters": [
           {

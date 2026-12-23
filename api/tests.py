@@ -122,6 +122,7 @@ class MeTest(ApiTestCase):
             'isStaff': True,
             'player': {
                 'id': self.player.pk, 'nickname': 'Zed', 'displayName': 'Zed', 'avatarUrl': None, 'isActive': True,
+                'favouriteDouble': None,
             },
         })
 
