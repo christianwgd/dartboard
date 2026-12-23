@@ -1,6 +1,6 @@
 # API
 
-Dartboard has a JSON API under `/api/v1/`. The new web app is its main client, and it is the only
+Dartboard has a JSON API under `/api/v1/`. The web app is its main client, and it is the only
 way the scoreboard talks to the server. It is built with [Django Ninja](https://django-ninja.dev/);
 requests and responses are typed with Pydantic schemas.
 
