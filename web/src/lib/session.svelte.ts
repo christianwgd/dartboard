@@ -2,6 +2,8 @@ import { api as defaultApi, onSessionExpired } from '#lib/api/default.ts';
 import type { Api } from '#lib/api/client.ts';
 import { errorText } from '#lib/api/client.ts';
 import type { components } from '#lib/api/schema.d.ts';
+import { forgetMatches } from '#lib/scoring/saved.ts';
+import { within } from '#lib/within.ts';
 
 export type Me = components['schemas']['MeOut'];
 export type Player = components['schemas']['PlayerOut'];
@@ -9,6 +11,9 @@ export type League = components['schemas']['LeagueOut'];
 
 /** unknown: not asked yet. offline: the server could not be reached. */
 export type SessionStatus = 'unknown' | 'in' | 'out' | 'offline';
+
+/** Longer than this without an answer counts as no connection; a late answer still counts. */
+const WAIT_MS = 3000;
 
 export function displayNameFor(user: Me): string {
 	return user.player?.displayName || user.firstName || user.username;
@@ -36,13 +41,17 @@ export function createSession(api: Api) {
 
 		/** Asks the server who is signed in. */
 		async load(): Promise<void> {
-			try {
-				const { data } = await api.GET('/api/v1/me');
-				user = data ?? null;
-				status = data ? 'in' : 'out';
-			} catch {
-				status = 'offline';
-			}
+			const asking = (async () => {
+				try {
+					const { data, response } = await api.GET('/api/v1/me');
+					if (response.status >= 500) return 'offline';
+					user = data ?? null;
+					return data ? 'in' : 'out';
+				} catch {
+					return 'offline';
+				}
+			})().then((answer) => (status = answer));
+			if ((await within(asking, WAIT_MS)) === null) status = 'offline';
 		},
 
 		/** Loads the leagues; the Leagues tab only shows when there is at least one. */
@@ -83,6 +92,7 @@ export function createSession(api: Api) {
 		},
 
 		async logout(): Promise<void> {
+			forgetMatches();
 			try {
 				await api.POST('/api/v1/auth/logout');
 			} catch {

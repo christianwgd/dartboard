@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { href } from '#lib/base.ts';
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
@@ -22,8 +23,9 @@
 	let {
 		id,
 		demo = 0,
-		rule = null
-	}: { id: number; demo?: number; rule?: DemoRule | null } = $props();
+		rule = null,
+		offline = false
+	}: { id: number; demo?: number; rule?: DemoRule | null; offline?: boolean } = $props();
 
 	// The screen is keyed by match id, so one scorer lives exactly as long as one match is shown.
 	// svelte-ignore state_referenced_locally
@@ -49,7 +51,8 @@
 	]);
 
 	$effect(() => {
-		void scorer.load();
+		// Once per screen: nothing that load() reads may run this again, or it would close the scorer.
+		untrack(() => void scorer.load(offline));
 		return () => scorer.dispose();
 	});
 
@@ -64,7 +67,9 @@
 
 	let syncText = $derived(
 		scorer.sync === 'offline'
-			? `Offline, ${scorer.queued} waiting`
+			? scorer.queued > 0
+				? `Offline, ${scorer.queued} waiting`
+				: 'Offline'
 			: scorer.sync === 'saving'
 				? 'Saving'
 				: 'Saved'
@@ -137,7 +142,10 @@
 		<p class="sync" data-state={scorer.sync} role="status">
 			<span class="dot" aria-hidden="true"></span>
 			<span class="label">{syncText}</span>
-			{#if scorer.sync === 'offline'}<span class="badge num" aria-hidden="true">
+			{#if scorer.sync === 'offline' && scorer.queued > 0}<span
+					class="badge num"
+					aria-hidden="true"
+				>
 					{scorer.queued}
 				</span>{/if}
 		</p>

@@ -55,6 +55,26 @@ describe('session.load', () => {
 		expect(session.user).toBeNull();
 	});
 
+	it.each([500, 502, 503])('is offline, not signed out, on %i', async (status) => {
+		const { session } = setup(() => new Response('down', { status }));
+		await session.load();
+		expect(session.status).toBe('offline');
+	});
+
+	it('is offline while there is no answer, and signed in when it comes late', async () => {
+		vi.useFakeTimers();
+		const { session } = setup(
+			() => new Promise((resolve) => setTimeout(() => resolve(json(me)), 5000))
+		);
+		const loading = session.load();
+		await vi.advanceTimersByTimeAsync(3100);
+		await loading;
+		expect(session.status).toBe('offline');
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(session.status).toBe('in');
+		vi.useRealTimers();
+	});
+
 	it('is offline when the request fails', async () => {
 		const { session } = setup(() => {
 			throw new TypeError('network');

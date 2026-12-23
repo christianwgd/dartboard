@@ -11,6 +11,7 @@
 	import Segmented from '#lib/components/Segmented.svelte';
 	import WatchButton from '#lib/components/WatchButton.svelte';
 	import { lines } from '#lib/matchview.ts';
+	import { forgetMatch } from '#lib/scoring/saved.ts';
 	import { session } from '#lib/session.svelte.ts';
 
 	const PAGE = 25;
@@ -79,6 +80,7 @@
 		problem = await deleteMatch(match.id);
 		busy = false;
 		if (problem !== null) return;
+		forgetMatch(match.id);
 		matches = (matches ?? []).filter((m) => m.id !== match.id);
 		asking = null;
 		done = `Deleted ${names(match)}.`;

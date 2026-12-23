@@ -5,6 +5,7 @@
 	import MatchRow from '#lib/components/MatchRow.svelte';
 	import WatchButton from '#lib/components/WatchButton.svelte';
 	import { lines } from '#lib/matchview.ts';
+	import { resumable } from '#lib/scoring/saved.ts';
 	import { session } from '#lib/session.svelte.ts';
 
 	/** A match nobody ended is not worth offering to watch the next day. */
@@ -40,6 +41,8 @@
 	onMount(load);
 
 	const resume = $derived(live[0] ?? null);
+	/** While the server is out of reach: the match on this device. */
+	const saved = $derived(failure ? (resumable()[0] ?? null) : null);
 	const finished = $derived((recent ?? []).filter((m) => m.status !== 'live'));
 </script>
 
@@ -60,6 +63,11 @@
 				</span>
 			</a>
 			<a class="btn big quiet" href={href('/play')}>Quick play</a>
+		{:else if saved}
+			<a class="btn btn-main big" href={href(`/match/${saved.id}`)}>
+				<span class="big-title">Resume match</span>
+				<span class="big-sub">{saved.names.join(', ')}</span>
+			</a>
 		{:else}
 			<a class="btn btn-main big" href={href('/play')}>
 				<span class="big-title">Quick play</span>

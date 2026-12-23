@@ -29,8 +29,8 @@ volumes:
 docker compose up -d
 ```
 
-Then open `http://<host>:8000` on your tablet and sign in. On an iPad, use Share → Add to Home Screen to start
-Dartboard full screen like an app.
+Then open `http://<host>:8000` on your tablet and sign in. To start it full screen like an app, see
+[Install as an app](app.md).
 
 Sign in as the admin from the environment, then add the people who play on the **Players** tab. Friends who only
 play need no account; give someone a username and password when they should sign in themselves. See

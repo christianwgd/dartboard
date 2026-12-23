@@ -2,9 +2,11 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { base, href } from '#lib/base.ts';
+	import Offline from '#lib/components/Offline.svelte';
 	import Play from '#lib/components/scoring/Play.svelte';
 	import { loginPath, withoutBase } from '#lib/nav.ts';
 	import type { DemoRule } from '#lib/scoring/demo.ts';
+	import { savedMatch } from '#lib/scoring/saved.ts';
 	import { session } from '#lib/session.svelte.ts';
 
 	// Signed-out visitors go to the login page and come back to this match.
@@ -15,6 +17,13 @@
 		}
 	});
 
+	// Without a connection a match goes on from the copy on this device. One condition for both, so the
+	// screen stays as it is when the server is back.
+	const open = $derived(
+		session.status === 'in' ||
+			(session.status === 'offline' && savedMatch(page.params.id ?? '') !== null)
+	);
+
 	// Development only: `?demo` (or `?demo=4` for four players) runs without an API; see scoring/demo.ts.
 	// `&rule=cutthroat` plays Cricket and `&rule=multiplier` Around the Clock instead of 501.
 	function demoSeats(value: string | null): number {
@@ -23,35 +32,15 @@
 	}
 </script>
 
-{#if session.status === 'in'}
+{#if open}
 	{#key page.params.id}
 		<Play
 			id={Number(page.params.id)}
+			offline={session.status === 'offline'}
 			demo={demoSeats(page.url.searchParams.get('demo'))}
 			rule={page.url.searchParams.get('rule') as DemoRule | null}
 		/>
 	{/key}
 {:else if session.status === 'offline'}
-	<main class="offline">
-		<h1>No connection</h1>
-		<p>The server cannot be reached. Check the Wi-Fi, then try again.</p>
-		<button class="btn" type="button" onclick={() => session.load()}>Try again</button>
-	</main>
+	<Offline />
 {/if}
-
-<style>
-	.offline {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-4);
-		max-width: 34rem;
-		margin: 0 auto;
-		padding: var(--space-7) var(--space-5);
-	}
-
-	.offline p {
-		color: var(--muted);
-		font-size: 1.125rem;
-	}
-</style>
