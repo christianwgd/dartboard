@@ -63,7 +63,7 @@ long as another player has not closed it. Once everyone has closed a field, it i
 
 Every dart is entered, there are no totals: the scoreboard needs to know the fields. A dart outside them is entered as
 *Miss or other number*. The scoreboard shows one stroke per mark, a circled cross for a closed field, and **MPR**, the
-marks per round of three darts. Cricket matches do not count in the X01 statistics.
+marks per round of three darts. Cricket has its own [statistics](statistics.md#cricket).
 
 ## Who starts
 

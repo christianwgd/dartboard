@@ -61,8 +61,9 @@ Sessions last 90 days. Set `DJANGO_SESSION_DAYS` to change that (see [Configurat
 | `PUT /matches/{id}/watch-link/darts` | Show watchers the darts of the turn in progress |
 | `GET /watch/{token}` | The match behind a watch link, no account needed; `204` when nothing changed since `?since=<version>` |
 | `DELETE /matches/{id}` | Delete a mistaken match (staff or whoever started it) |
-| `GET /stats/players/{id}` | A player's totals and last 20 matches |
-| `GET /stats/players/{id}/trend` | A player's average, first-9 average or checkout % over time |
+| `GET /stats/players/{id}` | A player's X01 totals and last 20 matches |
+| `GET /stats/players/{id}/cricket` | The same for Cricket |
+| `GET /stats/players/{id}/trend` | A player's average, first-9 average, checkout % or marks per round over time |
 | `GET /stats/players/{id}/hits` | How often a player hit each field |
 | `GET /stats/head-to-head` | Two players against each other |
 
@@ -164,8 +165,8 @@ matches that are not live.
 ## Statistics
 
 All numbers are defined on the [Statistics](statistics.md) page. They cover finished matches only (live and
-aborted matches are left out) and are aggregates over one stored row per player and finished leg
-(`LegStat`), so the answers are fast and the number of database queries does not grow with the number of matches.
+aborted matches are left out). X01 numbers are aggregates over one stored row per player and finished leg
+(`LegStat`), Cricket numbers over the turns, so the answers are fast and the number of database queries does not grow with the number of matches.
 
 `GET /stats/players/{id}` takes optional filters: `leagueId`, and `from` / `to` (ISO datetimes; a leg counts when it
 ended inside the period). It answers `matchesPlayed`, `matchesWon`, `legsPlayed`, `legsWon`, `avg` (3-dart
@@ -174,16 +175,20 @@ average), `first9Avg`, `checkoutPct`, `highestCheckout`, `bestLeg` (fewest darts
 last 20 matches with `matchId`, `playedAt`, the player's `avg`, `won`, `legsWon`, `opponentIds` and `scoreOnly`.
 A number that cannot be computed yet (no darts, no double thrown) is `null`.
 
-`GET /stats/players/{id}/trend?metric=avg|first9|checkoutPct&bucket=match|week|month` (plus the same filters)
+`GET /stats/players/{id}/cricket` takes the same filters and answers `matchesPlayed`, `matchesWon`, `legsPlayed`,
+`legsWon`, `mpr` (marks per round), `bestLeg` (fewest darts), `bestTurn`, `count9`, `count5`, `marks`, `darts` and
+`recent`, where `avg` is the marks per round of the match.
+
+`GET /stats/players/{id}/trend?metric=avg|first9|checkoutPct|mpr&bucket=match|week|month` (plus the same filters)
 returns `[{t, value, n}]`, oldest first and at most the latest 200 points. `t` is the end of the match, or the
-start of the week (Monday) or month; `n` is the number of legs behind the point. Points without a value (for
+start of the week (Monday) or month; `mpr` is about Cricket, the others about X01; `n` is the number of legs behind the point. Points without a value (for
 example a month with no double thrown at in `checkoutPct`) are left out.
 
 `GET /stats/players/{id}/hits` (plus the same filters) lists `{segment, multiplier, n}`, most hit first. It counts the
-darts that were entered one by one; a miss is segment 0.
+darts that were entered one by one; a miss is segment 0. `mode=cricket` asks for the darts of Cricket matches instead of X01.
 
 `GET /stats/head-to-head?a=&b=` looks at finished matches both players took part in and returns `matches` and,
-for each side (`a`, `b`), `matchesWon`, `legsWon` and `avg` (measured in those matches only). The same player
+for each side (`a`, `b`), `matchesWon`, `legsWon` and `avg` (measured in those matches only). With `mode=cricket` it compares Cricket matches and `avg` is marks per round. The same player
 twice answers `400`.
 
 The rows are kept up to date while you play: a checkout writes them, undoing it removes them. If they are ever

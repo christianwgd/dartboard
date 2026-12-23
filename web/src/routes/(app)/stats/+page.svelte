@@ -12,22 +12,26 @@
 	import { plainDate } from '#lib/matchview.ts';
 	import { session, type Player } from '#lib/session.svelte.ts';
 	import {
+		GAMES,
 		METRICS,
 		PERIODS,
 		chartData,
+		cricketSheet,
 		fmtAvg,
-		fmtCount,
+		fmtMpr,
 		fmtPct,
 		namesList,
+		parseGame,
 		parsePeriod,
 		periodFrom,
 		resultWord,
-		winRate,
+		x01Sheet,
+		type Game,
 		type Metric,
-		type Period
+		type Period,
+		type Sheet
 	} from '#lib/statsview.ts';
 
-	type PlayerStats = components['schemas']['PlayerStatsOut'];
 	type TrendPoint = components['schemas']['TrendPointOut'];
 	type HeadToHead = components['schemas']['HeadToHeadOut'];
 	type FieldHits = components['schemas']['FieldHitsOut'];
@@ -37,11 +41,12 @@
 	let playerId = $state<number | null>(Number(params.get('player')) || null);
 	let leagueId = $state<number | null>(Number(params.get('league')) || null);
 	let period = $state<Period>(parsePeriod(params.get('period')));
-	let metric = $state<Metric>('avg');
+	let game = $state<Game>(parseGame(params.get('game')));
+	let metric = $derived<Metric>(METRICS[game][0].value);
 	let opponentId = $state<number | null>(Number(params.get('vs')) || null);
 
-	let stats = $state<PlayerStats | null>(null);
-	let trend = $state<TrendPoint[] | null>(null);
+	let sheet = $state.raw<Sheet | null>(null);
+	let trend = $state.raw<{ metric: Metric; points: TrendPoint[] } | null>(null);
 	let h2h = $state<HeadToHead | null>(null);
 	let hits = $state.raw<FieldHits[] | null>(null);
 	let failed = $state(false);
@@ -56,9 +61,16 @@
 	const player = $derived(players?.find((p) => p.id === playerId) ?? null);
 	const opponents = $derived((players ?? []).filter((p) => p.id !== playerId));
 	const opponent = $derived(opponents.find((p) => p.id === opponentId) ?? null);
-	const metricInfo = $derived(METRICS.find((m) => m.value === metric)!);
-	const formatMetric = $derived(metric === 'checkoutPct' ? fmtPct : fmtAvg);
-	const chart = $derived(trend ? chartData(trend) : null);
+	const FORMATS: Record<Metric, (value: number) => string> = {
+		avg: fmtAvg,
+		first9: fmtAvg,
+		checkoutPct: fmtPct,
+		mpr: fmtMpr
+	};
+	const metricLabel = $derived(
+		METRICS[game].find((m) => m.value === trend?.metric)?.label ?? 'Average'
+	);
+	const chart = $derived(trend ? chartData(trend.points) : null);
 
 	onMount(async () => {
 		try {
@@ -81,33 +93,49 @@
 	$effect(() => {
 		if (playerId === null) return;
 		const parts = [`player=${playerId}`];
+		if (game !== 'x01') parts.push(`game=${game}`);
 		if (leagueId) parts.push(`league=${leagueId}`);
 		if (period !== 'all') parts.push(`period=${period}`);
 		if (opponentId) parts.push(`vs=${opponentId}`);
 		replaceState(href(`/stats?${parts.join('&')}`), {});
 	});
 
+	async function loadSheet(
+		of: Game,
+		id: number,
+		query: { leagueId?: number; from?: string }
+	): Promise<Sheet | null> {
+		const params = { path: { player_id: id }, query };
+		if (of === 'cricket') {
+			const { data } = await api.GET('/api/v1/stats/players/{player_id}/cricket', { params });
+			return data ? cricketSheet(data) : null;
+		}
+		const { data } = await api.GET('/api/v1/stats/players/{player_id}', { params });
+		return data ? x01Sheet(data) : null;
+	}
+
 	let loadId = 0;
 	$effect(() => {
 		const id = playerId;
 		if (id === null) return;
 		const query = { leagueId: leagueId ?? undefined, from: periodFrom(period) };
+		const shown = metric;
 		const mine = ++loadId;
 		failed = false;
 		Promise.all([
-			api.GET('/api/v1/stats/players/{player_id}', { params: { path: { player_id: id }, query } }),
+			loadSheet(game, id, query),
 			api.GET('/api/v1/stats/players/{player_id}/trend', {
-				params: { path: { player_id: id }, query: { ...query, metric, bucket: 'match' } }
+				params: { path: { player_id: id }, query: { ...query, metric: shown, bucket: 'match' } }
 			})
 		])
 			.then(([s, t]) => {
 				if (mine !== loadId) return;
-				if (!s.data || !t.data) {
+				if (!s || !t.data) {
 					failed = Boolean(session.user);
 					return;
 				}
-				stats = s.data;
-				trend = t.data;
+				sheet = s;
+				trend = { metric: shown, points: t.data };
 			})
 			.catch(() => {
 				if (mine === loadId) failed = true;
@@ -118,7 +146,7 @@
 	$effect(() => {
 		const id = playerId;
 		if (id === null) return;
-		const query = { leagueId: leagueId ?? undefined, from: periodFrom(period) };
+		const query = { leagueId: leagueId ?? undefined, from: periodFrom(period), mode: game };
 		const mine = ++loadHits;
 		api
 			.GET('/api/v1/stats/players/{player_id}/hits', {
@@ -136,11 +164,12 @@
 	$effect(() => {
 		const a = playerId;
 		const b = opponentId;
+		const mode = game;
 		h2h = null;
 		if (a === null || b === null || a === b) return;
 		const mine = ++loadH2h;
 		api
-			.GET('/api/v1/stats/head-to-head', { params: { query: { a, b } } })
+			.GET('/api/v1/stats/head-to-head', { params: { query: { a, b, mode } } })
 			.then(({ data }) => {
 				if (mine === loadH2h && data) h2h = data;
 			})
@@ -153,28 +182,6 @@
 			void import('#lib/components/TrendChart.svelte').then((m) => (Chart = m.default));
 		}
 	});
-
-	const played = $derived(stats?.matchesPlayed ?? 0);
-	const rate = $derived(stats ? winRate(stats.matchesWon, stats.matchesPlayed) : null);
-	const detail = $derived(
-		stats
-			? [
-					{ label: 'Matches', value: fmtCount(stats.matchesPlayed) },
-					{ label: 'Legs won', value: `${stats.legsWon} of ${stats.legsPlayed}` },
-					{ label: 'Highest checkout', value: fmtCount(stats.highestCheckout) },
-					{
-						label: 'Best leg',
-						value: stats.bestLeg === null ? '\u2013' : `${stats.bestLeg} darts`
-					},
-					{ label: 'Highest turn', value: fmtCount(stats.highestTurn || null) },
-					{ label: '180s', value: fmtCount(stats.count180) },
-					{ label: '140+', value: fmtCount(stats.count140) },
-					{ label: '100+', value: fmtCount(stats.count100) },
-					{ label: 'Busts', value: fmtCount(stats.busts) },
-					{ label: 'Darts thrown', value: fmtCount(stats.darts) }
-				]
-			: []
-	);
 </script>
 
 <svelte:head>
@@ -214,65 +221,61 @@
 					</select>
 				</label>
 			{/if}
+			<div class="game">
+				<Segmented legend="Game" name="game" options={GAMES} bind:value={game} />
+			</div>
 			<div class="period">
 				<Segmented legend="Period" name="period" options={PERIODS} bind:value={period} />
 			</div>
 		</div>
 
-		{#if stats && played === 0}
+		{#if sheet && sheet.played === 0}
 			<Notice title="No finished matches here">
-				{player?.displayName ?? 'This player'} has no finished matches
+				{player?.displayName ?? 'This player'} has no finished {sheet.game === 'cricket'
+					? 'Cricket'
+					: 'X01'} matches
 				{leagueId || period !== 'all' ? 'for this league and period' : 'yet'}. Averages and records
 				show up after the first match.
 			</Notice>
-		{:else if stats}
+		{:else if sheet}
 			<section class="headline" aria-label="Headline numbers">
-				<div>
-					<span class="lab">3-dart average</span>
-					<span class="big num">{fmtAvg(stats.avg)}</span>
-				</div>
-				<div>
-					<span class="lab">First 9</span>
-					<span class="big num">{fmtAvg(stats.first9Avg)}</span>
-				</div>
-				<div>
-					<span class="lab">Checkout</span>
-					<span class="big num">{fmtPct(stats.checkoutPct)}</span>
-					{#if stats.checkoutPct === null}<span class="sub">needs dart-by-dart entry</span>{/if}
-				</div>
-				<div>
-					<span class="lab">Win rate</span>
-					<span class="big num">{fmtPct(rate)}</span>
-					<span class="sub">{stats.matchesWon} of {stats.matchesPlayed} matches</span>
-				</div>
+				{#each sheet.headline as item (item.label)}
+					<div>
+						<span class="lab">{item.label}</span>
+						<span class="big num">{item.value}</span>
+						{#if item.hint}<span class="sub">{item.hint}</span>{/if}
+					</div>
+				{/each}
 			</section>
 
 			<dl class="grid">
-				{#each detail as item (item.label)}
+				{#each sheet.detail as item (item.label)}
 					<div>
 						<dt>{item.label}</dt>
 						<dd class="num">{item.value}</dd>
 					</div>
 				{/each}
 			</dl>
-			{#if stats.scoreOnlyLegs > 0}
+			{#if sheet.scoreOnlyLegs > 0}
 				<p class="note">
-					{stats.scoreOnlyLegs}
-					{stats.scoreOnlyLegs === 1 ? 'leg was' : 'legs were'} played before dart-by-dart entry (score
+					{sheet.scoreOnlyLegs}
+					{sheet.scoreOnlyLegs === 1 ? 'leg was' : 'legs were'} played before dart-by-dart entry (score
 					only). They count for averages, but not for checkout % or best leg.
 				</p>
 			{/if}
 
 			<section aria-labelledby="trend">
 				<div class="head">
-					<h2 id="trend">Trend</h2>
-					<div class="metric">
-						<Segmented legend="Show" name="metric" options={METRICS} bind:value={metric} />
-					</div>
+					<h2 id="trend">{METRICS[game].length > 1 ? 'Trend' : METRICS[game][0].label}</h2>
+					{#if METRICS[game].length > 1}
+						<div class="metric">
+							<Segmented legend="Show" name="metric" options={METRICS[game]} bind:value={metric} />
+						</div>
+					{/if}
 				</div>
 				{#if chart && chart.xs.length >= 2}
 					{#if Chart}
-						<Chart data={chart} label="{metricInfo.label} per match" format={formatMetric} />
+						<Chart data={chart} label="{metricLabel} per match" format={FORMATS[trend!.metric]} />
 						<p class="note">One dot per match, the line is the average of the last 5.</p>
 					{:else}
 						<p class="muted" aria-live="polite">Loading chart...</p>
@@ -296,7 +299,7 @@
 			<section aria-labelledby="recent">
 				<h2 id="recent">Recent matches</h2>
 				<ul class="rows">
-					{#each stats.recent as m (m.matchId)}
+					{#each sheet.recent as m (m.matchId)}
 						<li>
 							<a class="match" href={href(`/match/${m.matchId}`)}>
 								<span class="who">
@@ -306,7 +309,7 @@
 									</span>
 								</span>
 								<span class="meta">
-									<span class="num av">{fmtAvg(m.avg)}</span>
+									<span class="num av">{sheet.average(m.avg)}</span>
 									<span class="when">
 										{plainDate(m.playedAt)}{m.scoreOnly ? ', score only' : ''}
 									</span>
@@ -333,7 +336,8 @@
 				{#if h2h && opponent && player}
 					{#if h2h.matches === 0}
 						<p class="muted">
-							No finished matches between {player.displayName} and {opponent.displayName} yet.
+							No finished {sheet.game === 'cricket' ? 'Cricket' : 'X01'} matches between {player.displayName}
+							and {opponent.displayName} yet.
 						</p>
 					{:else}
 						<div class="versus">
@@ -342,7 +346,8 @@
 									<span class="lab">{s.name}</span>
 									<span class="big num">{s.side.matchesWon}</span>
 									<span class="sub">
-										{s.side.legsWon} legs, average <span class="num">{fmtAvg(s.side.avg)}</span>
+										{s.side.legsWon} legs, {sheet.averageName}
+										<span class="num">{sheet.average(s.side.avg)}</span>
 									</span>
 								</div>
 							{/each}
@@ -400,6 +405,11 @@
 
 	select:focus {
 		border-color: var(--brass);
+	}
+
+	.game {
+		flex: 1 1 14rem;
+		min-width: 0;
 	}
 
 	.period {

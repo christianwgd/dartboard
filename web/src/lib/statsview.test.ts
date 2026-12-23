@@ -2,14 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
 	axisDates,
 	chartData,
+	cricketSheet,
 	fmtAvg,
 	fmtCount,
+	fmtMpr,
 	fmtPct,
+	METRICS,
 	namesList,
+	parseGame,
 	parsePeriod,
 	periodFrom,
 	rollingMean,
-	winRate
+	winRate,
+	x01Sheet
 } from './statsview.ts';
 
 describe('formatting', () => {
@@ -114,5 +119,67 @@ describe('axisDates', () => {
 	});
 	it('does not repeat a day', () => {
 		expect(axisDates([at(2026, 11, 3, 6), at(2026, 11, 3, 18)], 43_200)).toEqual(['3 Dec', '']);
+	});
+});
+
+describe('the sheet of a game', () => {
+	const base = {
+		playerId: 1,
+		matchesPlayed: 4,
+		matchesWon: 3,
+		legsPlayed: 9,
+		legsWon: 6,
+		darts: 200,
+		recent: []
+	};
+	const value = (figures: { label: string; value: string }[], label: string) =>
+		figures.find((f) => f.label === label)?.value;
+
+	it('shows marks per round with two decimals in Cricket', () => {
+		const sheet = cricketSheet({
+			...base,
+			mpr: 2.5,
+			bestLeg: null,
+			bestTurn: 9,
+			count9: 1,
+			count5: 7,
+			marks: 166
+		});
+		expect(value(sheet.headline, 'Marks per round')).toBe('2.50');
+		expect(value(sheet.headline, 'Best leg')).toBe('\u2013');
+		expect(value(sheet.headline, 'Win rate')).toBe('75%');
+		expect(value(sheet.detail, 'Legs won')).toBe('6 of 9');
+		expect(sheet.average(3)).toBe('3.00');
+	});
+
+	it('says what a missing checkout percentage needs', () => {
+		const sheet = x01Sheet({
+			...base,
+			avg: 60.62,
+			first9Avg: 70,
+			checkoutPct: null,
+			highestCheckout: null,
+			bestLeg: 15,
+			count180: 0,
+			count140: 1,
+			count100: 2,
+			highestTurn: 140,
+			busts: 3,
+			scoreOnlyLegs: 2
+		});
+		expect(sheet.headline[2]).toEqual({
+			label: 'Checkout',
+			value: '\u2013',
+			hint: 'needs dart-by-dart entry'
+		});
+		expect(value(sheet.detail, 'Best leg')).toBe('15 darts');
+		expect(sheet.average(60.62)).toBe('60.6');
+	});
+
+	it('knows the games of the address, and X01 otherwise', () => {
+		expect(parseGame('cricket')).toBe('cricket');
+		expect(parseGame('chess')).toBe('x01');
+		expect(METRICS.cricket[0].value).toBe('mpr');
+		expect(fmtMpr(null)).toBe('\u2013');
 	});
 });

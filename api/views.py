@@ -11,7 +11,7 @@ from ninja.security import django_auth
 
 import dartboard
 from api.schemas import (
-    CricketMatchConfig, CsrfOut, ErrorOut, FieldHitsOut, HeadToHeadOut, HeadToHeadSideOut,
+    CricketMatchConfig, CricketStatsOut, CsrfOut, ErrorOut, FieldHitsOut, HeadToHeadOut, HeadToHeadSideOut,
     LeagueOut, LoginIn, MatchConflictOut, MatchCreateIn, MatchOut,
     MatchSummaryOut, MeOut, PlayerOut, PlayerPatchIn, PlayerStatsOut, StatsFilter, TrendPointOut, TurnIn,
     WatchDartsIn, WatchLinkOut, WatchOut,
@@ -22,7 +22,7 @@ from api.serializers import (
 )
 from api import people
 from api.people import ensure_player
-from games import cricket, services, stats, watch, x01
+from games import cricket, services, stats, turnstats, watch, x01
 from games.models import Match
 from player.models import League, Player
 
@@ -347,28 +347,48 @@ def _stats_player(player_id):
     return get_object_or_404(Player, pk=player_id)
 
 
+def _recent(rows):
+    return [
+        {
+            'matchId': r['match_id'], 'playedAt': r['played_at'], 'avg': r['avg'], 'won': r['won'],
+            'legsWon': r['legs_won'], 'opponentIds': r['opponent_ids'], 'scoreOnly': r.get('score_only', False),
+        }
+        for r in rows
+    ]
+
+
 @api.get(
     '/stats/players/{player_id}', response={200: PlayerStatsOut, 401: ErrorOut, 404: ErrorOut},
     tags=['stats'], operation_id='stats_player',
 )
 def player_stats(request, player_id: int, filters: Query[StatsFilter]):
-    """Totals over finished matches, plus the last 20 matches. `from` and `to` bound the time a leg ended."""
+    """X01 totals over finished matches, plus the last 20 matches. `from` and `to` bound the time a leg ended."""
     _stats_player(player_id)
     totals = stats.player_totals(player_id, filters.leagueId, filters.from_, filters.to)
-    recent = [
-        {
-            'matchId': r['match_id'], 'playedAt': r['played_at'], 'avg': r['avg'], 'won': r['won'],
-            'legsWon': r['legs_won'], 'opponentIds': r['opponent_ids'], 'scoreOnly': r['score_only'],
-        }
-        for r in totals['recent']
-    ]
     return Status(200, PlayerStatsOut(
         playerId=player_id, matchesPlayed=totals['matches_played'], matchesWon=totals['matches_won'],
         legsPlayed=totals['legs_played'], legsWon=totals['legs_won'], avg=totals['avg'],
         first9Avg=totals['first9_avg'], checkoutPct=totals['checkout_pct'],
         highestCheckout=totals['highest_checkout'], bestLeg=totals['best_leg'], count180=totals['count180'],
         count140=totals['count140'], count100=totals['count100'], highestTurn=totals['highest_turn'],
-        busts=totals['busts'], darts=totals['darts'], scoreOnlyLegs=totals['score_only_legs'], recent=recent,
+        busts=totals['busts'], darts=totals['darts'], scoreOnlyLegs=totals['score_only_legs'],
+        recent=_recent(totals['recent']),
+    ))
+
+
+@api.get(
+    '/stats/players/{player_id}/cricket', response={200: CricketStatsOut, 401: ErrorOut, 404: ErrorOut},
+    tags=['stats'], operation_id='stats_player_cricket',
+)
+def player_cricket_stats(request, player_id: int, filters: Query[StatsFilter]):
+    """Cricket totals over finished matches, plus the last 20 matches."""
+    _stats_player(player_id)
+    t = turnstats.cricket_totals(player_id, filters.leagueId, filters.from_, filters.to)
+    return Status(200, CricketStatsOut(
+        playerId=player_id, matchesPlayed=t['matches_played'], matchesWon=t['matches_won'],
+        legsPlayed=t['legs_played'], legsWon=t['legs_won'], mpr=t['mpr'], bestLeg=t['best_leg'],
+        bestTurn=t['best_turn'], count9=t['count9'], count5=t['count5'], marks=t['marks'], darts=t['darts'],
+        recent=_recent(t['recent']),
     ))
 
 
@@ -379,11 +399,18 @@ def player_stats(request, player_id: int, filters: Query[StatsFilter]):
 )
 def player_trend(
     request, player_id: int, filters: Query[StatsFilter],
-    metric: Literal['avg', 'first9', 'checkoutPct'] = 'avg', bucket: Literal['match', 'week', 'month'] = 'match',
+    metric: Literal['avg', 'first9', 'checkoutPct', 'mpr'] = 'avg', bucket: Literal['match', 'week', 'month'] = 'match',
 ):
-    """One point per match, week or month, oldest first (at most the latest 200). `n` is the legs behind it."""
+    """One point per match, week or month, oldest first (at most the latest 200). `n` is the legs behind it.
+
+    `mpr` is about Cricket, the others about X01.
+    """
     _stats_player(player_id)
-    points = stats.trend(player_id, metric, bucket, filters.leagueId, filters.from_, filters.to)
+    period = (filters.leagueId, filters.from_, filters.to)
+    if metric == 'mpr':
+        points = turnstats.trend(Match.Mode.CRICKET, player_id, turnstats.marks_per_round, bucket, *period)
+    else:
+        points = stats.trend(player_id, metric, bucket, *period)
     return Status(200, [TrendPointOut(**p) for p in points])
 
 
@@ -392,10 +419,10 @@ def player_trend(
     response={200: list[FieldHitsOut], 401: ErrorOut, 404: ErrorOut},
     tags=['stats'], operation_id='stats_player_hits',
 )
-def player_hits(request, player_id: int, filters: Query[StatsFilter]):
+def player_hits(request, player_id: int, filters: Query[StatsFilter], mode: Literal['x01', 'cricket'] = 'x01'):
     """How often each field was hit, most first. Only darts entered one by one; a miss is segment 0."""
     _stats_player(player_id)
-    hits = stats.field_hits(player_id, filters.leagueId, filters.from_, filters.to)
+    hits = stats.field_hits(player_id, filters.leagueId, filters.from_, filters.to, mode)
     return Status(200, [FieldHitsOut(**h) for h in hits])
 
 
@@ -403,13 +430,19 @@ def player_hits(request, player_id: int, filters: Query[StatsFilter]):
     '/stats/head-to-head', response={200: HeadToHeadOut, 400: ErrorOut, 401: ErrorOut, 404: ErrorOut},
     tags=['stats'], operation_id='stats_head_to_head',
 )
-def head_to_head(request, a: int, b: int):
-    """Finished matches both players threw in: matches and legs won by each, and each one's average there."""
+def head_to_head(request, a: int, b: int, mode: Literal['x01', 'cricket'] = 'x01'):
+    """Finished matches both players threw in: matches and legs won by each, and each one's average there.
+
+    In Cricket `avg` is marks per round.
+    """
     if a == b:
         return Status(400, ErrorOut(detail='Pick two different players.'))
     if Player.objects.filter(pk__in=(a, b)).count() != 2:
         return Status(404, ErrorOut(detail='Not Found'))
-    result = stats.head_to_head(a, b)
+    if mode == Match.Mode.CRICKET:
+        result = turnstats.head_to_head(mode, a, b, turnstats.marks_per_round)
+    else:
+        result = stats.head_to_head(a, b)
 
     def side(r):
         return HeadToHeadSideOut(

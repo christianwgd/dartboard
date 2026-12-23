@@ -25,7 +25,7 @@ def darts(text):
     return out
 
 
-class CricketTest(MatchApiTestCase):
+class CricketTestCase(MatchApiTestCase):
 
     def start(self, players=None, expect=201, mode='cricket', **config):
         response = self.client.post(f'{BASE}/matches', {
@@ -46,6 +46,9 @@ class CricketTest(MatchApiTestCase):
     def win_leg(self, match):
         """The starter of the open leg closes everything, the other one misses."""
         return self.throw(match, 'T20 T19 T18', '- - -', 'T17 T16 T15', '- - -', 'DB 25')
+
+
+class CricketTest(CricketTestCase):
 
     def test_create(self):
         match = self.start(scoring='cutthroat', legsToWin=3)
@@ -157,3 +160,81 @@ class CricketTest(MatchApiTestCase):
         call_command('rebuild_legstats', stdout=StringIO())
         self.assertEqual(LegStat.objects.filter(match__mode='cricket').count(), 0)
         self.assertEqual(stats(), before)
+
+
+class CricketStatsTest(CricketTestCase):
+    """Numbers over two finished matches: the player throws 17 darts for 31 marks."""
+
+    def setUp(self):
+        super().setUp()
+        self.won = self.win_leg(self.start())
+        # The other one wins this: seat 0 throws 9 marks, 1 mark and a miss; seat 1 closes everything.
+        self.lost = self.throw(
+            self.start(), 'T20 T19 T18', 'T20 T19 T18', '17 - -', 'T17 T16 T15', '- - -', 'DB 25',
+        )
+        self.assertEqual(self.lost['winnerPlayerId'], self.other.pk)
+        self.throw(self.start(), 'T20 T20 T20')  # still running
+        aborted = self.throw(self.start(), 'T20 T20 T20')
+        self.client.post(f'{BASE}/matches/{aborted["id"]}/abort')
+
+    def get(self, path, expect=200):
+        response = self.client.get(BASE + path)
+        self.assertEqual(response.status_code, expect, response.content)
+        return response.json()
+
+    def test_totals(self):
+        stats = self.get(f'/stats/players/{self.player.pk}/cricket')
+        recent = stats.pop('recent')
+        self.assertEqual(stats, {
+            'playerId': self.player.pk, 'matchesPlayed': 2, 'matchesWon': 1, 'legsPlayed': 2, 'legsWon': 1,
+            'mpr': round(3 * 31 / 17, 2), 'bestLeg': 8, 'bestTurn': 9, 'count9': 3, 'count5': 3, 'marks': 31,
+            'darts': 17,
+        })
+        self.assertEqual([(r['matchId'], r['won'], r['avg'], r['legsWon'], r['opponentIds']) for r in recent], [
+            (self.lost['id'], False, round(30 / 9, 2), 0, [self.other.pk]),
+            (self.won['id'], True, round(63 / 8, 2), 1, [self.other.pk]),
+        ])
+
+    def test_nothing_played(self):
+        stats = self.get(f'/stats/players/{self.make_player().pk}/cricket')
+        self.assertEqual((stats['matchesPlayed'], stats['mpr'], stats['bestLeg'], stats['recent']), (0, None, None, []))
+        self.get('/stats/players/999999/cricket', expect=404)
+
+    def test_filters(self):
+        path = f'/stats/players/{self.player.pk}/cricket'
+        self.assertEqual(self.get(path + '?from=2999-01-01T00:00:00Z')['matchesPlayed'], 0)
+        self.assertEqual(self.get(path + '?to=2000-01-01T00:00:00Z')['matchesPlayed'], 0)
+        self.assertEqual(self.get(path + '?from=2000-01-01T00:00:00Z')['matchesPlayed'], 2)
+        self.assertEqual(self.get(path + '?leagueId=999999')['matchesPlayed'], 0)
+
+    def test_trend(self):
+        path = f'/stats/players/{self.player.pk}/trend?metric=mpr&bucket='
+        self.assertEqual([(p['value'], p['n']) for p in self.get(path + 'match')], [(7.88, 1), (3.33, 1)])
+        self.assertEqual([(p['value'], p['n']) for p in self.get(path + 'month')], [(5.47, 2)])
+
+    def test_hits_and_head_to_head(self):
+        hits = self.get(f'/stats/players/{self.player.pk}/hits?mode=cricket')
+        self.assertEqual(hits[0], {'segment': 0, 'multiplier': 0, 'n': 5})
+        self.assertIn({'segment': 20, 'multiplier': 3, 'n': 2}, hits)
+        self.assertEqual(sum(h['n'] for h in hits), 17)
+        self.assertEqual(self.get(f'/stats/players/{self.player.pk}/hits'), [])
+        duel = self.get(f'/stats/head-to-head?a={self.player.pk}&b={self.other.pk}&mode=cricket')
+        self.assertEqual(duel['matches'], 2)
+        self.assertEqual([(duel[s]['matchesWon'], duel[s]['legsWon'], duel[s]['avg']) for s in 'ab'],
+                         [(1, 1, 5.47), (1, 1, round(3 * 21 / 14, 2))])
+        self.assertEqual(self.get(f'/stats/head-to-head?a={self.player.pk}&b={self.other.pk}')['matches'], 0)
+
+    def test_undoing_the_win_takes_the_match_out(self):
+        self.client.delete(f'{BASE}/matches/{self.won["id"]}/turns/last')
+        self.assertEqual(self.get(f'/stats/players/{self.player.pk}/cricket')['matchesPlayed'], 1)
+
+    def test_queries_do_not_grow(self):
+        def queries():
+            with CaptureQueriesContext(connection) as seen:
+                self.get(f'/stats/players/{self.player.pk}/cricket')
+            return len(seen)
+
+        before = queries()
+        for _ in range(3):
+            self.win_leg(self.start())
+        self.assertEqual(queries(), before)
