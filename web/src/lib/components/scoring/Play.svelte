@@ -10,6 +10,7 @@
 	import CricketTable from './CricketTable.svelte';
 	import DeleteMatch from './DeleteMatch.svelte';
 	import MatchSummary from './MatchSummary.svelte';
+	import NextPad from './NextPad.svelte';
 	import SharePanel from './SharePanel.svelte';
 	import Scoreboard from './Scoreboard.svelte';
 	import TapPad from './TapPad.svelte';
@@ -52,6 +53,8 @@
 
 	let match = $derived(scorer.match);
 	let flash = $derived(scorer.flash);
+	// The keypad stays in place under the Next key, so nothing has to be built again for each turn.
+	let waiting = $derived(scorer.complete && scorer.selected === null);
 	let aborted = $derived(scorer.match?.status === 'aborted');
 
 	let description = $derived(match ? rules(match) : '');
@@ -241,14 +244,21 @@
 						<a class="btn" href={href('/')}>Home</a>
 						<DeleteMatch {scorer} />
 					</div>
-				{:else if scorer.cricket}
-					<CricketPad {scorer} />
-				{:else if mode === 'board'}
-					<BoardPad {scorer} />
-				{:else if mode === 'tap'}
-					<TapPad {scorer} />
 				{:else}
-					<TotalPad {scorer} />
+					<div class="keypad" class:covered={waiting}>
+						{#if scorer.cricket}
+							<CricketPad {scorer} />
+						{:else if mode === 'board'}
+							<BoardPad {scorer} />
+						{:else if mode === 'tap'}
+							<TapPad {scorer} />
+						{:else}
+							<TotalPad {scorer} />
+						{/if}
+					</div>
+					{#if waiting}
+						<div class="onward"><NextPad {scorer} /></div>
+					{/if}
 				{/if}
 			</section>
 		{/if}
@@ -614,9 +624,23 @@
 	}
 
 	.right {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
 		min-height: 0;
 		min-width: 0;
 		padding: var(--space-2) var(--space-2) var(--space-2);
+	}
+
+	.keypad,
+	.onward {
+		grid-area: 1 / 1;
+		min-width: 0;
+		min-height: 0;
+	}
+
+	.covered {
+		visibility: hidden;
 	}
 
 	@media (min-aspect-ratio: 5/4) {

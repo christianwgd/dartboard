@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Scorer } from '#lib/scoring/scorer.svelte.ts';
 	import DeleteMatch from './DeleteMatch.svelte';
+	import MatchTable from './MatchTable.svelte';
 	import UndoIcon from './UndoIcon.svelte';
 
 	let { scorer, onrematch, ondone }: { scorer: Scorer; onrematch: () => void; ondone: () => void } =
@@ -21,10 +22,6 @@
 		return setsPlayed ? view.seats[seat].sets : scorer.stats[seat].legsWon;
 	}
 
-	function avg(n: number) {
-		return n.toFixed(scorer.cricket ? 2 : 1);
-	}
-
 	async function rematch() {
 		busy = true;
 		onrematch();
@@ -43,45 +40,7 @@
 		<p class="unit">{setsPlayed ? 'sets' : 'legs'}</p>
 	</div>
 
-	<table>
-		<thead>
-			<tr>
-				<th scope="col">Player</th>
-				<th scope="col" class="n">Legs</th>
-				<th scope="col" class="n">
-					{#if scorer.cricket}
-						<span class="short">MPR</span><span class="long">Marks per round</span>
-					{:else}
-						<span class="short">Avg</span><span class="long">Average</span>
-					{/if}
-				</th>
-				<th scope="col" class="n">
-					{#if scorer.cricket}
-						<span class="short">Best</span><span class="long">Most marks</span>
-					{:else}
-						<span class="short">High</span><span class="long">Highest turn</span>
-					{/if}
-				</th>
-				{#if !scorer.cricket}
-					<th scope="col" class="n">
-						<span class="short">Out</span><span class="long">Checkout</span>
-					</th>
-				{/if}
-			</tr>
-		</thead>
-		<tbody>
-			{#each match.players as p (p.seat)}
-				{@const s = scorer.stats[p.seat]}
-				<tr class:champ={p.seat === winner}>
-					<th scope="row">{p.displayName}</th>
-					<td class="n num">{s.legsWon}</td>
-					<td class="n num">{avg(s.average)}</td>
-					<td class="n num">{s.highestTurn}</td>
-					{#if !scorer.cricket}<td class="n num">{s.bestCheckout ?? '–'}</td>{/if}
-				</tr>
-			{/each}
-		</tbody>
-	</table>
+	<MatchTable {match} stats={scorer.stats} {winner} />
 
 	<div class="actions">
 		<button class="btn btn-main" type="button" disabled={busy} onclick={rematch}>Rematch</button>
@@ -99,6 +58,12 @@
 		flex-direction: column;
 		justify-content: center;
 		gap: var(--space-4);
+		/* Rows share the height that the heading and the buttons leave. */
+		--table-fs: clamp(
+			0.8125rem,
+			min(3.4vw, calc((var(--vh) * 100 - 300px) / (var(--rows) + 1) / 2)),
+			1.75rem
+		);
 		min-height: 100%;
 		padding: var(--space-4) clamp(var(--space-3), 4vw, var(--space-6));
 		border-left: var(--bar-w) solid var(--brass);
@@ -147,59 +112,9 @@
 		color: var(--brass);
 	}
 
-	.unit,
-	table {
+	.unit {
 		width: 100%;
-		max-width: 64rem;
-		border-collapse: collapse;
-		/* Rows share the height that the heading and the buttons leave. */
-		font-size: clamp(
-			0.8125rem,
-			min(3.4vw, calc((var(--vh) * 100 - 300px) / (var(--rows) + 1) / 2)),
-			1.75rem
-		);
-	}
-
-	th,
-	td {
-		padding: 0.25em 0.5em 0.25em 0;
-		border-bottom: 1px solid var(--line);
-		text-align: left;
-		font-weight: 500;
-	}
-
-	thead th {
-		font-size: 0.65em;
-		color: var(--muted);
-	}
-
-	tbody th {
-		font-weight: 700;
-		overflow-wrap: break-word;
-	}
-
-	.n {
-		text-align: right;
-		padding-right: var(--space-2);
-	}
-
-	.long {
-		display: none;
-	}
-
-	@media (min-width: 560px) {
-		.long {
-			display: inline;
-		}
-
-		.short {
-			display: none;
-		}
-	}
-
-	tr.champ th,
-	tr.champ td {
-		font-weight: 800;
+		font-size: var(--table-fs);
 	}
 
 	.actions {

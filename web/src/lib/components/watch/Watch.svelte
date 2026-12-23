@@ -4,15 +4,18 @@
 	import Counter from '#lib/components/scoring/Counter.svelte';
 	import LastTurn from '#lib/components/scoring/LastTurn.svelte';
 	import Pips from '#lib/components/scoring/Pips.svelte';
+	import { keepAwake, type Awake } from '#lib/awake.ts';
 	import { isCricket } from '#lib/engine/cricket.ts';
 	import { dartLabel } from '#lib/engine/checkout.ts';
 	import { dartPoints } from '#lib/engine/x01.ts';
-	import { lines, rules } from '#lib/matchview.ts';
+	import { rules } from '#lib/matchview.ts';
 	import { inBoard, knowsDarts, Watcher } from '#lib/scoring/watcher.svelte.ts';
 	import Board from './Board.svelte';
+	import Result from './Result.svelte';
 	import { layout } from './layout.ts';
 
 	const LINGER_MS = 3200;
+	const REST_AFTER_MS = 15 * 60_000;
 
 	let { token }: { token: string } = $props();
 
@@ -67,43 +70,26 @@
 		const timer = setTimeout(() => (cleared = key), LINGER_MS);
 		return () => clearTimeout(timer);
 	});
-	let result = $derived.by(() => {
-		if (!match || match.status !== 'done') return '';
-		const all = lines(match);
-		const winner = all.find((l) => l.won);
-		if (!winner) return 'The match is over.';
-		const others = all.filter((l) => l !== winner).map((l) => l.score);
-		return others.length === 1
-			? `${winner.name} wins ${winner.score} to ${others[0]}`
-			: `${winner.name} wins`;
-	});
-
 	$effect(() => {
 		watcher.start();
 		return () => watcher.stop();
 	});
 
-	// Browsers only allow this on https; elsewhere the screen keeps its own timeout.
+	let awake = $state<Awake>('off');
+	// A match that is over lets the screen go after a while, in case nobody closes the page.
+	let status = $derived(match?.status);
+	let resting = $state(false);
 	$effect(() => {
-		let lock: WakeLockSentinel | null = null;
-		let gone = false;
-		const ask = async () => {
-			if (document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
-			try {
-				const got = await navigator.wakeLock.request('screen');
-				if (gone) void got.release();
-				else lock = got;
-			} catch {
-				// Not allowed here (low battery, say).
-			}
-		};
-		void ask();
-		document.addEventListener('visibilitychange', ask);
+		if (status === undefined || status === 'live') return;
+		const timer = setTimeout(() => (resting = true), REST_AFTER_MS);
 		return () => {
-			gone = true;
-			document.removeEventListener('visibilitychange', ask);
-			void lock?.release();
+			clearTimeout(timer);
+			resting = false;
 		};
+	});
+	$effect(() => {
+		if (resting) return;
+		return keepAwake((state) => (awake = state));
 	});
 
 	async function fill() {
@@ -153,6 +139,7 @@
 				<span class="dot" aria-hidden="true"></span>
 				{watcher.lost ? 'No connection' : match.status === 'live' ? 'Live' : 'Finished'}
 			</p>
+			{#if awake === 'tap'}<p class="tap">Click once to keep the screen on</p>{/if}
 			<ThemeSwitch />
 			{#if canFill}
 				<button class="fill" type="button" onclick={fill}>
@@ -202,20 +189,26 @@
 						{:else}
 							<p class="word score">{who}</p>
 							<p class="sub">
-								wins the leg{moment.checkout === null ? '' : ` with a ${moment.checkout} checkout`}
+								wins the {moment.kind}{moment.checkout === null
+									? ''
+									: ` with a ${moment.checkout} checkout`}
 							</p>
 						{/if}
 					</div>
 				{/if}
 			</div>
 			{#if fit.board > 0}
-				<div class="target"><Board {hits} mood={moment?.kind ?? null} /></div>
+				<div class="target">
+					<Board {hits} mood={moment?.kind === 'match' ? 'leg' : (moment?.kind ?? null)} />
+				</div>
+			{/if}
+			{#if match.status === 'done' && view.winner !== null && !moment}
+				<Result {match} {view} stats={scene.stats} width={w} height={h - bar - band} />
 			{/if}
 		</main>
 
 		<footer class="band">
 			{#if match.status === 'done'}
-				<p class="end score">{result}</p>
 				<p class="hint">A rematch shows up here by itself.</p>
 			{:else if match.status === 'aborted'}
 				<p class="end score">Ended early</p>
@@ -322,7 +315,14 @@
 		display: none;
 	}
 
+	.tap {
+		flex: none;
+		color: var(--chalk);
+		font-weight: 600;
+	}
+
 	.stage {
+		position: relative;
 		display: flex;
 		flex-direction: column-reverse;
 		min-height: 0;
@@ -374,8 +374,16 @@
 		border-bottom: 1px solid var(--line);
 		--small-fs: calc(var(--unit) * 0.8);
 		--row-fs: calc(var(--unit) * 1.15);
-		--last-dir: row-reverse;
+		--last-dir: row;
+		--last-gap: calc(var(--unit) * 0.7);
 		--last-align: baseline;
+	}
+
+	/* Legs are read from across the room, too. */
+	.panel header {
+		--pip-w: max(8px, calc(var(--unit) * 0.5));
+		--pip-h: max(26px, calc(var(--unit) * 1.9));
+		--pip-gap: max(5px, calc(var(--unit) * 0.3));
 	}
 
 	/* Whose turn it is: a lit panel with the brass bar the scoring screen uses. */
@@ -443,6 +451,7 @@
 	}
 
 	.facts b {
+		margin-left: 0.15em;
 		color: var(--chalk);
 		font-size: var(--row-fs);
 	}
@@ -528,14 +537,10 @@
 
 	.hint {
 		min-width: 0;
-		margin-left: auto;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		color: var(--muted);
-	}
-
-	.small .hint {
-		display: none;
+		font-size: clamp(1rem, calc(var(--chip) * 0.3), 1.5rem);
 	}
 
 	.moment {
@@ -566,7 +571,8 @@
 		}
 	}
 
-	.moment.leg {
+	.moment.leg,
+	.moment.match {
 		background: var(--brass);
 		color: var(--slate);
 	}
@@ -582,7 +588,8 @@
 		letter-spacing: -0.03em;
 	}
 
-	.leg .word {
+	.leg .word,
+	.match .word {
 		font-size: clamp(2rem, min(20vh, 12vw, calc(var(--word) * 0.75)), 14rem);
 	}
 

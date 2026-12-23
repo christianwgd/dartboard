@@ -10,7 +10,7 @@ import { matchStats, serverTurns, suggestFor, type SeatStats } from './model.ts'
 const EVERY_MS = 1000;
 /** Nothing happens in a match that is over, except that a rematch may start. */
 const OVER_MS = 4000;
-const FLASH_MS = { bust: 1600, max: 1600, leg: 3200 };
+const FLASH_MS = { bust: 1600, max: 1600, leg: 3200, match: 3600 };
 /** One lost answer is normal on Wi-Fi; only a second one in a row is worth a message. */
 const LOST_AFTER = 2;
 
@@ -23,7 +23,7 @@ export interface Scene {
 export type Moment =
 	| { kind: 'bust'; seat: number; remaining: number }
 	| { kind: 'max'; seat: number }
-	| { kind: 'leg'; seat: number; checkout: number | null };
+	| { kind: 'leg' | 'match'; seat: number; checkout: number | null };
 
 export function sceneOf(match: MatchOut, darts: readonly Dart[]): Scene {
 	const turns = serverTurns(match).map((t) => t.turn);
@@ -83,9 +83,9 @@ export function momentBetween(before: Scene | null, after: Scene): Moment | null
 	if (!before || before.match.id !== after.match.id) return null;
 	const won = after.view.lastLegWinner;
 	if (won !== null) {
-		if (after.view.turnCount <= before.view.turnCount || after.view.matchFinished) return null;
+		if (after.view.turnCount <= before.view.turnCount) return null;
 		const checkout = isCricket(after.match.config) ? null : before.view.seats[won].remaining;
-		return { kind: 'leg', seat: won, checkout };
+		return { kind: after.view.matchFinished ? 'match' : 'leg', seat: won, checkout };
 	}
 	const a = latest(before);
 	const b = latest(after);
