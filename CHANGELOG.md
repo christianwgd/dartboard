@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.6.0](https://github.com/christianwgd/dartboard/compare/v1.5.0...v1.6.0) (2026-12-23)
+
+
+### 🎯 Features
+
+* Fit checkout suggestions to each player's favourite double ([#87](https://github.com/christianwgd/dartboard/issues/87)) ([5ea2618](https://github.com/christianwgd/dartboard/commit/5ea2618e33401b9ecd975600ff37b64c0f1eb2ad))
+* **web:** Choose who starts a rematch and mark who threw first ([#88](https://github.com/christianwgd/dartboard/issues/88)) ([76cc9a8](https://github.com/christianwgd/dartboard/commit/76cc9a836edbff65520e50f4430bc3a05bdd3b20))
+* **web:** Watch a running match when signed in ([#89](https://github.com/christianwgd/dartboard/issues/89)) ([a320d5d](https://github.com/christianwgd/dartboard/commit/a320d5d4119dbe381dab68fe811132542e864f18))
+
+
+### 🐛 Bug Fixes
+
+* **web:** Keep names readable with four or more players ([#86](https://github.com/christianwgd/dartboard/issues/86)) ([85cc1ad](https://github.com/christianwgd/dartboard/commit/85cc1ad2274c0f1d4ea5876491d7e463ee19d8b0))
+
 ## [1.5.0](https://github.com/christianwgd/dartboard/compare/v1.4.0...v1.5.0) (2026-12-23)
 
 
