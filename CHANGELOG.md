@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.10.0](https://github.com/christianwgd/dartboard/compare/v1.9.0...v1.10.0) (2026-12-24)
+
+
+### 🎯 Features
+
+* Choose any average for a computer opponent ([#102](https://github.com/christianwgd/dartboard/issues/102)) ([b64aeb8](https://github.com/christianwgd/dartboard/commit/b64aeb87f4843f20b055a035153a22e96d369e95))
+* Play against computer opponents ([#100](https://github.com/christianwgd/dartboard/issues/100)) ([36cb55e](https://github.com/christianwgd/dartboard/commit/36cb55e4a669f067a036190ffeff09e7ed6804b5))
+* Try Dartboard in a demo without a server ([#103](https://github.com/christianwgd/dartboard/issues/103)) ([472c6a3](https://github.com/christianwgd/dartboard/commit/472c6a378685997b187f911db9d34516fb707ad9))
+
 ## [1.9.0](https://github.com/christianwgd/dartboard/compare/v1.8.0...v1.9.0) (2026-12-23)
 
 
