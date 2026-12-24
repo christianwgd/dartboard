@@ -1,6 +1,7 @@
 import json
 import uuid
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -15,7 +16,7 @@ from games.testing import WIN_501_SEAT0, move_to, play, quick_match
 from datetime import timedelta
 from io import StringIO
 
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.utils import timezone
 
 from player.models import League, Player
@@ -254,6 +255,23 @@ class SeedDemoTests(TestCase):
         # Running it again does not duplicate anything.
         call_command('seed_demo', password=DEMO_PASSWORD, matches=8, stdout=StringIO())
         self.assertEqual(Match.objects.count(), 8)
+
+    def test_export_demo_writes_answers_of_the_api(self):
+        with TemporaryDirectory() as folder:
+            output = Path(folder) / 'demo.json'
+            call_command('export_demo', output, stdout=StringIO())
+            answers = json.loads(output.read_text())['answers']
+        me = answers['/me']['player']['id']
+        self.assertEqual({m['mode'] for m in answers['/matches?limit=100']}, {'x01', 'cricket', 'atc'})
+        self.assertGreater(answers[f'/stats/players/{me}?']['avg'], 40)
+        # One more match earns the visitor a medal.
+        played = next(a for a in answers[f'/achievements/players/{me}'] if a['key'] == 'matches')
+        self.assertIn(played['value'] + 1, played['goals'])
+
+    def test_export_demo_refuses_a_database_in_use(self):
+        Player.objects.create(user=get_user_model().objects.create_user('someone'))
+        with pytest.raises(CommandError):
+            call_command('export_demo', 'unused.json')
 
     def test_seed_demo_needs_a_password(self):
         from django.core.management import CommandError, call_command  # noqa: PLC0415

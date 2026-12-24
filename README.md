@@ -12,6 +12,10 @@
   Built with Django — runs anywhere Docker runs, including a Raspberry Pi.
 </p>
 
+<p align="center">
+  <a href="https://christianwgd.github.io/dartboard/demo/"><strong>Try the demo</strong></a>: no sign-in, nothing is saved.
+</p>
+
 <div align="center">
 
 [![Tests](https://github.com/christianwgd/dartboard/actions/workflows/django-test.yml/badge.svg)](https://github.com/christianwgd/dartboard/actions/workflows/django-test.yml)
@@ -42,7 +46,7 @@ docker compose up -d
 - **Cricket** — standard, cutthroat or no points, every dart one tap
 - **Achievements** — medals for every player, handed out with a flourish when a match ends
 - **Around the Clock** — 1 to 20 and the bull, with any hit, skipping ahead or doubles only
-- **Computer opponents** — six strengths for all three games, from a 25 to a 95 average
+- **Computer opponents** — for all three games, at any average from 10 to 120
 - **Players & leagues** with per-league managers
 - **Every turn stored** for long-term statistics
 - **Production-ready image** — multi-arch, auto migrations, health check, single `/data` volume

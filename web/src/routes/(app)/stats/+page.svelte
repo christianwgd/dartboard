@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DEMO } from '#lib/demo/flag.ts';
 	import type { Component } from 'svelte';
 	import { onMount } from 'svelte';
 	import { replaceState } from '$app/navigation';
@@ -262,10 +263,15 @@
 			<div class="game">
 				<Segmented legend="Game" name="game" options={GAMES} bind:value={game} />
 			</div>
-			<div class="period">
-				<Segmented legend="Period" name="period" options={PERIODS} bind:value={period} />
-			</div>
+			{#if !DEMO}
+				<div class="period">
+					<Segmented legend="Period" name="period" options={PERIODS} bind:value={period} />
+				</div>
+			{/if}
 		</div>
+		{#if DEMO}
+			<p class="note">Sample matches. What you play in the demo is not added to these numbers.</p>
+		{/if}
 
 		{#if sheet && sheet.played === 0}
 			<Notice title="No finished matches here">

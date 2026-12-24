@@ -5,12 +5,18 @@ import { defineConfig } from 'vitest/config';
 // Point the dev server at another Django with DARTBOARD_API=http://localhost:8015.
 const django = process.env.DARTBOARD_API ?? 'http://localhost:8000';
 
+// The public demo: runs without a server from another address, see src/lib/demo/backend.ts.
+const demo = process.env.VITE_DEMO === '1';
+
 export default defineConfig({
+	define: { 'import.meta.env.VITE_DEMO': JSON.stringify(demo ? '1' : '') },
 	plugins: [
 		sveltekit({
 			adapter: adapter({ fallback: 'index.html' }),
 			// The new app lives under /app while the old Django UI keeps /.
-			paths: { base: '/app' }
+			paths: { base: demo ? '/dartboard/demo' : '/app' },
+			// The demo keeps nothing on the device, so it needs no copy of itself there.
+			serviceWorker: { register: !demo }
 		})
 	],
 	build: {

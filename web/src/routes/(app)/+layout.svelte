@@ -2,6 +2,8 @@
 	import { goto } from '$app/navigation';
 	import { base, href } from '#lib/base.ts';
 	import { page } from '$app/state';
+	import { DEMO } from '#lib/demo/flag.ts';
+	import DemoBar from '#lib/components/DemoBar.svelte';
 	import Offline from '#lib/components/Offline.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
@@ -25,6 +27,7 @@
 
 {#if session.status === 'in'}
 	<div class="shell">
+		{#if DEMO}<DemoBar />{/if}
 		<TopBar />
 		<main>{@render children()}</main>
 		<TabBar />

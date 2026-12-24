@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DEMO } from '#lib/demo/flag.ts';
 	import { onMount } from 'svelte';
 	import { listPlayers, type PlayerBasic, type PlayerDetail } from '#lib/api/people.ts';
 	import { href } from '#lib/base.ts';
@@ -75,9 +76,11 @@
 						{#if player.id === myId}<span class="you">You</span>{/if}
 						<span class="go" aria-hidden="true">Stats</span>
 					</a>
-					<a class="btn edit" href={href(`/players/${player.id}/edit`)}>
-						Edit<span class="sr"> {player.displayName}</span>
-					</a>
+					{#if !DEMO}
+						<a class="btn edit" href={href(`/players/${player.id}/edit`)}>
+							Edit<span class="sr"> {player.displayName}</span>
+						</a>
+					{/if}
 				</li>
 			{/each}
 		</ul>
