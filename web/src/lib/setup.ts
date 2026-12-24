@@ -36,7 +36,7 @@ export interface LeagueLike {
 export interface PlayerLike {
 	id: number;
 	displayName: string;
-	computerLevel?: number | null;
+	computerAverage?: number | null;
 }
 
 export function defaultSetup(): SetupState {
@@ -130,7 +130,7 @@ export function problem(
 	players: readonly PlayerLike[]
 ): string | null {
 	if (state.order.length < 1) return 'Pick at least one player.';
-	const computers = new Set(players.filter((p) => p.computerLevel).map((p) => p.id));
+	const computers = new Set(players.filter((p) => p.computerAverage).map((p) => p.id));
 	if (state.order.every((id) => computers.has(id))) return 'Pick at least one person as well.';
 	const missing = nonMembers(state.order, league);
 	if (league && missing.length > 0) {

@@ -9,7 +9,7 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import Stepper from '#lib/components/Stepper.svelte';
-	import { AVERAGES, LEVELS, MARKS } from '#lib/engine/computer.ts';
+	import { marksFor, MAX_AVERAGE, MIN_AVERAGE } from '#lib/engine/computer.ts';
 	import { session, type Player } from '#lib/session.svelte.ts';
 	import {
 		MAX_LEGS,
@@ -134,10 +134,41 @@
 	}
 
 	/** How well a computer plays the chosen game. */
-	function strength(level: number): string {
-		if (setup.game === 'x01') return `Averages ${AVERAGES[level - 1]}`;
-		if (setup.game === 'cricket') return `${MARKS[level - 1]} marks a round`;
-		return `Level ${level} of ${LEVELS}`;
+	function strength(average: number): string {
+		if (setup.game === 'x01') return `Averages ${average}`;
+		if (setup.game === 'cricket') return `${marksFor(average)} marks a round`;
+		return `Averages ${average} in 501`;
+	}
+
+	let ownAverage = $state<number | null>(null);
+	let ownError = $state('');
+	const ownFits = $derived(
+		Number.isInteger(ownAverage) &&
+			(ownAverage as number) >= MIN_AVERAGE &&
+			(ownAverage as number) <= MAX_AVERAGE
+	);
+
+	/** Picks the computer with the typed average, which may be one of those listed already. */
+	async function addComputer(event: SubmitEvent) {
+		event.preventDefault();
+		if (!ownFits) {
+			ownError = `Enter a whole number from ${MIN_AVERAGE} to ${MAX_AVERAGE}.`;
+			return;
+		}
+		ownError = '';
+		try {
+			const { data } = await api.POST('/api/v1/computers', { body: { average: ownAverage! } });
+			if (!data) throw new Error();
+			if (!computers.some((p) => p.id === data.id)) {
+				computers = [...computers, data].sort(
+					(a, b) => (a.computerAverage ?? 0) - (b.computerAverage ?? 0)
+				);
+			}
+			if (!setup.order.includes(data.id)) setup.order = toggle(setup.order, data.id);
+			ownAverage = null;
+		} catch {
+			ownError = 'The computer could not be added. Try again.';
+		}
 	}
 
 	function pickGame(value: number | 'cricket' | 'atc') {
@@ -410,9 +441,28 @@
 					<h3 class="computers">Computer</h3>
 					<ul class="chips" bind:this={computerList}>
 						{#each computers as player (player.id)}
-							{@render chip(player, strength(player.computerLevel ?? 1))}
+							{@render chip(player, strength(player.computerAverage ?? 0))}
 						{/each}
 					</ul>
+					<form class="own" onsubmit={addComputer} novalidate>
+						<label for="own-average">Other average</label>
+						<input
+							id="own-average"
+							class="num"
+							type="number"
+							inputmode="numeric"
+							min={MIN_AVERAGE}
+							max={MAX_AVERAGE}
+							placeholder="52"
+							aria-describedby={ownError ? 'own-error' : undefined}
+							bind:value={ownAverage}
+							oninput={() => (ownError = '')}
+						/>
+						<button class="btn" type="submit" disabled={setup.order.length >= MAX_PLAYERS}>
+							Add
+						</button>
+						{#if ownError}<p id="own-error" class="own-error" role="alert">{ownError}</p>{/if}
+					</form>
 				{/if}
 
 				{#if setup.order.length > 1}
@@ -804,6 +854,36 @@
 
 	.computers {
 		margin: var(--space-5) 0 var(--space-3);
+	}
+
+	.own {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+		margin-top: var(--space-4);
+	}
+
+	.own label {
+		font-weight: 600;
+	}
+
+	.own input {
+		width: 5rem;
+		min-height: 56px;
+		padding: 0 var(--space-3);
+		border: 2px solid var(--line);
+		border-radius: var(--radius-key);
+		background: transparent;
+		color: inherit;
+		font-size: 1.25rem;
+	}
+
+	.own-error {
+		flex-basis: 100%;
+		margin: 0;
+		color: var(--flight);
+		font-weight: 600;
 	}
 
 	.btn.small {

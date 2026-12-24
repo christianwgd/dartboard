@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { AVERAGES, fieldAt, land, LEVELS, MARKS, targetOf, throwDart } from './computer.ts';
+import { fieldAt, land, marksFor, targetOf, throwDart } from './computer.ts';
 import { dartLabel } from './checkout.ts';
 import { addDart, replay, type GameConfig, type Turn } from './match.ts';
 import { dart, makeConfig, type Dart } from './x01.ts';
 
 const LENGTH = { legsToWin: 1, setsToWin: null };
 const X01 = makeConfig();
+const AVERAGES = [10, 25, 35, 52, 75, 95, 120];
 const T = (n: number) => dart(n, 3);
 
 function aim(config: GameConfig, turns: Dart[][], pending: Dart[] = [], seats = 2) {
@@ -71,31 +72,29 @@ describe('the board', () => {
 describe('throwing', () => {
 	it('lands in the same place when the same dart is thrown again', () => {
 		for (let i = 0; i < 20; i++)
-			expect(land(T(20), 3, [7, i, 1])).toEqual(land(T(20), 3, [7, i, 1]));
+			expect(land(T(20), 45, [7, i, 1])).toEqual(land(T(20), 45, [7, i, 1]));
 	});
 
-	it('hits more often the higher the level', () => {
-		const hits = AVERAGES.map((_, l) => {
+	it('hits more often the higher the average', () => {
+		const hits = AVERAGES.map((average) => {
 			let n = 0;
-			for (let i = 0; i < 4000; i++) if (land(T(20), l + 1, [i, 0, 0]).multiplier === 3) n++;
+			for (let i = 0; i < 4000; i++) if (land(T(20), average, [i, 0, 0]).multiplier === 3) n++;
 			return n;
 		});
 		expect([...hits].sort((a, b) => a - b)).toEqual(hits);
 	});
 
 	it('reaches the averages it promises', () => {
-		for (let level = 1; level <= LEVELS; level++) {
-			const average = 1503 / many(X01, level).darts;
-			expect(
-				Math.abs(average / AVERAGES[level - 1] - 1),
-				`level ${level}: ${average}`
-			).toBeLessThan(0.1);
-			const { mpr } = many({ scoring: 'none', ...LENGTH }, level);
-			expect(Math.abs(mpr / MARKS[level - 1] - 1), `level ${level}: ${mpr}`).toBeLessThan(0.1);
+		for (const wanted of AVERAGES) {
+			const average = 1503 / many(X01, wanted).darts;
+			expect(Math.abs(average / wanted - 1), `${wanted}: ${average}`).toBeLessThan(0.1);
+			const { mpr } = many({ scoring: 'none', ...LENGTH }, wanted);
+			const marks = Number(marksFor(wanted));
+			expect(Math.abs(mpr - marks), `${marks}: ${mpr}`).toBeLessThan(0.1 * marks + 0.05);
 		}
 	});
 
-	it('finishes every game at every level', () => {
+	it('finishes every game at every strength', () => {
 		const games: GameConfig[] = [
 			makeConfig({ outRule: 'straight' }),
 			makeConfig({ outRule: 'master', inRule: 'double' }),
@@ -106,7 +105,7 @@ describe('throwing', () => {
 			{ advance: 'doubles', bull: true, ...LENGTH }
 		];
 		for (const game of games) {
-			for (const level of [1, 6]) expect(many(game, level, 10).darts).toBeGreaterThan(5);
+			for (const level of [25, 95]) expect(many(game, level, 10).darts).toBeGreaterThan(5);
 		}
 	});
 });

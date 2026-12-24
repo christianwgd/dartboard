@@ -26,7 +26,11 @@ class PlayerOut(Schema):
     avatarUrl: Optional[str] = None
     isActive: bool = True
     favouriteDouble: Optional[Literal[20, 16]] = None
-    computerLevel: Optional[int] = None  # only computer opponents have one, 1 is the weakest
+    computerAverage: Optional[int] = None  # only computer opponents have one
+
+
+class ComputerIn(Schema):
+    average: int = Field(..., ge=10, le=120)
 
 
 class PlayerPatchIn(Schema):
@@ -92,7 +96,7 @@ class MatchPlayerOut(Schema):
     legsWon: int
     setsWon: int
     favouriteDouble: Optional[Literal[20, 16]] = None
-    computerLevel: Optional[int] = None
+    computerAverage: Optional[int] = None
 
 
 class TurnOut(Schema):

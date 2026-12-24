@@ -13,6 +13,9 @@ to play.
 | County Colin | about 75 | about 3.4 |
 | Pro Paula | about 95 | about 4.3 |
 
+For anything in between, type a number from 10 to 120 under **Other average**. That opponent stays in the list for
+next time.
+
 These are long-term averages with double out. Like people, they have good legs and bad ones.
 
 ## How they play

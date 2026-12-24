@@ -38,7 +38,7 @@ def player_out(player, urls=None):
         avatarUrl=urls.get(player.user_id),
         isActive=player.user.is_active,
         favouriteDouble=player.favourite_double,
-        computerLevel=player.computer_level,
+        computerAverage=player.computer_average,
     )
 
 
@@ -147,7 +147,7 @@ def _summary_fields(match, urls):
             MatchPlayerOut(
                 seat=mp.seat, playerId=mp.player_id, displayName=display_name(mp.player),
                 avatarUrl=urls.get(mp.player.user_id), legsWon=mp.legs_won, setsWon=mp.sets_won,
-                favouriteDouble=mp.player.favourite_double, computerLevel=mp.player.computer_level,
+                favouriteDouble=mp.player.favourite_double, computerAverage=mp.player.computer_average,
             )
             for mp in match.players.all()
         ],
