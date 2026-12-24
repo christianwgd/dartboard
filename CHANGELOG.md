@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/christianwgd/dartboard/compare/v1.10.0...v1.11.0) (2026-12-24)
+
+
+### 🎯 Features
+
+* Practise alone with training games ([#104](https://github.com/christianwgd/dartboard/issues/104)) ([d7b1387](https://github.com/christianwgd/dartboard/commit/d7b1387d22511a7a8b3c54a1d423b5f9e0f95e39))
+
 ## [1.10.0](https://github.com/christianwgd/dartboard/compare/v1.9.0...v1.10.0) (2026-12-24)
 
 
