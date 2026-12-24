@@ -26,6 +26,10 @@ class Player(models.Model):
         _('Favourite double'), choices=[(20, 'D20'), (16, 'D16')], null=True, blank=True,
         help_text=_('Checkout suggestions aim for it.'),
     )
+    computer_level = models.PositiveSmallIntegerField(
+        _('Computer level'), null=True, blank=True, unique=True, editable=False,
+        help_text=_('Set for computer opponents, 1 is the weakest. Empty for people.'),
+    )
 
 
 class League(models.Model):

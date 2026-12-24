@@ -3,8 +3,9 @@ Achievements: what players reached, over every finished match of every game.
 
 Nothing is stored. The matches are gone through in the order they were played, and a level is earned in the
 match that first reached its goal. So matches from before an achievement existed count, and undoing or deleting
-a match takes back what it gave. ``evaluate`` runs a fixed number of queries; ``results`` keeps its answer until
-another match is finished, undone or deleted.
+a match takes back what it gave. Computer opponents are treated as if they were not there: they earn nothing,
+and a match against them alone counts like practice, not as a win. ``evaluate`` runs a fixed number of queries;
+``results`` keeps its answer until another match is finished, undone or deleted.
 """
 from collections import defaultdict
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ from django.utils import timezone
 
 from games.models import Dart, Leg, LegStat, Match, MatchPlayer, Turn
 from games.x01 import MAX_DARTS
+from player.models import Player
 
 X01, CRICKET, ATC = Match.Mode.X01, Match.Mode.CRICKET, Match.Mode.ATC
 
@@ -320,12 +322,14 @@ def evaluate():
     ):
         winners[match_id].append(winner)
 
+    computers = set(Player.objects.filter(computer_level__isnull=False).values_list('pk', flat=True))
     careers = defaultdict(_Career)
     matches = Match.objects.filter(status=done).values('pk', 'mode', 'config', 'winner_id', 'created_at', 'finished_at')
     for match in sorted(matches, key=lambda m: (m['finished_at'] or m['created_at'], m['pk'])):
         players = seats[match['pk']]
-        for player_id in players:
-            _add_match(careers[player_id], player_id, match, players, winners[match['pk']], facts)
+        people = [p for p in players if p not in computers]
+        for player_id in people:
+            _add_match(careers[player_id], player_id, match, people, winners[match['pk']], facts)
     return Results({player_id: career.standings for player_id, career in careers.items()})
 
 

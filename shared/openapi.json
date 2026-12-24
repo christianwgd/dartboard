@@ -1097,6 +1097,17 @@
             ],
             "title": "Avatarurl"
           },
+          "computerLevel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computerlevel"
+          },
           "displayName": {
             "title": "Displayname",
             "type": "string"
@@ -1560,6 +1571,17 @@
               }
             ],
             "title": "Avatarurl"
+          },
+          "computerLevel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computerlevel"
           },
           "displayName": {
             "title": "Displayname",
@@ -2389,6 +2411,48 @@
         "summary": "Logout View",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/computers": {
+      "get": {
+        "description": "Computer opponents, the weakest first. They throw in quick play only.",
+        "operationId": "computers_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlayerOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "List Computers",
+        "tags": [
+          "players"
         ]
       }
     },
