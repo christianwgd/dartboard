@@ -1,4 +1,5 @@
 """Fill an empty installation with demo players, a league and finished matches to try the app with."""
+import math
 import os
 import random
 from datetime import timedelta
@@ -12,25 +13,22 @@ from games import legstats, x01
 from games.models import Dart, Leg, Match, MatchPlayer, Turn
 from player.models import League, Player
 
-# username, first name, nickname, skill (0..1, roughly how often a dart lands where it was aimed)
+# username, first name, nickname, spread (how far darts land from the target, standard deviation in mm)
 DEMO_PLAYERS = [
-    ('anna', 'Anna', 'Anni', 0.62),
-    ('ben', 'Ben', None, 0.48),
-    ('chris', 'Chris', 'Chrissi', 0.55),
-    ('dana', 'Dana', None, 0.40),
-    ('emil', 'Emil', 'Ems', 0.33),
-    ('fiona', 'Fiona', None, 0.52),
+    ('anna', 'Anna', 'Anni', 15.5),
+    ('ben', 'Ben', None, 19),
+    ('chris', 'Chris', 'Chrissi', 16.5),
+    ('dana', 'Dana', None, 24),
+    ('emil', 'Emil', 'Ems', 29),
+    ('fiona', 'Fiona', None, 18),
 ]
 LEAGUE_NAME = 'Friday Night'
 LEAGUE_MEMBERS = ['anna', 'ben', 'chris', 'fiona']
 
-# Neighbours on the board, used when a dart misses its segment.
+# Clockwise from the top, and the radii of a real board in mm.
 BOARD = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
-
-
-def neighbour(rng, segment):
-    i = BOARD.index(segment)
-    return BOARD[(i + rng.choice((-1, 1))) % len(BOARD)]
+BULL, OUTER_BULL, TREBLE, DOUBLE = 6.35, 15.9, (99, 107), (162, 170)
+MIDDLE = {1: 134.5, 2: 166, 3: 103}  # of a ring; singles are thrown at the wide outer part
 
 
 def aim(remaining, darts_left):
@@ -48,30 +46,31 @@ def aim(remaining, darts_left):
     return (20, 3)
 
 
-def throw(rng, target, skill):
+def throw(rng, target, spread):
+    """The field a dart lands in that was thrown at ``target``."""
     segment, multiplier = target
-    roll = rng.random()
-    if segment == 25:
-        if roll < skill * 0.5:
-            return (25, multiplier)
-        return (25, 1) if roll < skill else (rng.choice(BOARD), 1)
-    if roll < skill:
-        return target
-    if multiplier > 1 and roll < skill + (1 - skill) * 0.6:
-        return (segment, 1)
-    if multiplier == 2 and roll < skill + (1 - skill) * 0.8:
-        return (0, 0)  # outside the double ring
-    return (neighbour(rng, segment), 1)
+    radius = 0 if segment == 25 else MIDDLE[multiplier]
+    angle = 0 if segment == 25 else BOARD.index(segment) * math.pi / 10
+    x, y = rng.gauss(radius * math.sin(angle), spread), rng.gauss(radius * math.cos(angle), spread)
+    distance = math.hypot(x, y)
+    if distance <= OUTER_BULL:
+        return (25, 2 if distance <= BULL else 1)
+    if distance > DOUBLE[1]:
+        return (0, 0)
+    number = BOARD[round(math.atan2(x, y) * 10 / math.pi) % 20]
+    if distance >= DOUBLE[0]:
+        return (number, 2)
+    return (number, 3 if TREBLE[0] <= distance <= TREBLE[1] else 1)
 
 
-def play_turn(rng, start, config, skill):
+def play_turn(rng, start, config, spread):
     """Throw up to three darts from ``start``; returns (darts, TurnResult, darts aimed at a double)."""
     darts, at_double, remaining = [], 0, start
     for darts_left in (3, 2, 1):
         target = aim(remaining, darts_left)
         if target[1] == 2:
             at_double += 1
-        darts.append(throw(rng, target, skill))
+        darts.append(throw(rng, target, spread))
         result = x01.apply_turn(start, config, darts=darts)
         if result.is_bust or result.is_checkout:
             break
@@ -95,9 +94,9 @@ class Command(BaseCommand):
             raise CommandError(msg)
         rng = random.Random(options['seed'])  # noqa: S311 - demo data, not security
 
-        players, skills = {}, {}
+        players, spreads = {}, {}
         user_model = get_user_model()
-        for username, first_name, nickname, skill in DEMO_PLAYERS:
+        for username, first_name, nickname, spread in DEMO_PLAYERS:
             user, created = user_model.objects.get_or_create(
                 username=username, defaults={'first_name': first_name},
             )
@@ -105,7 +104,7 @@ class Command(BaseCommand):
                 user.set_password(password)
                 user.save()
             players[username], _ = Player.objects.get_or_create(user=user, defaults={'nickname': nickname})
-            skills[players[username].pk] = skill
+            spreads[players[username].pk] = spread
 
         league, _ = League.objects.get_or_create(name=LEAGUE_NAME)
         league.players.add(*(players[u] for u in LEAGUE_MEMBERS))
@@ -125,13 +124,13 @@ class Command(BaseCommand):
             start = 301 if i % 5 == 4 else 501
             config = x01.X01Config(start=start, out_rule='double', legs_to_win=rng.choice((2, 3)))
             played_at = now - timedelta(days=60 * (options['matches'] - i) / options['matches'], hours=rng.random() * 3)
-            self._play_match(rng, config, seated, skills, league if in_league else None, played_at)
+            self._play_match(rng, config, seated, spreads, league if in_league else None, played_at)
 
         self.stdout.write(self.style.SUCCESS(
             f'Created {len(players)} demo players, the league "{LEAGUE_NAME}" and {options["matches"]} matches.',
         ))
 
-    def _play_match(self, rng, config, seated, skills, league, played_at):  # noqa: PLR0913
+    def _play_match(self, rng, config, seated, spreads, league, played_at):  # noqa: PLR0913
         match = Match.objects.create(
             league=league, config={
                 'start': config.start, 'in_rule': config.in_rule, 'out_rule': config.out_rule,
@@ -151,7 +150,7 @@ class Command(BaseCommand):
             while True:
                 ord_ += 1
                 player = seats[seat].player
-                darts, result, at_double = play_turn(rng, remaining[seat], config, skills[player.pk])
+                darts, result, at_double = play_turn(rng, remaining[seat], config, spreads[player.pk])
                 total = sum(x01.dart_points(d) for d in darts)
                 clock += timedelta(seconds=25)
                 turn = Turn.objects.create(

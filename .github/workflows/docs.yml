@@ -3,9 +3,20 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: [docs/**, mkdocs.yml, CHANGELOG.md, .github/workflows/docs.yml]
+    paths: &paths
+      - docs/**
+      - docs-theme/**
+      - mkdocs.yml
+      - CHANGELOG.md
+      - .github/workflows/docs.yml
+      # The demo is built from the app.
+      - web/**
+      - api/**
+      - games/**
+      - player/**
+      - requirements.txt
   pull_request:
-    paths: [docs/**, mkdocs.yml]
+    paths: *paths
   workflow_dispatch:
 
 permissions:
@@ -28,6 +39,18 @@ jobs:
           python-version: '3.13'
       - run: pip install -r docs/requirements.txt
       - run: mkdocs build --strict
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Build the demo
+        run: |
+          pip install -r requirements.txt
+          scripts/build-demo.sh site/demo
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

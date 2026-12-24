@@ -15,6 +15,7 @@ Self-hosted darts scoring for your club or living room — with long-term statis
 leagues and a fast, tablet-friendly scoreboard.
 
 [Get started](installation.md){ .md-button .md-button--primary }
+[Try the demo](https://christianwgd.github.io/dartboard/demo/){ .md-button target=_blank }
 [View on GitHub](https://github.com/christianwgd/dartboard){ .md-button }
 
 </div>

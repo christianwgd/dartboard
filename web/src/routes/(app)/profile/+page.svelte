@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DEMO } from '#lib/demo/flag.ts';
 	import { goto } from '$app/navigation';
 	import { href } from '#lib/base.ts';
 	import { onMount } from 'svelte';
@@ -38,6 +39,7 @@
 	let version = $state<string | null>(null);
 
 	onMount(() => {
+		if (DEMO) return;
 		fetch('/healthz')
 			.then((res) => (res.ok ? res.json() : null))
 			.then((data: { version?: string } | null) => {
@@ -127,11 +129,13 @@
 			<Avatar name={session.displayName} url={session.user.player?.avatarUrl} size={72} />
 			<div>
 				<p class="display">{session.displayName}</p>
-				<p class="username">Signed in as {session.user.username}</p>
+				<p class="username">
+					{DEMO ? 'Sample player of the demo' : `Signed in as ${session.user.username}`}
+				</p>
 			</div>
 		</div>
 
-		{#if session.user.player}
+		{#if session.user.player && !DEMO}
 			<section aria-labelledby="details-title">
 				<h2 id="details-title">Your details</h2>
 				<form onsubmit={saveDetails} novalidate>
@@ -188,35 +192,35 @@
 			</section>
 		{/if}
 
-		<section aria-labelledby="password-title">
-			<h2 id="password-title">Password</h2>
-			<form onsubmit={savePassword} novalidate>
-				<label class="field">
-					<span>Current password</span>
-					<input type="password" autocomplete="current-password" bind:value={current} />
-				</label>
-				<label class="field">
-					<span>New password</span>
-					<input type="password" autocomplete="new-password" bind:value={next} />
-				</label>
-				<label class="field">
-					<span>New password again</span>
-					<input
-						type="password"
-						autocomplete="new-password"
-						enterkeyhint="done"
-						bind:value={repeat}
-					/>
-				</label>
-				<button class="btn" type="submit" disabled={changing}>
-					{changing ? 'Saving...' : 'Change password'}
-				</button>
-			</form>
-			<div role="status">
-				{#if changed}<p class="ok">Password changed.</p>{/if}
-				{#if passwordError}<p class="error">{passwordError}</p>{/if}
-			</div>
-		</section>
+		{#if !DEMO}<section aria-labelledby="password-title">
+				<h2 id="password-title">Password</h2>
+				<form onsubmit={savePassword} novalidate>
+					<label class="field">
+						<span>Current password</span>
+						<input type="password" autocomplete="current-password" bind:value={current} />
+					</label>
+					<label class="field">
+						<span>New password</span>
+						<input type="password" autocomplete="new-password" bind:value={next} />
+					</label>
+					<label class="field">
+						<span>New password again</span>
+						<input
+							type="password"
+							autocomplete="new-password"
+							enterkeyhint="done"
+							bind:value={repeat}
+						/>
+					</label>
+					<button class="btn" type="submit" disabled={changing}>
+						{changing ? 'Saving...' : 'Change password'}
+					</button>
+				</form>
+				<div role="status">
+					{#if changed}<p class="ok">Password changed.</p>{/if}
+					{#if passwordError}<p class="error">{passwordError}</p>{/if}
+				</div>
+			</section>{/if}
 
 		<section aria-labelledby="theme-title">
 			<h2 id="theme-title">Colours</h2>
@@ -239,26 +243,26 @@
 			</p>
 		</section>
 
-		<section aria-labelledby="more-title">
-			<h2 id="more-title">Leagues and admin</h2>
-			<p class="hint">
-				Leagues are optional: they keep standings for a group. Quick play works without one.
-			</p>
-			<div class="links">
-				<a class="btn" href={href('/leagues/new')}>Create a league</a>
-				{#if session.user.isStaff}
-					<a class="btn" href={href('/matches')}>Manage matches</a>
-					<a class="btn" href="/admin/" data-sveltekit-reload>Open the admin</a>
-				{/if}
-			</div>
-		</section>
+		{#if !DEMO}<section aria-labelledby="more-title">
+				<h2 id="more-title">Leagues and admin</h2>
+				<p class="hint">
+					Leagues are optional: they keep standings for a group. Quick play works without one.
+				</p>
+				<div class="links">
+					<a class="btn" href={href('/leagues/new')}>Create a league</a>
+					{#if session.user.isStaff}
+						<a class="btn" href={href('/matches')}>Manage matches</a>
+						<a class="btn" href="/admin/" data-sveltekit-reload>Open the admin</a>
+					{/if}
+				</div>
+			</section>
 
-		<section>
-			<button class="btn" type="button" onclick={signOut}>Sign out</button>
-			{#if version}<p class="hint version">
-					Server version <span class="num">{version}</span>
-				</p>{/if}
-		</section>
+			<section>
+				<button class="btn" type="button" onclick={signOut}>Sign out</button>
+				{#if version}<p class="hint version">
+						Server version <span class="num">{version}</span>
+					</p>{/if}
+			</section>{/if}
 	{/if}
 </div>
 

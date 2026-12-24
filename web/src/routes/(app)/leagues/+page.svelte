@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DEMO } from '#lib/demo/flag.ts';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api/default.ts';
 	import type { components } from '#lib/api/schema.d.ts';
@@ -40,7 +41,7 @@
 <div class="page">
 	<div class="head">
 		<h1>Leagues</h1>
-		<a class="btn btn-main" href={href('/leagues/new')}>New league</a>
+		{#if !DEMO}<a class="btn btn-main" href={href('/leagues/new')}>New league</a>{/if}
 	</div>
 
 	{#if leagues && leagues.length > 0}
@@ -50,7 +51,7 @@
 					<span class="name">{league.name}</span>
 					{#if league.isManager}<span class="role">You manage this</span>{/if}
 					<span class="count num">{members(league.playerIds.length)}</span>
-					{#if canEditLeague(league, isStaff)}
+					{#if !DEMO && canEditLeague(league, isStaff)}
 						<a class="btn edit" href={href(`/leagues/${league.id}/edit`)}>
 							Edit<span class="sr"> {league.name}</span>
 						</a>

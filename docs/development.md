@@ -97,3 +97,10 @@ docker exec -e DARTBOARD_DEMO_PASSWORD=<password> dartboard /entrypoint.sh seed_
 ```
 
 Running it again leaves existing data alone.
+
+### The public demo
+
+The [demo](https://christianwgd.github.io/dartboard/demo/) is the same app without a server. `web/src/lib/demo/`
+answers its requests in the browser: sample players and their statistics come from a file, and new matches are kept in
+memory until the page is reloaded. `scripts/build-demo.sh <folder>` seeds a temporary database, lets the API write that
+file (`manage.py export_demo`) and builds the app. The docs workflow publishes the result next to these pages.

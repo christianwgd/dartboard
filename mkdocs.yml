@@ -7,6 +7,7 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  custom_dir: docs-theme
   logo: assets/logo.svg
   favicon: assets/favicon.png
   palette:

@@ -1,0 +1,31 @@
+{% extends "main.html" %}
+
+{% block extrahead %}
+<script>
+  // GitHub Pages has one 404 page for the whole site. The pages of the demo only exist in its app, so open that.
+  (function () {
+    var demo = new URL("{{ 'demo/' | url }}", location.href).pathname;
+    if (location.pathname.indexOf(demo) !== 0 || location.pathname === demo) return;
+    var page = document.documentElement;
+    page.style.visibility = "hidden";
+    fetch(demo)
+      .then(function (response) {
+        if (!response.ok) throw new Error();
+        return response.text();
+      })
+      .then(function (html) {
+        document.open();
+        document.write(html);
+        document.close();
+      })
+      .catch(function () {
+        page.style.visibility = "";
+      });
+  })();
+</script>
+{% endblock %}
+
+{% block content %}
+<h1>Page not found</h1>
+<p>There is nothing at this address. <a href="{{ '.' | url }}">Go to the start page</a> or use the search.</p>
+{% endblock %}
