@@ -42,6 +42,7 @@
 
 	const params = page.url.searchParams;
 	let players = $state<Player[] | null>(null);
+	let computers = $state<Player[]>([]);
 	let playerId = $state<number | null>(Number(params.get('player')) || null);
 	let leagueId = $state<number | null>(Number(params.get('league')) || null);
 	let period = $state<Period>(parsePeriod(params.get('period')));
@@ -62,11 +63,13 @@
 		format: (value: number) => string;
 	}> | null>(null);
 
-	const names = $derived(new Map((players ?? []).map((p) => [p.id, p.displayName])));
+	const names = $derived(
+		new Map([...(players ?? []), ...computers].map((p) => [p.id, p.displayName]))
+	);
 	const leagues = $derived(session.leagues ?? []);
 	const player = $derived(players?.find((p) => p.id === playerId) ?? null);
 	const opponents = $derived((players ?? []).filter((p) => p.id !== playerId));
-	const opponent = $derived(opponents.find((p) => p.id === opponentId) ?? null);
+	const opponent = $derived([...opponents, ...computers].find((p) => p.id === opponentId) ?? null);
 	const FORMATS: Record<Metric, (value: number) => string> = {
 		avg: fmtAvg,
 		first9: fmtAvg,
@@ -81,7 +84,11 @@
 
 	onMount(async () => {
 		try {
-			const { data } = await api.GET('/api/v1/players');
+			const [{ data }, bots] = await Promise.all([
+				api.GET('/api/v1/players'),
+				api.GET('/api/v1/computers')
+			]);
+			computers = bots.data ?? [];
 			if (!data) {
 				failed = Boolean(session.user);
 				return;
@@ -331,6 +338,13 @@
 									{#each opponents as p (p.id)}
 										<option value={p.id}>{p.displayName}</option>
 									{/each}
+									{#if computers.length > 0}
+										<optgroup label="Computer">
+											{#each computers as p (p.id)}<option value={p.id}>
+													{p.displayName}
+												</option>{/each}
+										</optgroup>
+									{/if}
 								</select>
 							</label>
 						{/if}
@@ -390,6 +404,11 @@
 							{#each opponents as p (p.id)}
 								<option value={p.id}>{p.displayName}</option>
 							{/each}
+							{#if computers.length > 0}
+								<optgroup label="Computer">
+									{#each computers as p (p.id)}<option value={p.id}>{p.displayName}</option>{/each}
+								</optgroup>
+							{/if}
 						</select>
 					</label>
 				</div>

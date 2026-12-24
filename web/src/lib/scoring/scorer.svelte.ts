@@ -10,6 +10,7 @@ import {
 } from '#lib/api/matches.ts';
 import { createLink, deleteLink, getLink, sendDarts } from '#lib/api/watch.ts';
 import { isAtc } from '#lib/engine/atc.ts';
+import { throwDart } from '#lib/engine/computer.ts';
 import { isCricket, MAX_MARKS } from '#lib/engine/cricket.ts';
 import type { Suggestion } from '#lib/engine/checkout.ts';
 import { isX01, judgeOf, replay, type MatchView, type Turn } from '#lib/engine/match.ts';
@@ -45,7 +46,7 @@ import {
 	type SeatStats
 } from './model.ts';
 import { Outbox, type Op, type SendResult } from './outbox.ts';
-import { canUndo, restorePending, sendUndo, undoOnce } from './undo.ts';
+import { restorePending, sendUndo, undoOnce, type Undone } from './undo.ts';
 
 const MODES = ['board', 'tap', 'total'] as const;
 export type InputMode = (typeof MODES)[number];
@@ -231,11 +232,18 @@ export class Scorer {
 	finished = $derived(Boolean(this.base?.matchFinished));
 	locked = $derived(this.finished || this.match?.status === 'aborted');
 
-	/** Undo works from anywhere, down to the first dart of the match. */
+	/** Level of the computer that is up, null while a person throws. */
+	computer = $derived.by<number | null>(() => {
+		if (this.locked || !this.base) return null;
+		return this.match?.players[this.base.currentSeat].computerLevel ?? null;
+	});
+
+	/** Undo works from anywhere, down to the first dart a person threw. */
 	undoable = $derived(
 		this.status === 'ready' &&
 			this.match?.status !== 'aborted' &&
-			canUndo({ turns: this.turns, pending: this.pending })
+			((this.pending.length > 0 && this.computer === null) ||
+				this.stats.some((s, seat) => s.last && !this.match?.players[seat].computerLevel))
 	);
 
 	/** Points of the turn so far (marks in Cricket, numbers in Around the Clock), or null while a total is typed and no dart is down. */
@@ -472,32 +480,38 @@ export class Scorer {
 	}
 
 	toggle(which: 'double' | 'treble') {
-		if (this.locked) return;
+		if (this.#handsOff) return;
 		this.modifier = toggleModifier(this.modifier, which);
 	}
 
+	/** Nothing to enter: the match is over or a computer throws. */
+	get #handsOff(): boolean {
+		return this.locked || this.computer !== null;
+	}
+
 	pressNumber(segment: number) {
+		if (this.#handsOff) return;
 		const d = dartFor(segment, this.modifier);
 		if (d) this.#enter(d);
 	}
 
 	/** A dart with its ring already chosen, as on the one-tap pad. */
 	pressDart(segment: number, multiplier: number) {
-		this.#enter(dart(segment, multiplier));
+		if (!this.#handsOff) this.#enter(dart(segment, multiplier));
 	}
 
 	pressMiss() {
-		this.#enter(MISS);
+		if (!this.#handsOff) this.#enter(MISS);
 	}
 
 	/** Not in Around the Clock: what a dart was thrown at depends on the darts before it. */
 	selectChip(index: number) {
-		if (this.atc || this.locked || index >= this.pending.length) return;
+		if (this.atc || this.#handsOff || index >= this.pending.length) return;
 		this.selected = this.selected === index ? null : index;
 	}
 
 	pressDigit(digit: number) {
-		if (this.locked) return;
+		if (this.#handsOff) return;
 		this.#begin();
 		this.digits = pressDigit(this.digits, digit);
 	}
@@ -508,32 +522,37 @@ export class Scorer {
 
 	enterTotal() {
 		const check = this.totalCheck;
-		if (this.locked || !check.ok) return;
+		if (this.#handsOff || !check.ok) return;
 		this.digits = '';
 		this.#commit({ total: check.total });
 	}
 
 	/**
 	 * Takes back one dart, or a whole total, from any state: also in the middle of a bust or leg
-	 * moment and from the finished match. Only the start of the match has nothing left to undo.
+	 * moment and from the finished match. The turns of computers since then go with it. Only the start
+	 * of the match has nothing left to undo.
 	 */
 	undo() {
-		if (this.status !== 'ready' || this.match?.status === 'aborted') return;
+		if (!this.undoable) return;
 		this.#begin();
 		this.selected = null;
 		this.digits = '';
 		const base = this.base;
 		const seatBefore = this.view?.currentSeat ?? 0;
 		const liveBefore = this.view?.seats[seatBefore].liveRemaining ?? 0;
-		const done = undoOnce({ turns: this.turns, pending: this.pending }, this.#outbox, () =>
-			crypto.randomUUID()
-		);
-		if (!done.removed) return;
-		if (done.queued) this.flush();
-		this.turns = [...done.turns];
-		this.pending = [...done.pending];
+		let done: Undone;
+		let queued = false;
+		do {
+			done = undoOnce({ turns: this.turns, pending: this.pending }, this.#outbox, () =>
+				crypto.randomUUID()
+			);
+			queued ||= done.queued;
+			this.turns = [...done.turns];
+			this.pending = [...done.pending];
+		} while (done.removed && this.computer !== null);
+		if (queued) this.flush();
 		this.#savePending();
-		if (done.removed.kind === 'dart') {
+		if (done.removed?.kind === 'dart') {
 			this.ghost = {
 				n: ++this.#cueCount,
 				slot: this.pending.length,
@@ -584,11 +603,25 @@ export class Scorer {
 
 	/** Confirms the complete turn: it counts, and the next player is up. */
 	next() {
-		if (this.locked || !this.complete) return;
+		if (this.#handsOff || !this.complete) return;
 		if (Date.now() - this.#completedAt < CONFIRM_AFTER_MS) return;
 		this.selected = null;
 		this.modifier = 'single';
 		this.#commit({ darts: [...this.pending] });
+	}
+
+	/** The computer that is up throws its next dart, or hands over after its last one. */
+	playComputer() {
+		if (this.computer === null || !this.view) return;
+		if (this.complete) this.#commit({ darts: [...this.pending] });
+		else this.#enter(throwDart(this.view, this.computer, this.matchId));
+	}
+
+	/** Finishes the computer's turn at once. */
+	skipComputer() {
+		if (this.computer === null) return;
+		while (!this.complete) this.playComputer();
+		this.playComputer();
 	}
 
 	#commit(input: { darts: Dart[] } | { total: number }) {

@@ -93,6 +93,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/computers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Computers
+         * @description Computer opponents, the weakest first. They throw in quick play only.
+         */
+        get: operations["computers_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leagues": {
         parameters: {
             query?: never;
@@ -1021,6 +1041,8 @@ export interface components {
         MatchPlayerOut: {
             /** Avatarurl */
             avatarUrl?: string | null;
+            /** Computerlevel */
+            computerLevel?: number | null;
             /** Displayname */
             displayName: string;
             /** Favouritedouble */
@@ -1155,6 +1177,8 @@ export interface components {
         PlayerOut: {
             /** Avatarurl */
             avatarUrl?: string | null;
+            /** Computerlevel */
+            computerLevel?: number | null;
             /** Displayname */
             displayName: string;
             /** Favouritedouble */
@@ -1508,6 +1532,35 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    computers_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -9,6 +9,7 @@
 	import AtcPad from './AtcPad.svelte';
 	import AtcTable from './AtcTable.svelte';
 	import BoardPad from './BoardPad.svelte';
+	import ComputerPad from './ComputerPad.svelte';
 	import CricketPad from './CricketPad.svelte';
 	import CricketTable from './CricketTable.svelte';
 	import DeleteMatch from './DeleteMatch.svelte';
@@ -61,6 +62,23 @@
 	let flash = $derived(scorer.flash);
 	// The keypad stays in place under the Next key, so nothing has to be built again for each turn.
 	let waiting = $derived(scorer.complete && scorer.selected === null);
+	let computer = $derived(scorer.computer !== null);
+
+	// A computer throws at the pace of a person, and waits while the menu is open.
+	$effect(() => {
+		if (scorer.status !== 'ready' || !computer || menu) return;
+		// Every dart and every turn starts a new wait.
+		void scorer.turns;
+		const thrown = scorer.pending.length;
+		const pause = untrack(() => {
+			if (scorer.flash?.kind === 'leg') return 2800;
+			if (scorer.flash?.kind === 'bust') return 1700;
+			if (scorer.complete) return scorer.view?.pendingResult?.isCheckout ? 2000 : 1400;
+			return thrown === 0 ? 1000 : 850;
+		});
+		const timer = setTimeout(() => scorer.playComputer(), pause);
+		return () => clearTimeout(timer);
+	});
 	let aborted = $derived(scorer.match?.status === 'aborted');
 
 	let description = $derived(match ? rules(match) : '');
@@ -262,7 +280,7 @@
 						<DeleteMatch {scorer} />
 					</div>
 				{:else}
-					<div class="keypad" class:covered={waiting}>
+					<div class="keypad" class:covered={waiting || computer}>
 						{#if scorer.cricket}
 							<CricketPad {scorer} />
 						{:else if scorer.atc}
@@ -275,7 +293,9 @@
 							<TotalPad {scorer} />
 						{/if}
 					</div>
-					{#if waiting}
+					{#if computer}
+						<div class="onward"><ComputerPad {scorer} /></div>
+					{:else if waiting}
 						<div class="onward"><NextPad {scorer} /></div>
 					{/if}
 				{/if}

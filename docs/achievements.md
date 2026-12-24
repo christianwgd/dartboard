@@ -27,7 +27,8 @@ Undoing the last checkout, or deleting a match, takes back what it gave.
 
 - **Darts and totals:** what depends on single darts, such as finishing doubles or a Shanghai, needs dart-by-dart entry.
   A 180 also counts when it was entered as a total.
-- **Playing alone** counts for scoring, finishing and matches played. For winning you need an opponent.
+- **Playing alone** counts for scoring, finishing and matches played. For winning you need an opponent, and
+  [computers](computer.md) do not count as one.
 - **Averages** are always over one whole match.
 - **Days** go by when a match started, and the hours of the night by when it ended, in the server's time zone.
 

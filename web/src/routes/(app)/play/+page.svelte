@@ -9,6 +9,7 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import Stepper from '#lib/components/Stepper.svelte';
+	import { AVERAGES, LEVELS, MARKS } from '#lib/engine/computer.ts';
 	import { session, type Player } from '#lib/session.svelte.ts';
 	import {
 		MAX_LEGS,
@@ -36,24 +37,33 @@
 	let startError = $state<string | null>(null);
 	let moreRules = $state(false);
 	let adding = $state(false);
+	let computers = $state<Player[]>([]);
+	let computersOpen = $state(false);
 
 	const meId = $derived(session.user?.player?.id);
 	const leagues = $derived(session.leagues ?? []);
 	const league = $derived(leagues.find((l) => l.id === setup.leagueId) ?? null);
-	const byId = $derived(new Map((players ?? []).map((p) => [p.id, p])));
-	const lacking = $derived(problem(setup, league, players ?? []));
+	const byId = $derived(new Map([...(players ?? []), ...computers].map((p) => [p.id, p])));
+	const lacking = $derived(problem(setup, league, [...byId.values()]));
+	const showComputers = $derived(
+		(computersOpen && !league) || computers.some((p) => setup.order.includes(p.id))
+	);
 	const outsiders = $derived(nonMembers(setup.order, league));
 
 	async function load() {
 		loadFailed = false;
 		try {
-			const { data } = await api.GET('/api/v1/players');
+			const [{ data }, bots] = await Promise.all([
+				api.GET('/api/v1/players'),
+				api.GET('/api/v1/computers')
+			]);
 			if (data) {
 				players = data;
+				computers = bots.data ?? [];
 				const remembered = restore();
 				remembered.order = initialOrder(
 					remembered.order,
-					data.map((p) => p.id),
+					[...data, ...computers].map((p) => p.id),
 					meId
 				);
 				setup = remembered;
@@ -113,6 +123,22 @@
 		multiplier: 'Hit 1 to 20 in order. A double moves you on by two numbers, a treble by three.',
 		doubles: 'Hit 1 to 20 in order, with doubles only.'
 	};
+
+	let computerList = $state<HTMLElement>();
+
+	async function openComputers() {
+		computersOpen = true;
+		await tick();
+		// They open below the players, often under the edge of the screen.
+		computerList?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+	}
+
+	/** How well a computer plays the chosen game. */
+	function strength(level: number): string {
+		if (setup.game === 'x01') return `Averages ${AVERAGES[level - 1]}`;
+		if (setup.game === 'cricket') return `${MARKS[level - 1]} marks a round`;
+		return `Level ${level} of ${LEVELS}`;
+	}
 
 	function pickGame(value: number | 'cricket' | 'atc') {
 		if (typeof value === 'number') {
@@ -310,6 +336,33 @@
 	<title>Quick play - Dartboard</title>
 </svelte:head>
 
+{#snippet chip(player: Player, sub?: string)}
+	{@const place = position(player.id)}
+	{@const out = league !== null && !league.playerIds.includes(player.id)}
+	<li>
+		<button
+			type="button"
+			class="chip"
+			class:on={place > 0}
+			aria-pressed={place > 0}
+			disabled={place === 0 && setup.order.length >= MAX_PLAYERS}
+			onclick={() => (setup.order = toggle(setup.order, player.id))}
+		>
+			<Avatar name={player.displayName} url={player.avatarUrl} size={40} />
+			<span class="label">
+				<span class="name">{player.displayName}</span>
+				{#if player.id === meId}<span class="sub">You</span>{/if}
+				{#if sub}<span class="sub">{sub}</span>{/if}
+				{#if out && place > 0}<span class="sub warn">Not in this league</span>{/if}
+			</span>
+			<span class="order num" aria-hidden={place === 0}>
+				{#if place > 0}{place}{/if}
+			</span>
+			{#if place > 0}<span class="sr">, throws {ordinal(place)}</span>{/if}
+		</button>
+	</li>
+{/snippet}
+
 <div class="wrap">
 	<h1>Set up a match</h1>
 
@@ -332,29 +385,7 @@
 
 				<ul class="chips">
 					{#each players as player (player.id)}
-						{@const place = position(player.id)}
-						{@const out = league !== null && !league.playerIds.includes(player.id)}
-						<li>
-							<button
-								type="button"
-								class="chip"
-								class:on={place > 0}
-								aria-pressed={place > 0}
-								disabled={place === 0 && setup.order.length >= MAX_PLAYERS}
-								onclick={() => (setup.order = toggle(setup.order, player.id))}
-							>
-								<Avatar name={player.displayName} url={player.avatarUrl} size={40} />
-								<span class="label">
-									<span class="name">{player.displayName}</span>
-									{#if player.id === meId}<span class="sub">You</span>{/if}
-									{#if out && place > 0}<span class="sub warn">Not in this league</span>{/if}
-								</span>
-								<span class="order num" aria-hidden={place === 0}>
-									{#if place > 0}{place}{/if}
-								</span>
-								{#if place > 0}<span class="sr">, throws {ordinal(place)}</span>{/if}
-							</button>
-						</li>
+						{@render chip(player)}
 					{/each}
 				</ul>
 
@@ -367,9 +398,21 @@
 						/>
 					</div>
 				{:else}
-					<button type="button" class="btn add-btn" onclick={() => (adding = true)}>
-						Add player
-					</button>
+					<div class="adds">
+						<button type="button" class="btn" onclick={() => (adding = true)}>Add player</button>
+						{#if computers.length > 0 && !showComputers && !league}
+							<button type="button" class="btn" onclick={openComputers}> Play the computer </button>
+						{/if}
+					</div>
+				{/if}
+
+				{#if showComputers}
+					<h3 class="computers">Computer</h3>
+					<ul class="chips" bind:this={computerList}>
+						{#each computers as player (player.id)}
+							{@render chip(player, strength(player.computerLevel ?? 1))}
+						{/each}
+					</ul>
 				{/if}
 
 				{#if setup.order.length > 1}
@@ -752,8 +795,15 @@
 	}
 
 	.add,
-	.add-btn {
+	.adds {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
 		margin-top: var(--space-4);
+	}
+
+	.computers {
+		margin: var(--space-5) 0 var(--space-3);
 	}
 
 	.btn.small {

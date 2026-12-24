@@ -141,6 +141,9 @@ def create_match(user, config, player_ids, league_id=None):
     if len(players) != len(player_ids):
         msg = 'Unknown player.'
         raise BadRequestError(msg)
+    if all(p.computer_level for p in players.values()):
+        msg = 'At least one person has to play.'
+        raise BadRequestError(msg)
     league = None
     if league_id is not None:
         league = League.objects.filter(pk=league_id).first()

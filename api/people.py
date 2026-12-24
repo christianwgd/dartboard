@@ -180,7 +180,7 @@ def detail_out(actor, player, urls=None):
 
 
 def _player_or_404(player_id):
-    return get_object_or_404(Player.objects.select_related('user'), pk=player_id)
+    return get_object_or_404(Player.objects.select_related('user').filter(computer_level=None), pk=player_id)
 
 
 def _require(allowed, detail='You are not allowed to do this.'):
@@ -452,7 +452,7 @@ def change_my_password(request, payload: PasswordChangeIn):
 
 def _players_by_ids(ids):
     ids = list(dict.fromkeys(ids))
-    players = list(Player.objects.filter(pk__in=ids))
+    players = list(Player.objects.filter(pk__in=ids, computer_level=None))
     if len(players) != len(ids):
         _fail(400, 'Unknown player.')
     return players

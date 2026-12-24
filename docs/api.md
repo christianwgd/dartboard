@@ -41,6 +41,7 @@ Sessions last 90 days. Set `DJANGO_SESSION_DAYS` to change that (see [Configurat
 | `PATCH /me/player` | Change your own nickname |
 | `POST /me/password` | Change your own password |
 | `GET /players`, `GET /players/{id}` | Active players, ordered by display name |
+| `GET /computers` | The [computer opponents](computer.md) with their `computerLevel`, weakest first; use their ids in `POST /matches` |
 | `POST /players` | Add a player, with or without a way to sign in |
 | `GET /players/{id}/profile` | A player with account details and what you may do with them |
 | `PATCH /players/{id}` | Change first name, last name, nickname and `favouriteDouble` (20, 16 or `null`) |

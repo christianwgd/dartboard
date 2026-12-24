@@ -105,13 +105,20 @@ def update_my_player(request, payload: PlayerPatchIn):
 @api.get('/players', response={200: list[PlayerOut], 401: ErrorOut}, tags=['players'], operation_id='players_list')
 def list_players(request, includeInactive: bool = False):
     """Active players by display name. Staff can add `includeInactive=true` to also get deactivated ones."""
-    players = Player.objects.select_related('user')
+    players = Player.objects.select_related('user').filter(computer_level=None)
     if not (includeInactive and request.user.is_staff):
         players = players.filter(user__is_active=True)
     players = list(players)
     urls = avatar_urls(p.user for p in players)
     players.sort(key=lambda p: (display_name(p).casefold(), p.pk))
     return Status(200, [player_out(p, urls) for p in players])
+
+
+@api.get('/computers', response={200: list[PlayerOut], 401: ErrorOut}, tags=['players'], operation_id='computers_list')
+def list_computers(request):
+    """Computer opponents, the weakest first. They throw in quick play only."""
+    computers = Player.objects.select_related('user').filter(computer_level__isnull=False).order_by('computer_level')
+    return Status(200, [player_out(p, {}) for p in computers])
 
 
 @api.get(

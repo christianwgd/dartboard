@@ -42,6 +42,7 @@ docker compose up -d
 - **Cricket** — standard, cutthroat or no points, every dart one tap
 - **Achievements** — medals for every player, handed out with a flourish when a match ends
 - **Around the Clock** — 1 to 20 and the bull, with any hit, skipping ahead or doubles only
+- **Computer opponents** — six strengths for all three games, from a 25 to a 95 average
 - **Players & leagues** with per-league managers
 - **Every turn stored** for long-term statistics
 - **Production-ready image** — multi-arch, auto migrations, health check, single `/data` volume
