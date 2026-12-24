@@ -657,6 +657,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/training/players/{player_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Player Training
+         * @description The finished training sessions of a player, and how often each double hits in X01 matches.
+         */
+        get: operations["training_player"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Session
+         * @description Store a finished session. The client picks the id, so sending it again is safe.
+         */
+        put: operations["training_save"];
+        post?: never;
+        /**
+         * Delete Session
+         * @description Delete a session (its player, whoever recorded it, or staff). One that does not exist is fine too.
+         */
+        delete: operations["training_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/watch/{token}": {
         parameters: {
             query?: never;
@@ -877,6 +921,18 @@ export interface components {
             multiplier: number;
             /** Segment */
             segment: number;
+        };
+        /**
+         * DoubleRateOut
+         * @description Darts thrown at a double in X01 matches (25 is the bull) and how many of them hit.
+         */
+        DoubleRateOut: {
+            /** Darts */
+            darts: number;
+            /** Hits */
+            hits: number;
+            /** Number */
+            number: number;
         };
         /** ErrorOut */
         ErrorOut: {
@@ -1293,6 +1349,88 @@ export interface components {
             leagueId?: number | null;
             /** To */
             to?: string | null;
+        };
+        /** TrainingDart */
+        TrainingDart: {
+            /** Multiplier */
+            multiplier: number;
+            /** Segment */
+            segment: number;
+        };
+        /**
+         * TrainingIn
+         * @description `level` and `finishes` belong to the checkout trainer, `target` and `ring` to 100 darts.
+         */
+        TrainingIn: {
+            /** Darts */
+            darts: components["schemas"]["TrainingDart"][];
+            /**
+             * Drill
+             * @enum {string}
+             */
+            drill: "bobs27" | "checkout" | "number";
+            /**
+             * Finishedat
+             * Format: date-time
+             */
+            finishedAt: string;
+            /** Finishes */
+            finishes?: number[];
+            /** Level */
+            level?: ("40" | "80" | "120" | "170") | null;
+            /** Playerid */
+            playerId: number;
+            /**
+             * Ring
+             * @default any
+             * @enum {string}
+             */
+            ring: "any" | "double" | "treble";
+            /** Target */
+            target?: number | null;
+        };
+        /**
+         * TrainingOut
+         * @description `sessions` has the latest 500, newest first.
+         */
+        TrainingOut: {
+            /** Doubles */
+            doubles: components["schemas"]["DoubleRateOut"][];
+            /** Playerid */
+            playerId: number;
+            /** Sessions */
+            sessions: components["schemas"]["TrainingSessionOut"][];
+        };
+        /**
+         * TrainingSessionOut
+         * @description `variant` says what can be compared: the level of the checkout trainer, or a field like `D16`.
+         */
+        TrainingSessionOut: {
+            /** Candelete */
+            canDelete: boolean;
+            /** Darts */
+            darts: number;
+            /**
+             * Drill
+             * @enum {string}
+             */
+            drill: "bobs27" | "checkout" | "number";
+            /**
+             * Finishedat
+             * Format: date-time
+             */
+            finishedAt: string;
+            /** Hits */
+            hits: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Score */
+            score: number;
+            /** Variant */
+            variant: string;
         };
         /** TrendPointOut */
         TrendPointOut: {
@@ -3425,6 +3563,137 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    training_player: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    training_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingSessionOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    training_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -2,8 +2,10 @@
 	import { href } from '#lib/base.ts';
 	import { resumable } from '#lib/scoring/saved.ts';
 	import { session } from '#lib/session.svelte.ts';
+	import { trainee } from '#lib/training/saved.ts';
 
 	const matches = resumable();
+	const canTrain = trainee() !== null;
 	let trying = $state(false);
 
 	async function retry() {
@@ -33,6 +35,7 @@
 			{/if}
 		</a>
 	{/each}
+	{#if canTrain}<a class="btn" href={href('/training')}>Training</a>{/if}
 	<button class="btn" type="button" disabled={trying} onclick={retry}>
 		{trying ? 'Trying...' : 'Try again'}
 	</button>

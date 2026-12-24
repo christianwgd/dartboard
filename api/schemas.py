@@ -322,3 +322,52 @@ class HeadToHeadOut(Schema):
     matches: int
     a: HeadToHeadSideOut
     b: HeadToHeadSideOut
+
+
+# Training
+
+class TrainingDart(Schema):
+    segment: int
+    multiplier: int
+
+
+class TrainingIn(Schema):
+    """`level` and `finishes` belong to the checkout trainer, `target` and `ring` to 100 darts."""
+
+    playerId: int
+    drill: Literal['bobs27', 'checkout', 'number']
+    level: Optional[Literal['40', '80', '120', '170']] = None
+    finishes: list[int] = Field(default_factory=list, max_length=10)
+    target: Optional[int] = None
+    ring: Literal['any', 'double', 'treble'] = 'any'
+    darts: list[TrainingDart] = Field(..., min_length=1, max_length=100)
+    finishedAt: datetime
+
+
+class TrainingSessionOut(Schema):
+    """`variant` says what can be compared: the level of the checkout trainer, or a field like `D16`."""
+
+    id: uuid.UUID
+    drill: Literal['bobs27', 'checkout', 'number']
+    variant: str
+    score: int
+    hits: int
+    darts: int
+    finishedAt: datetime
+    canDelete: bool
+
+
+class DoubleRateOut(Schema):
+    """Darts thrown at a double in X01 matches (25 is the bull) and how many of them hit."""
+
+    number: int
+    darts: int
+    hits: int
+
+
+class TrainingOut(Schema):
+    """`sessions` has the latest 500, newest first."""
+
+    playerId: int
+    sessions: list[TrainingSessionOut]
+    doubles: list[DoubleRateOut]

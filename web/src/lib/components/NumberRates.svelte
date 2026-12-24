@@ -1,19 +1,21 @@
 <script lang="ts">
-	// Around the Clock: how often a player hits each number when aiming at it.
+	// How often a player hits each number when aiming at it, or each double.
 	import { fmtCount, type AtcStats } from '#lib/statsview.ts';
 
-	let { numbers }: { numbers: AtcStats['numbers'] } = $props();
+	let { numbers, doubles = false }: { numbers: AtcStats['numbers']; doubles?: boolean } = $props();
 
 	let byNumber = $derived(new Map(numbers.map((n) => [n.number, n])));
 	const ALL = [...Array.from({ length: 20 }, (_, i) => i + 1), 25];
+	// Nobody aims at every double, so only those thrown at are worth a line.
+	let shown = $derived(doubles ? ALL.filter((n) => byNumber.has(n)) : ALL);
 </script>
 
 <ul>
-	{#each ALL as number (number)}
+	{#each shown as number (number)}
 		{@const n = byNumber.get(number)}
 		{@const rate = n ? Math.round((100 * n.hits) / n.darts) : null}
 		<li>
-			<span class="label">{number === 25 ? 'Bull' : number}</span>
+			<span class="label">{number === 25 ? 'Bull' : `${doubles ? 'D' : ''}${number}`}</span>
 			<span class="track" aria-hidden="true">
 				<span class="bar" style:width="{rate ?? 0}%"></span>
 			</span>

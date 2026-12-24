@@ -3,6 +3,7 @@ import type { Api } from '#lib/api/client.ts';
 import { errorText } from '#lib/api/client.ts';
 import type { components } from '#lib/api/schema.d.ts';
 import { forgetMatches } from '#lib/scoring/saved.ts';
+import { forgetTrainee } from '#lib/training/saved.ts';
 import { within } from '#lib/within.ts';
 
 export type Me = components['schemas']['MeOut'];
@@ -93,6 +94,7 @@ export function createSession(api: Api) {
 
 		async logout(): Promise<void> {
 			forgetMatches();
+			forgetTrainee();
 			try {
 				await api.POST('/api/v1/auth/logout');
 			} catch {

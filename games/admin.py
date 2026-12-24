@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
-from games.models import Dart, Leg, Match, MatchPlayer, Turn
+from games.models import Dart, Leg, Match, MatchPlayer, TrainingSession, Turn
 
 
 class MatchPlayerInline(admin.TabularInline):
@@ -46,3 +46,11 @@ class TurnAdmin(admin.ModelAdmin):
     list_select_related = ['leg__match', 'player__user']
     readonly_fields = ['id', 'created_at']
     inlines = [DartInline]
+
+
+@admin.register(TrainingSession)
+class TrainingSessionAdmin(admin.ModelAdmin):
+    list_display = ['finished_at', 'player', 'drill', 'variant', 'score', 'hits']
+    list_filter = ['drill']
+    list_select_related = ['player__user']
+    raw_id_fields = ['player', 'created_by']

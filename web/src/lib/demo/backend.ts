@@ -3,7 +3,10 @@
 // memory on top of it, so a reload starts afresh. It is only part of the demo build.
 import type { Achievement, Award } from '#lib/achievements.ts';
 import type { MatchDetail, MatchSummary, TurnBody } from '#lib/api/matches.ts';
+import { progress, variantOf, type Drill } from '#lib/engine/training.ts';
 import type { Player } from '#lib/session.svelte.ts';
+import type { Result } from '#lib/training/outbox.svelte.ts';
+import type { Session, Training } from '#lib/training/view.ts';
 import { DemoMatch } from './match.ts';
 import { Medals } from './medals.ts';
 
@@ -45,6 +48,8 @@ export class DemoBackend {
 	#computers: Player[];
 	#matches = new Map<number, DemoMatch>();
 	#deleted = new Set<number>();
+	/** Training games of this visit, and null for deleted ones. */
+	#training = new Map<string, (Session & { playerId: number }) | null>();
 	#nextMatch: number;
 	#nextPlayer: number;
 	#medals: Medals;
@@ -77,7 +82,7 @@ export class DemoBackend {
 	async handle(request: Request): Promise<Response> {
 		const url = new URL(request.url);
 		const path = url.pathname.slice(url.pathname.indexOf(PREFIX) + PREFIX.length);
-		const body = request.method === 'POST' ? await request.text() : '';
+		const body = ['POST', 'PUT'].includes(request.method) ? await request.text() : '';
 		return this.answer(request.method, path, url.searchParams, body ? JSON.parse(body) : null);
 	}
 
@@ -98,6 +103,10 @@ export class DemoBackend {
 		if (area === 'achievements')
 			return json(this.#medals.of(Number(last ?? what), this.#finished()));
 		if (area === 'stats') return this.#stats(path, query);
+		if (area === 'training') {
+			if (get) return this.#trainingOf(Number(what));
+			return this.#keepTraining(what, body as Result | null);
+		}
 		if (path === '/matches' && get) return this.#list(query);
 		if (path === '/matches' && post) return this.#create(body as NewMatch);
 		if (area === 'matches') return this.#match(method, Number(id), what, body);
@@ -176,6 +185,38 @@ export class DemoBackend {
 		});
 	}
 
+	#trainingOf(playerId: number): Response {
+		const sample = this.#read<Training>(this.#known(playerId, '/training/players/'));
+		const mine = [...this.#training.values()].filter((s) => s?.playerId === playerId);
+		const others = sample.sessions.filter((s) => !this.#training.has(s.id));
+		const sessions = [...(mine as Session[]), ...others].sort(
+			(a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt)
+		);
+		return json({ ...sample, playerId, sessions });
+	}
+
+	#keepTraining(id: string, result: Result | null): Response {
+		if (!result) {
+			this.#training.set(id, null);
+			return new Response(null, { status: 204 });
+		}
+		const drill = { ...result, name: result.drill } as unknown as Drill;
+		const { score, hits, thrown } = progress(drill, result.darts);
+		const session = {
+			id,
+			playerId: result.playerId,
+			drill: result.drill,
+			variant: variantOf(drill),
+			score,
+			hits,
+			darts: thrown,
+			finishedAt: result.finishedAt,
+			canDelete: true
+		};
+		this.#training.set(id, session);
+		return json(session);
+	}
+
 	#list(query: URLSearchParams): Response {
 		const mine = [...this.#matches.values()].reverse().map((m) => m.summary());
 		const player = Number(query.get('playerId'));
@@ -244,7 +285,8 @@ export class DemoBackend {
 function forgetEarlierVisits() {
 	try {
 		for (const key of Object.keys(localStorage)) {
-			if (/^dartboard\.(match|outbox|pending|setup|mode)\./.test(key)) localStorage.removeItem(key);
+			if (/^dartboard\.(match|outbox|pending|setup|mode|training)\./.test(key))
+				localStorage.removeItem(key);
 		}
 	} catch {
 		// Storage blocked: then nothing was left behind either.

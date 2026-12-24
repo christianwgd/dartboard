@@ -79,6 +79,7 @@
 				<span class="big-sub">Pick players, pick the game, throw.</span>
 			</a>
 		{/if}
+		<a class="btn big quiet" href={href('/training')}>Training</a>
 	</div>
 
 	{#if running.length > 0}
@@ -138,7 +139,7 @@
 	}
 
 	.big {
-		flex: 1 1 18rem;
+		flex: 3 1 18rem;
 		flex-direction: column;
 		align-items: flex-start;
 		justify-content: center;
@@ -148,11 +149,14 @@
 		text-align: left;
 	}
 
+	/* Two of them share a row on a phone. */
 	.big.quiet {
-		flex: 0 1 12rem;
+		flex: 1 1 7.5rem;
+		padding: var(--space-3);
 		align-items: center;
 		font-family: var(--font-display);
-		font-size: 1.375rem;
+		font-size: clamp(1.0625rem, 5.4vw, 1.375rem);
+		text-align: center;
 	}
 
 	.big-title {

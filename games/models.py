@@ -272,3 +272,43 @@ class LegStat(models.Model):
     checkout = models.PositiveSmallIntegerField(_('Checkout'), null=True, blank=True)
     double_darts = models.PositiveSmallIntegerField(_('Darts at a double'), default=0)
     double_hits = models.PositiveSmallIntegerField(_('Doubles hit'), default=0)
+
+
+class TrainingSession(models.Model):
+    """
+    One finished training game of one player; the rules are in ``games.training``. It has nothing to do with
+    matches, so practice never changes their statistics.
+
+    The primary key is a UUID that the client supplies: a session is sent once it is finished, and sending it
+    again changes nothing.
+    """
+
+    class Drill(models.TextChoices):
+        BOBS27 = 'bobs27', _("Bob's 27")
+        CHECKOUT = 'checkout', _('Checkout trainer')
+        NUMBER = 'number', _('100 darts')
+
+    class Meta:
+        verbose_name = _('Training session')
+        verbose_name_plural = _('Training sessions')
+        ordering = ['-finished_at']
+        indexes = [models.Index(fields=['player', '-finished_at'], name='games_training_player_idx')]
+
+    def __str__(self):
+        return f'{self.get_drill_display()} {self.variant} - {self.player}: {self.score}'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    player = models.ForeignKey(
+        Player, verbose_name=_('Player'), on_delete=models.CASCADE, related_name='training_sessions',
+    )
+    drill = models.CharField(_('Training game'), max_length=16, choices=Drill.choices)
+    variant = models.CharField(_('Variant'), max_length=8, blank=True)
+    config = models.JSONField(_('Rules'), default=dict, blank=True)
+    darts = models.JSONField(_('Darts'), default=list)  # [segment, multiplier] in the order they were thrown
+    score = models.PositiveSmallIntegerField(_('Score'))
+    hits = models.PositiveSmallIntegerField(_('Hits'))
+    finished_at = models.DateTimeField(_('Finished'), default=timezone.now)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name=_('Created by'), on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='created_training_sessions',
+    )

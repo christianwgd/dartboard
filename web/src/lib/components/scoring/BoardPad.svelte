@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { Scorer } from '#lib/scoring/scorer.svelte.ts';
+	import type { NumberInput } from '#lib/scoring/input.ts';
 	import Key from './Key.svelte';
 	import UndoIcon from './UndoIcon.svelte';
 
-	let { scorer }: { scorer: Scorer } = $props();
+	let { scorer }: { scorer: NumberInput } = $props();
 
 	const numbers = Array.from({ length: 20 }, (_, i) => i + 1);
 	let prefix = $derived(

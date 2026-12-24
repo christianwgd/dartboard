@@ -22,8 +22,8 @@
 		mood = null
 	}: {
 		hits: readonly Hit[];
-		/** The number to throw at in Around the Clock: all of it, or only its double. */
-		aim?: { segment: number; doubles: boolean } | null;
+		/** The number to throw at: all of it, or only its double or treble. */
+		aim?: { segment: number; doubles: boolean; trebles?: boolean } | null;
 		mood?: 'bust' | 'max' | 'leg' | null;
 	} = $props();
 
@@ -82,7 +82,12 @@
 			</text>
 		{/each}
 	</g>
-	{#if aim}<path class="aim" d={whole(aim.segment, aim.doubles)} />{/if}
+	{#if aim}<path
+			class="aim"
+			d={aim.trebles
+				? field({ segment: aim.segment, multiplier: 3 })
+				: whole(aim.segment, aim.doubles)}
+		/>{/if}
 	{#if mood === 'max' || mood === 'leg'}
 		<g class="wave">
 			{#each ORDER as n, i (n)}
