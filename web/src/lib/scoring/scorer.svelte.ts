@@ -232,10 +232,10 @@ export class Scorer {
 	finished = $derived(Boolean(this.base?.matchFinished));
 	locked = $derived(this.finished || this.match?.status === 'aborted');
 
-	/** Level of the computer that is up, null while a person throws. */
+	/** Average of the computer that is up, null while a person throws. */
 	computer = $derived.by<number | null>(() => {
 		if (this.locked || !this.base) return null;
-		return this.match?.players[this.base.currentSeat].computerLevel ?? null;
+		return this.match?.players[this.base.currentSeat].computerAverage ?? null;
 	});
 
 	/** Undo works from anywhere, down to the first dart a person threw. */
@@ -243,7 +243,7 @@ export class Scorer {
 		this.status === 'ready' &&
 			this.match?.status !== 'aborted' &&
 			((this.pending.length > 0 && this.computer === null) ||
-				this.stats.some((s, seat) => s.last && !this.match?.players[seat].computerLevel))
+				this.stats.some((s, seat) => s.last && !this.match?.players[seat].computerAverage))
 	);
 
 	/** Points of the turn so far (marks in Cricket, numbers in Around the Clock), or null while a total is typed and no dart is down. */

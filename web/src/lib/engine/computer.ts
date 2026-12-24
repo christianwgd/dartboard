@@ -8,13 +8,43 @@ import { CLOSED, FIELDS, isCricket, type LegState, type Scoring } from './cricke
 import type { MatchView } from './match.ts';
 import { dart, isIn, type Dart, type X01Config } from './x01.ts';
 
-/** How far the darts land from the target, as the standard deviation in millimetres, by level. */
-const SPREAD: readonly number[] = [37, 25, 19, 13.3, 10.3, 7.4];
-/** The three-dart average each level reaches with that in 501 with double out. */
-export const AVERAGES: readonly number[] = [25, 35, 45, 60, 75, 95];
-/** Marks per round in Cricket. */
-export const MARKS: readonly number[] = [0.9, 1.4, 1.9, 2.7, 3.4, 4.3];
-export const LEVELS = SPREAD.length;
+/**
+ * How well a computer throws, measured over many simulated legs: the three-dart average in 501 with
+ * double out, how far darts land from the target (standard deviation in millimetres), and the marks
+ * per round in Cricket.
+ */
+const SKILL: readonly (readonly [average: number, spread: number, marks: number])[] = [
+	[10, 73, 0.38],
+	[15, 55, 0.54],
+	[20, 44, 0.71],
+	[25, 35.5, 0.9],
+	[30, 29, 1.16],
+	[35, 24.4, 1.4],
+	[45, 18.6, 1.9],
+	[60, 13.4, 2.7],
+	[75, 10.4, 3.4],
+	[95, 7.1, 4.4],
+	[120, 4.5, 5.7]
+];
+
+export const MIN_AVERAGE = SKILL[0][0];
+export const MAX_AVERAGE = SKILL[SKILL.length - 1][0];
+
+/** Column 1 (spread) or 2 (marks) of SKILL for any average, in a straight line between the rows. */
+function skill(average: number, column: 1 | 2): number {
+	const wanted = Math.min(MAX_AVERAGE, Math.max(MIN_AVERAGE, average));
+	const i = Math.max(
+		1,
+		SKILL.findIndex(([a]) => a >= wanted)
+	);
+	const [low, high] = [SKILL[i - 1], SKILL[i]];
+	return low[column] + ((high[column] - low[column]) * (wanted - low[0])) / (high[0] - low[0]);
+}
+
+/** Marks per round in Cricket for a computer with this average. */
+export function marksFor(average: number): string {
+	return skill(average, 2).toFixed(1);
+}
 
 /** Radii of a real board in millimetres; the drawn one has wider rings. */
 const MM = {
@@ -71,8 +101,8 @@ function noise(...seeds: number[]): [number, number] {
 }
 
 /** Where a dart thrown at `target` lands. */
-export function land(target: Dart, level: number, seeds: readonly number[]): Dart {
-	const spread = SPREAD[Math.min(LEVELS, Math.max(1, level)) - 1];
+export function land(target: Dart, average: number, seeds: readonly number[]): Dart {
+	const spread = skill(average, 1);
 	const [a, b] = noise(...seeds);
 	const off = spread * Math.sqrt(-2 * Math.log(1 - a));
 	const [x, y] = middle(target);
@@ -137,6 +167,6 @@ export function targetOf(view: MatchView): Dart {
 }
 
 /** The next dart of the computer that is up in `view`. */
-export function throwDart(view: MatchView, level: number, matchId: number): Dart {
-	return land(targetOf(view), level, [matchId, view.turnCount, view.pending.length]);
+export function throwDart(view: MatchView, average: number, matchId: number): Dart {
+	return land(targetOf(view), average, [matchId, view.turnCount, view.pending.length]);
 }

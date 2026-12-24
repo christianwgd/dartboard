@@ -322,7 +322,7 @@ def evaluate():
     ):
         winners[match_id].append(winner)
 
-    computers = set(Player.objects.filter(computer_level__isnull=False).values_list('pk', flat=True))
+    computers = set(Player.objects.filter(computer_average__isnull=False).values_list('pk', flat=True))
     careers = defaultdict(_Career)
     matches = Match.objects.filter(status=done).values('pk', 'mode', 'config', 'winner_id', 'created_at', 'finished_at')
     for match in sorted(matches, key=lambda m: (m['finished_at'] or m['created_at'], m['pk'])):

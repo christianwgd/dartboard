@@ -28,8 +28,8 @@ export type MatchConfig = X01Rules | CricketConfig | AtcConfig;
 
 export interface MatchPlayer {
 	favouriteDouble?: FavouriteDouble;
-	/** Only computer opponents have one, 1 is the weakest. */
-	computerLevel?: number | null;
+	/** Only computer opponents have one: the average they play at. */
+	computerAverage?: number | null;
 	seat: number;
 	playerId: number;
 	displayName: string;

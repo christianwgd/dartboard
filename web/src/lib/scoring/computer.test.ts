@@ -13,11 +13,11 @@ vi.mock('#lib/api/watch.ts', () => ({
 	sendDarts: async () => true
 }));
 
-/** `levels` holds the computer's level per seat, null for a person. */
-async function start(...levels: (number | null)[]) {
-	match = demoMatch(levels.length);
+/** `averages` holds the computer's average per seat, null for a person. */
+async function start(...averages: (number | null)[]) {
+	match = demoMatch(averages.length);
 	match.id = 5;
-	match.players.forEach((p, i) => (p.computerLevel = levels[i]));
+	match.players.forEach((p, i) => (p.computerAverage = averages[i]));
 	const scorer = new Scorer(5);
 	await scorer.load();
 	return scorer;
@@ -37,12 +37,12 @@ describe('a computer in the match', () => {
 	afterEach(() => void vi.useRealTimers());
 
 	it('throws three darts and hands over', async () => {
-		const s = await start(null, 3);
+		const s = await start(null, 45);
 		expect(s.computer).toBeNull();
 		s.playComputer();
 		expect(s.pending).toHaveLength(0);
 		person(s);
-		expect(s.computer).toBe(3);
+		expect(s.computer).toBe(45);
 		for (let i = 1; i <= 3; i++) {
 			s.playComputer();
 			expect(s.pending).toHaveLength(i);
@@ -53,7 +53,7 @@ describe('a computer in the match', () => {
 	});
 
 	it('cannot be entered for', async () => {
-		const s = await start(null, 3);
+		const s = await start(null, 45);
 		person(s);
 		s.pressNumber(20);
 		s.pressDart(20, 3);
@@ -70,11 +70,11 @@ describe('a computer in the match', () => {
 	});
 
 	it('gives the last dart of the person back on undo, past every computer', async () => {
-		const s = await start(null, 1, 6);
+		const s = await start(null, 25, 95);
 		person(s);
 		s.skipComputer();
 		s.playComputer();
-		expect(s.computer).toBe(6);
+		expect(s.computer).toBe(95);
 		s.undo();
 		expect(s.turns).toHaveLength(0);
 		expect(s.pending).toHaveLength(2);
@@ -82,7 +82,7 @@ describe('a computer in the match', () => {
 	});
 
 	it('throws the same darts again after an undo', async () => {
-		const s = await start(null, 2);
+		const s = await start(null, 35);
 		person(s);
 		s.skipComputer();
 		const first = s.turns[1].turn;
@@ -95,7 +95,7 @@ describe('a computer in the match', () => {
 	});
 
 	it('has nothing to undo before a person threw', async () => {
-		const s = await start(4, null);
+		const s = await start(60, null);
 		s.playComputer();
 		expect(s.undoable).toBe(false);
 		s.undo();
@@ -109,7 +109,7 @@ describe('a computer in the match', () => {
 	});
 
 	it('can win, and the win can be undone', async () => {
-		const s = await start(null, 6);
+		const s = await start(null, 95);
 		for (let i = 0; i < 200 && !s.finished; i++) {
 			if (s.computer) s.skipComputer();
 			else person(s);

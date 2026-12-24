@@ -360,6 +360,21 @@
         "title": "AwardOut",
         "type": "object"
       },
+      "ComputerIn": {
+        "properties": {
+          "average": {
+            "maximum": 120,
+            "minimum": 10,
+            "title": "Average",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "average"
+        ],
+        "title": "ComputerIn",
+        "type": "object"
+      },
       "CricketMatchConfig": {
         "properties": {
           "legsToWin": {
@@ -1097,7 +1112,7 @@
             ],
             "title": "Avatarurl"
           },
-          "computerLevel": {
+          "computerAverage": {
             "anyOf": [
               {
                 "type": "integer"
@@ -1106,7 +1121,7 @@
                 "type": "null"
               }
             ],
-            "title": "Computerlevel"
+            "title": "Computeraverage"
           },
           "displayName": {
             "title": "Displayname",
@@ -1572,7 +1587,7 @@
             ],
             "title": "Avatarurl"
           },
-          "computerLevel": {
+          "computerAverage": {
             "anyOf": [
               {
                 "type": "integer"
@@ -1581,7 +1596,7 @@
                 "type": "null"
               }
             ],
-            "title": "Computerlevel"
+            "title": "Computeraverage"
           },
           "displayName": {
             "title": "Displayname",
@@ -2451,6 +2466,52 @@
           }
         ],
         "summary": "List Computers",
+        "tags": [
+          "players"
+        ]
+      },
+      "post": {
+        "description": "The computer opponent with this three-dart average; it is added if there is none yet.",
+        "operationId": "computers_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComputerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Create Computer",
         "tags": [
           "players"
         ]

@@ -12,15 +12,15 @@ class ComputerTest(ApiTestCase):
 
     def setUp(self):
         super().setUp()
-        self.computers = list(Player.objects.filter(computer_level__isnull=False).order_by('computer_level'))
+        self.computers = list(Player.objects.filter(computer_average__isnull=False).order_by('computer_average'))
 
     def create(self, *players, **extra):
         body = {'mode': 'x01', 'config': CONFIG, 'playerIds': [p.pk for p in players], **extra}
         return self.client.post(f'{BASE}/matches', body, content_type='application/json')
 
-    def test_there_is_one_per_level(self):
+    def test_the_six_that_are_always_there(self):
         rows = self.client.get(f'{BASE}/computers').json()
-        self.assertEqual([r['computerLevel'] for r in rows], [1, 2, 3, 4, 5, 6])
+        self.assertEqual([r['computerAverage'] for r in rows], [25, 35, 45, 60, 75, 95])
         self.assertEqual([r['id'] for r in rows], [p.pk for p in self.computers])
         self.assertEqual(rows[0]['displayName'], 'Rookie Rita')
 
@@ -34,7 +34,7 @@ class ComputerTest(ApiTestCase):
         self.assertEqual(self.client.get(f'{BASE}/players/{pk}/profile').status_code, 404)
         self.assertEqual(self.client.delete(f'{BASE}/players/{pk}').status_code, 404)
         self.assertTrue(all(
-            not u.has_usable_password() for u in User.objects.filter(player__computer_level__isnull=False)
+            not u.has_usable_password() for u in User.objects.filter(player__computer_average__isnull=False)
         ))
 
     def test_a_match_needs_a_person(self):
@@ -42,7 +42,7 @@ class ComputerTest(ApiTestCase):
         self.assertEqual(self.create(*self.computers[:2]).status_code, 400)
         response = self.create(self.player, self.computers[2])
         self.assertEqual(response.status_code, 201)
-        self.assertEqual([p['computerLevel'] for p in response.json()['players']], [None, 3])
+        self.assertEqual([p['computerAverage'] for p in response.json()['players']], [None, 45])
 
     def test_they_join_no_league(self):
         league = League.objects.create(name='Pub')
@@ -69,3 +69,16 @@ class ComputerTest(ApiTestCase):
         quick_match([self.computers[0], self.player], WIN_501_SEAT0)
         quick_match([self.player, other], WIN_501_SEAT0)
         self.assertEqual(achievements.evaluate().of_player(self.player.pk)['streak'].value, 2)
+
+    def test_any_average_can_be_asked_for(self):
+        def ask(average):
+            return self.client.post(f'{BASE}/computers', {'average': average}, content_type='application/json')
+
+        first = ask(52)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual((first.json()['displayName'], first.json()['computerAverage']), ('Computer 52', 52))
+        self.assertEqual(ask(52).json()['id'], first.json()['id'])
+        self.assertEqual(ask(45).json()['id'], self.computers[2].pk)
+        self.assertEqual(Player.objects.filter(computer_average__isnull=False).count(), 7)
+        for wrong in (9, 121, 52.5, None):
+            self.assertEqual(ask(wrong).status_code, 422)

@@ -106,7 +106,11 @@ export interface paths {
          */
         get: operations["computers_list"];
         put?: never;
-        post?: never;
+        /**
+         * Create Computer
+         * @description The computer opponent with this three-dart average; it is added if there is none yet.
+         */
+        post: operations["computers_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -813,6 +817,11 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** ComputerIn */
+        ComputerIn: {
+            /** Average */
+            average: number;
+        };
         /** CricketMatchConfig */
         CricketMatchConfig: {
             /** Legstowin */
@@ -1041,8 +1050,8 @@ export interface components {
         MatchPlayerOut: {
             /** Avatarurl */
             avatarUrl?: string | null;
-            /** Computerlevel */
-            computerLevel?: number | null;
+            /** Computeraverage */
+            computerAverage?: number | null;
             /** Displayname */
             displayName: string;
             /** Favouritedouble */
@@ -1177,8 +1186,8 @@ export interface components {
         PlayerOut: {
             /** Avatarurl */
             avatarUrl?: string | null;
-            /** Computerlevel */
-            computerLevel?: number | null;
+            /** Computeraverage */
+            computerAverage?: number | null;
             /** Displayname */
             displayName: string;
             /** Favouritedouble */
@@ -1557,6 +1566,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlayerOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    computers_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComputerIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerOut"];
                 };
             };
             /** @description Unauthorized */

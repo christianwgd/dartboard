@@ -9,6 +9,7 @@ from io import BytesIO
 
 from avatar.models import Avatar
 from django.contrib import auth
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
@@ -22,8 +23,8 @@ from api.people_schemas import (
     LeagueCreateIn, LeagueUpdateIn, PasswordChangeIn, PlayerActiveIn, PlayerCreateIn, PlayerDetailOut,
     PlayerLoginIn, PlayerPasswordIn, PlayerUpdateIn,
 )
-from api.schemas import ErrorOut, LeagueOut, MeOut
-from api.serializers import avatar_urls, display_name, league_out, me_out
+from api.schemas import ComputerIn, ErrorOut, LeagueOut, MeOut, PlayerOut
+from api.serializers import avatar_urls, display_name, league_out, me_out, player_out
 from games.models import Match, MatchPlayer
 from player.models import League, Player
 
@@ -180,7 +181,7 @@ def detail_out(actor, player, urls=None):
 
 
 def _player_or_404(player_id):
-    return get_object_or_404(Player.objects.select_related('user').filter(computer_level=None), pk=player_id)
+    return get_object_or_404(Player.objects.select_related('user').filter(computer_average=None), pk=player_id)
 
 
 def _require(allowed, detail='You are not allowed to do this.'):
@@ -224,6 +225,24 @@ def create_player(request, payload: PlayerCreateIn):
     except PeopleError as error:
         return _error_response(error)
     return Status(201, detail_out(request.user, player))
+
+
+@_route(
+    'post', '/computers', response={200: PlayerOut, 401: ErrorOut}, tags=['players'], operation_id='computers_create',
+)
+def create_computer(request, payload: ComputerIn):
+    """The computer opponent with this three-dart average; it is added if there is none yet."""
+    computers = Player.objects.select_related('user')
+    with transaction.atomic():
+        player = computers.filter(computer_average=payload.average).first()
+        if player is None:
+            user, _ = User.objects.get_or_create(
+                username=f'computer-average-{payload.average}', defaults={'password': make_password(None)},
+            )
+            player, _ = Player.objects.update_or_create(
+                user=user, defaults={'nickname': f'Computer {payload.average}', 'computer_average': payload.average},
+            )
+    return Status(200, player_out(player, {}))
 
 
 @_route(
@@ -452,7 +471,7 @@ def change_my_password(request, payload: PasswordChangeIn):
 
 def _players_by_ids(ids):
     ids = list(dict.fromkeys(ids))
-    players = list(Player.objects.filter(pk__in=ids, computer_level=None))
+    players = list(Player.objects.filter(pk__in=ids, computer_average=None))
     if len(players) != len(ids):
         _fail(400, 'Unknown player.')
     return players
