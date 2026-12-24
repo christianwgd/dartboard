@@ -72,6 +72,9 @@ Sessions last 90 days. Set `DJANGO_SESSION_DAYS` to change that (see [Configurat
 | `GET /achievements/players/{id}` | Every achievement, how far the player is and who has it |
 | `GET /achievements/latest` | The newest achievements of everyone |
 | `GET /matches/{id}/achievements` | What a finished match gave its players |
+| `GET /training/players/{id}` | A player's finished training games, and how often each double hits in X01 matches |
+| `PUT /training/sessions/{uuid}` | Store a finished training game (idempotent; the client picks the id) |
+| `DELETE /training/sessions/{uuid}` | Delete one (its player, whoever recorded it, staff) |
 
 Player display names are the nickname, else the first name, else the username.
 

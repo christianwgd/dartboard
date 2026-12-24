@@ -53,6 +53,9 @@ How Dartboard is built, for anyone who wants to work on it. How to run it from s
 - X01 statistics are aggregates over one row per player and leg (`LegStat`); Cricket and Around the Clock
   statistics are aggregates over
   the turns, which store their marks.
+- Training games are rows of their own (`TrainingSession`) with all their darts, never matches. The client plays them alone
+  and sends the finished game; the server judges it again from the darts. Rules: `games/training.py` and
+  `web/src/lib/engine/training.ts`, held together by `shared/training-vectors.json`.
 - Matches from before per-dart entry are marked as score-only in the UI.
 - Achievements are not stored. `games/achievements.py` goes through all finished matches in order and notes which match
   first reached each goal, so new ones apply to old matches and an undo takes them back. The result is kept in memory

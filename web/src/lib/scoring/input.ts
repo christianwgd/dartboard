@@ -12,6 +12,16 @@ import {
 
 export type Modifier = 'single' | 'double' | 'treble';
 
+/** What the number keypad works on: a match, or a training game. */
+export interface NumberInput {
+	readonly modifier: Modifier;
+	readonly undoable: boolean;
+	pressNumber(segment: number): void;
+	pressMiss(): void;
+	toggle(pressed: 'double' | 'treble'): void;
+	undo(): void;
+}
+
 /** Pressing the active modifier again turns it off. */
 export function toggleModifier(current: Modifier, pressed: 'double' | 'treble'): Modifier {
 	return current === pressed ? 'single' : pressed;

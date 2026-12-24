@@ -47,6 +47,7 @@ docker compose up -d
 - **Achievements** — medals for every player, handed out with a flourish when a match ends
 - **Around the Clock** — 1 to 20 and the bull, with any hit, skipping ahead or doubles only
 - **Computer opponents** — for all three games, at any average from 10 to 120
+- **Training** — Bob's 27, checkouts and 100 darts at one field, with progress over time
 - **Players & leagues** with per-league managers
 - **Every turn stored** for long-term statistics
 - **Production-ready image** — multi-arch, auto migrations, health check, single `/data` volume

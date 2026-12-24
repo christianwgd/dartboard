@@ -12,14 +12,15 @@ from django.core.management.base import BaseCommand, CommandError
 from django.test import Client
 from django.utils import timezone
 
-from games import atc, cricket, services
+from games import atc, cricket, services, training
 from games.management.commands.seed_demo import DEMO_PLAYERS, throw
-from games.models import LegStat, Match, Turn
+from games.models import LegStat, Match, TrainingSession, Turn
 from player.models import Player
 
 VISITOR = 'anna'  # who the visitor is signed in as
 X01_MATCHES = 24
 OTHER_MATCHES = 6  # of Cricket and of Around the Clock
+TRAININGS = 10  # of each training game
 MODES = ('x01', 'cricket', 'atc')
 METRICS = {'x01': ('avg', 'first9', 'checkoutPct'), 'cricket': ('mpr',), 'atc': ('hitRate',)}
 BASE = '/api/v1'
@@ -48,6 +49,7 @@ class Command(BaseCommand):
             raise CommandError(msg)
         call_command('seed_demo', password=uuid.uuid4().hex, matches=X01_MATCHES, stdout=self.stdout)
         self._play_other_games()
+        self._train()
 
         settings.ALLOWED_HOSTS = ['testserver']
         self.client = Client()
@@ -77,6 +79,7 @@ class Command(BaseCommand):
             yield f'/players/{pk}/profile'
         for pk in [*people, nobody[0]]:
             yield f'/achievements/players/{pk}'
+            yield f'/training/players/{pk}'
             for query in ('', f'leagueId={league}'):
                 stats = f'/stats/players/{pk}'
                 yield f'{stats}?{query}'
@@ -106,6 +109,27 @@ class Command(BaseCommand):
             match = services.create_match(None, config, [players[n].pk for n in names])
             self._play(rng, match, config, [spreads[n] for n in names])
             self._move(match, now - timedelta(days=50 - i * 3.5, hours=rng.random() * 3))
+
+    def _train(self):
+        """The visitor gets better at Bob's 27 and at treble 20."""
+        rng = random.Random(27)  # noqa: S311 - demo data, not security
+        player = Player.objects.get(user__username=VISITOR)
+        now = timezone.now()
+        for i in range(TRAININGS):
+            spread = 17 - i * 0.5
+            for drill, targets in (
+                (training.Drill(training.BOBS27), [(n, 2) for n in training.BOBS27_TARGETS for _ in range(3)]),
+                (training.Drill(training.NUMBER, target=20, ring='treble'), [(20, 3)] * training.NUMBER_DARTS),
+            ):
+                darts = [throw(rng, target, spread) for target in targets]
+                if drill.name == training.BOBS27:
+                    darts = darts[:training.bobs27_length(darts)]
+                result = training.judge(drill, darts)
+                TrainingSession.objects.create(
+                    player=player, drill=drill.name, variant=drill.variant, darts=darts, score=result.score,
+                    hits=result.hits, finished_at=now - timedelta(days=4 * (TRAININGS - i), hours=rng.random() * 3),
+                    created_by=player.user,
+                )
 
     @staticmethod
     def _play(rng, match, config, spreads):

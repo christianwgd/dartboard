@@ -21,7 +21,7 @@ from api.serializers import (
     achievements_out, avatar_urls, awards_out, display_name, detail_queryset, league_out, match_out,
     match_summaries_out, me_out, player_out, summary_queryset,
 )
-from api import people
+from api import people, training
 from api.people import ensure_player
 from games import achievements, atc, cricket, services, stats, turnstats, watch, x01
 from games.models import Match
@@ -46,6 +46,7 @@ def _csrf_failure(request):
 
 
 people.register(api)
+training.register(api)
 
 
 def _current_player(user):

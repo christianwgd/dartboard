@@ -52,6 +52,7 @@ function demo() {
 			'/achievements/players/1': [regular(24, 1)],
 			'/achievements/players/2': [regular(3, 1)],
 			'/achievements/players/3': [regular(0, 0)],
+			'/training/players/3': { playerId: 3, sessions: [], doubles: [] },
 			'/stats/players/3/trend?&metric=avg&bucket=match': []
 		}
 	});
@@ -170,4 +171,22 @@ it('moves the dates of the samples by whole days', () => {
 	});
 	const moved = freshen(text, Date.parse('2026-01-11T18:00:00Z'));
 	expect(moved.answers.a).toBe('2026-01-10T20:15:00.000Z');
+});
+
+it('keeps training games of the visit until they are deleted', async () => {
+	const { ask } = demo();
+	const miss = { segment: 0, multiplier: 0 };
+	await ask('PUT', '/training/sessions/a', {
+		playerId: 2,
+		drill: 'bobs27',
+		darts: Array(15).fill(miss),
+		finishedAt: '2026-01-01T12:00:00Z'
+	});
+	type Sessions = { sessions: { score: number }[] };
+	const list = async (id: number) =>
+		(await ask<Sessions>('GET', `/training/players/${id}`)).data.sessions;
+	expect((await list(2)).map((s) => s.score)).toEqual([0]);
+	expect(await list(1)).toEqual([]);
+	await ask('DELETE', '/training/sessions/a');
+	expect(await list(2)).toEqual([]);
 });

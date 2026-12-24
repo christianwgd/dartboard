@@ -534,6 +534,30 @@
         "title": "Dart",
         "type": "object"
       },
+      "DoubleRateOut": {
+        "description": "Darts thrown at a double in X01 matches (25 is the bull) and how many of them hit.",
+        "properties": {
+          "darts": {
+            "title": "Darts",
+            "type": "integer"
+          },
+          "hits": {
+            "title": "Hits",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "darts",
+          "hits"
+        ],
+        "title": "DoubleRateOut",
+        "type": "object"
+      },
       "ErrorOut": {
         "properties": {
           "detail": {
@@ -1953,6 +1977,196 @@
           }
         },
         "title": "StatsFilter",
+        "type": "object"
+      },
+      "TrainingDart": {
+        "properties": {
+          "multiplier": {
+            "title": "Multiplier",
+            "type": "integer"
+          },
+          "segment": {
+            "title": "Segment",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "segment",
+          "multiplier"
+        ],
+        "title": "TrainingDart",
+        "type": "object"
+      },
+      "TrainingIn": {
+        "description": "`level` and `finishes` belong to the checkout trainer, `target` and `ring` to 100 darts.",
+        "properties": {
+          "darts": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingDart"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Darts",
+            "type": "array"
+          },
+          "drill": {
+            "enum": [
+              "bobs27",
+              "checkout",
+              "number"
+            ],
+            "title": "Drill",
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "title": "Finishedat",
+            "type": "string"
+          },
+          "finishes": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 10,
+            "title": "Finishes",
+            "type": "array"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "40",
+                  "80",
+                  "120",
+                  "170"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "playerId": {
+            "title": "Playerid",
+            "type": "integer"
+          },
+          "ring": {
+            "default": "any",
+            "enum": [
+              "any",
+              "double",
+              "treble"
+            ],
+            "title": "Ring",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "playerId",
+          "drill",
+          "darts",
+          "finishedAt"
+        ],
+        "title": "TrainingIn",
+        "type": "object"
+      },
+      "TrainingOut": {
+        "description": "`sessions` has the latest 500, newest first.",
+        "properties": {
+          "doubles": {
+            "items": {
+              "$ref": "#/components/schemas/DoubleRateOut"
+            },
+            "title": "Doubles",
+            "type": "array"
+          },
+          "playerId": {
+            "title": "Playerid",
+            "type": "integer"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingSessionOut"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "playerId",
+          "sessions",
+          "doubles"
+        ],
+        "title": "TrainingOut",
+        "type": "object"
+      },
+      "TrainingSessionOut": {
+        "description": "`variant` says what can be compared: the level of the checkout trainer, or a field like `D16`.",
+        "properties": {
+          "canDelete": {
+            "title": "Candelete",
+            "type": "boolean"
+          },
+          "darts": {
+            "title": "Darts",
+            "type": "integer"
+          },
+          "drill": {
+            "enum": [
+              "bobs27",
+              "checkout",
+              "number"
+            ],
+            "title": "Drill",
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "title": "Finishedat",
+            "type": "string"
+          },
+          "hits": {
+            "title": "Hits",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "drill",
+          "variant",
+          "score",
+          "hits",
+          "darts",
+          "finishedAt",
+          "canDelete"
+        ],
+        "title": "TrainingSessionOut",
         "type": "object"
       },
       "TrendPointOut": {
@@ -5387,6 +5601,193 @@
         "summary": "Player Trend",
         "tags": [
           "stats"
+        ]
+      }
+    },
+    "/api/v1/training/players/{player_id}": {
+      "get": {
+        "description": "The finished training sessions of a player, and how often each double hits in X01 matches.",
+        "operationId": "training_player",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "title": "Player Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Player Training",
+        "tags": [
+          "training"
+        ]
+      }
+    },
+    "/api/v1/training/sessions/{session_id}": {
+      "delete": {
+        "description": "Delete a session (its player, whoever recorded it, or staff). One that does not exist is fine too.",
+        "operationId": "training_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Delete Session",
+        "tags": [
+          "training"
+        ]
+      },
+      "put": {
+        "description": "Store a finished session. The client picks the id, so sending it again is safe.",
+        "operationId": "training_save",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingSessionOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Save Session",
+        "tags": [
+          "training"
         ]
       }
     },
