@@ -5,7 +5,7 @@
 #########################
 # The result is the same for every architecture, so build it once on the machine's own. Under
 # emulation Node crashes now and then ("Illegal instruction").
-FROM --platform=$BUILDPLATFORM node:22-alpine AS web
+FROM --platform=$BUILDPLATFORM node:26-alpine AS web
 
 ENV PNPM_HOME=/pnpm
 ENV PATH="$PNPM_HOME:$PATH"
